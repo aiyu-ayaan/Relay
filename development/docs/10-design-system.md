@@ -13,7 +13,7 @@ design system applies on Android.
 - **Android**: dynamic colour on Android 12+ by default (Settings toggle); the seed scheme is the fallback.
 - **Generation**: `design-system/gen.mjs` (copied from Switchboard's `gen2.mjs`) uses material-color-utilities to
   write `design-system/scheme.json` with light and dark schemes and the full surface container ladder. It also emits:
-  - `apps/android/ui/.../theme/Color.kt`
+  - `apps/android/core/designsystem/.../theme/Color.kt`
   - `apps/desktop/ui/theme.slint` (globals the Material library reads; *verify* the token-override API of Slint
     Material 1.x, S4)
 - **Status colour**: connected green `#1B6D3A` / `#8BD8A0` (Switchboard value) is the only colour outside the
@@ -90,10 +90,11 @@ rail collapses labels under 900 px.
 
 ## 7. Brand mark
 
-Working idea: two rounded rectangles (phone and laptop) joined by a single arc, drawn as a continuous stroke, in
-primary on primaryContainer. Source geometry in `design-system/brand/` as a script, like Worth's `keep.py`. To be
-designed in M1 with the `logo-design` skill; monochrome variants for the Android themed icon and the tray (16, 22,
-24, 32 px).
+**"Baton"**: two arcs pass a dot between them, the moment a call, file or clipboard hops between devices. Built
+with the `logo-design` skill from two 88-unit arcs and a 20-unit dot on a 256 grid (`design-system/brand/`, with a
+README). The doc's first idea (phone and laptop rectangles joined by an arc) read as headphones or a padlock at
+small sizes and was dropped. Primary on primaryContainer for the launcher tile; one-colour variants for the Android
+themed icon and the tray (`tray-on.svg`, `tray-searching.svg`).
 
 ## 8. Accessibility
 
