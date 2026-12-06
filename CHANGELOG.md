@@ -1,0 +1,62 @@
+## v0.1.0-alpha.1 (2026-12-06)
+
+- !alpha: release pipeline, desktop installers, and animated Android splash
+- style(desktop): animate page switches, alerts panel and call banner
+- feat(service): ring, lock and run commands from the phone
+- docs(devdocs): record new continuity feature ideas
+- docs(devdocs): record the two-way media and call-pause checks
+- docs(devdocs): record the share, media remote and clipboard session
+- feat(media): control the computer's players from the phone
+- fix(desktop): close two ways a hinted copy could still leak
+- fix(desktop): keep password-manager copies off the phone
+- feat(notif): add a per-app allow list and app icons
+- feat(share): share files, links and text from the phone
+- fix(desktop): keep switches in step with their setting
+- feat(share): send files to the phone from a desktop Files page
+- docs(devdocs): record clipboard landing and the emulator regression pass
+- feat(clipboard): sync clipboard text between phone and desktop
+- feat(calls): offer to continue a call here over Bluetooth HFP
+- feat(calls): show the phone's live call on the desktop and pause media
+- feat(photos): show the phone's recent photos and save them on click
+- feat(media): control the phone's players from the desktop
+- feat(notif): mirror phone notifications into a toolbar panel
+- feat(calls): add live recent calls and dialing from the desktop
+- feat(android): add shared-element transitions between screens
+- feat(root): separate dev and prod builds on both apps
+- docs(devdocs): test the desktop app on the real display, not Xvfb
+- fix(android): skip addresses answered by a different computer
+- feat(desktop): add backend status, retry and graceful shutdown
+- docs(devdocs): document Windows desktop support and update TODO
+- ci(ci): add Windows and Linux CI verification workflow
+- feat(desktop): add Windows single-instance, toast notifications and GUI subsystem
+- feat(service): add Windows login autostart and sleep-wake watcher
+- fix(service): filter Windows virtual adapters and harden store tests
+- build(root): make workspace and Android scripts Windows-compatible
+- docs(root): expand README with architecture and surface SVG diagrams
+- docs(devdocs): update Android docs, TODO and handoff for M2
+- fix(android): resolve Phase 1 QA visual and accessibility findings
+- feat(android): complete M2 link actions and M3 Expressive polish
+- fix(android): handle Android 17 ACCESS_LOCAL_NETWORK permission
+- test(android): fix KeysTest assertNotNull return type
+- fix(desktop): tighten DeviceCard alignment, error Forget and modal timing
+- feat(desktop): wire autostart, sleep-wake, notifications and M3 polish
+- feat(service): add ping, wake probe and settings storage
+- Refactor code structure for improved readability and maintainability
+- feat(android): add modular Compose app with pairing and service
+- build(root): run every app through pnpm scripts
+- feat(desktop): add Slint window, pairing dialog and tray
+- feat(service): add store, link, feature seam and battery feature
+- docs(devdocs): split both apps into modules by responsibility
+- feat(design): add colour tokens and the Baton brand mark
+- feat(core): add workspace and relay-core from Switchboard core
+- docs(devdocs): fix PipeWire version, transfer header and caller number source
+- docs(root): add CLAUDE.md
+- docs(devdocs): add docs index and roadmap TODO
+- docs(devdocs): record decisions, research sources and test plan
+- docs(devdocs): add design system and data model
+- docs(devdocs): specify the Android and desktop apps
+- docs(devdocs): design call continuity and media pause
+- docs(devdocs): add architecture, protocol and pairing design
+- docs(devdocs): add vision, feature parity table and MVP scope
+- chore(root): add gitignore and attributes
+

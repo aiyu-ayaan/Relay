@@ -4458,7 +4458,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relay-core"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.22.1",
  "chacha20poly1305",
@@ -4475,7 +4475,7 @@ dependencies = [
 
 [[package]]
 name = "relay-desktop"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "arboard",
  "chrono",
@@ -4506,7 +4506,7 @@ dependencies = [
 
 [[package]]
 name = "relay-feature"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "relay-core",
  "serde_json",
@@ -4515,7 +4515,7 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-battery"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "relay-core",
  "relay-feature",
@@ -4525,7 +4525,7 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-calls"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "relay-core",
  "relay-feature",
@@ -4536,7 +4536,7 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-clipboard"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "relay-core",
  "relay-feature",
@@ -4547,7 +4547,7 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-commands"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "relay-core",
  "relay-feature",
@@ -4560,7 +4560,7 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-find"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "relay-core",
  "relay-feature",
@@ -4570,7 +4570,7 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-media"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "relay-core",
  "relay-feature",
@@ -4581,7 +4581,7 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-notifications"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "relay-core",
  "relay-feature",
@@ -4592,7 +4592,7 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-photos"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "relay-core",
  "relay-feature",
@@ -4604,7 +4604,7 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-share"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "relay-core",
  "relay-feature",
@@ -4616,7 +4616,7 @@ dependencies = [
 
 [[package]]
 name = "relay-link"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -4642,7 +4642,7 @@ dependencies = [
 
 [[package]]
 name = "relay-service"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "anyhow",
  "dirs",
@@ -4670,7 +4670,7 @@ dependencies = [
 
 [[package]]
 name = "relay-store"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "anyhow",
  "keyring",
