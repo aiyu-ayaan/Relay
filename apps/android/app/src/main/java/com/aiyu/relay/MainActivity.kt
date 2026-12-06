@@ -9,6 +9,7 @@ import com.aiyu.relay.core.designsystem.motion.LocalNavAnimatedVisibilityScope
 import com.aiyu.relay.core.designsystem.motion.LocalSharedTransitionScope
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -47,6 +48,9 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** `drawable/splash_mark` runs 980ms from process start; onCreate is ~200ms in, so the first frame waits the rest. */
+private const val SPLASH_MS = 780L
+
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var vault: Vault
@@ -58,7 +62,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        splash.setKeepOnScreenCondition { vault.data.value == null }
+        val splashUntil = if (savedInstanceState == null) SystemClock.uptimeMillis() + SPLASH_MS else 0L
+        splash.setKeepOnScreenCondition {
+            vault.data.value == null || SystemClock.uptimeMillis() < splashUntil
+        }
         enableEdgeToEdge()
         offer = intent.pairOffer()
         // Keep the service running whenever Relay is on and has someone to reach.

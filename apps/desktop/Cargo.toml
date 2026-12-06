@@ -47,3 +47,6 @@ windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications"] }
 
 [build-dependencies]
 slint-build = "1.19"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = { version = "0.1", default-features = false }

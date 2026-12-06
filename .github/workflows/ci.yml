@@ -73,7 +73,11 @@ jobs:
         run: cargo build -p relay-desktop
 
       - name: Syntax-check workspace scripts
-        run: node --check apps/android/scripts/gradle.mjs apps/android/scripts/dev.mjs design-system/gen.mjs
+        shell: bash
+        run: |
+          node --check apps/android/scripts/gradle.mjs apps/android/scripts/dev.mjs design-system/gen.mjs scripts/release-version.mjs scripts/set-version.mjs
+          node scripts/release-version.mjs --check
+          sh -n scripts/install-linux.sh
 
       - name: Verify generated design tokens are up to date
         shell: bash

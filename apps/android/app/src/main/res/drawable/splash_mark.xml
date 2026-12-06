@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash animation: the Baton mark's two arcs draw toward each other, then the dot pops in.
+     Runs 980ms (the first 200ms wait out the launch transition); keep windowSplashScreenAnimationDuration
+     and SPLASH_MS in MainActivity in step. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="256"
+            android:viewportHeight="256">
+            <group
+                android:pivotX="128"
+                android:pivotY="128"
+                android:scaleX="0.5"
+                android:scaleY="0.5">
+                <group
+                    android:scaleX="1.2"
+                    android:scaleY="1.2"
+                    android:translateX="-25.6"
+                    android:translateY="7.2">
+                    <path
+                        android:name="arc_left"
+                        android:pathData="M56,176 A88,88 0 0,1 144,88"
+                        android:strokeAlpha="0"
+                        android:strokeColor="@color/splash_mark"
+                        android:strokeLineCap="round"
+                        android:strokeWidth="28"
+                        android:trimPathEnd="0" />
+                    <path
+                        android:name="arc_right"
+                        android:pathData="M200,80 A88,88 0 0,1 112,168"
+                        android:strokeAlpha="0"
+                        android:strokeColor="@color/splash_mark"
+                        android:strokeLineCap="round"
+                        android:strokeWidth="28"
+                        android:trimPathEnd="0" />
+                    <group
+                        android:name="dot_group"
+                        android:pivotX="174"
+                        android:pivotY="42"
+                        android:scaleX="0"
+                        android:scaleY="0">
+                        <path
+                            android:name="dot_fill"
+                            android:fillAlpha="0"
+                            android:fillColor="@color/splash_mark"
+                            android:pathData="M154,42 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0" />
+                    </group>
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="arc_left">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="80"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="strokeAlpha"
+                    android:startOffset="200"
+                    android:valueFrom="0"
+                    android:valueTo="1" />
+                <objectAnimator
+                    android:duration="320"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="trimPathEnd"
+                    android:startOffset="200"
+                    android:valueFrom="0"
+                    android:valueTo="1" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="arc_right">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="80"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="strokeAlpha"
+                    android:startOffset="320"
+                    android:valueFrom="0"
+                    android:valueTo="1" />
+                <objectAnimator
+                    android:duration="320"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="trimPathEnd"
+                    android:startOffset="320"
+                    android:valueFrom="0"
+                    android:valueTo="1" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="dot_group">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="320"
+                    android:interpolator="@android:interpolator/overshoot"
+                    android:propertyName="scaleX"
+                    android:startOffset="560"
+                    android:valueFrom="0"
+                    android:valueTo="1" />
+                <objectAnimator
+                    android:duration="320"
+                    android:interpolator="@android:interpolator/overshoot"
+                    android:propertyName="scaleY"
+                    android:startOffset="560"
+                    android:valueFrom="0"
+                    android:valueTo="1" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="dot_fill">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="180"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="fillAlpha"
+                    android:startOffset="560"
+                    android:valueFrom="0"
+                    android:valueTo="1" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

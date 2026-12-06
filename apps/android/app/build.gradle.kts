@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,8 +7,14 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
-// The version comes from the root package.json, like Switchboard.
-val appVersion: String = (groovy.json.JsonSlurper().parse(rootProject.file("../../package.json")) as Map<*, *>)["version"] as String? ?: "0.1.0"
+// Release signing from gitignored apps/android/keystore.properties (written by release.yml from the secrets).
+val keystoreProps = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+}
+
+// The release's name and number: `version` and `build` of the root package.json, bumped by the release PR
+// (scripts/set-version.mjs), so the app always matches the release it ships in.
+val rootManifest = groovy.json.JsonSlurper().parse(rootProject.file("../../package.json")) as Map<*, *>
 
 android {
     namespace = "com.aiyu.relay"
@@ -16,8 +24,8 @@ android {
         applicationId = "com.aiyu.relay"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = appVersion
+        versionCode = maxOf(1, rootManifest["build"] as Int)
+        versionName = rootManifest["version"] as String
     }
 
     // dev installs beside prod with its own package (so its own vault, keystore key and settings), its own
@@ -42,13 +50,25 @@ android {
         }
     }
 
+    signingConfigs {
+        keystoreProps.getProperty("storeFile")?.let { path ->
+            create("release") {
+                storeFile = rootProject.file(path)
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // shortcut: signed with the debug key until release signing lands (M7), so R8 builds install for testing.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without keystore.properties a local R8 build is debug-signed so it still installs; release.yml
+            // always writes the file and checks it opens the keystore.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

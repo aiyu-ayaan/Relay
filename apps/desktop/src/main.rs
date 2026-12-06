@@ -250,6 +250,8 @@ fn main() {
     let focus_rx = instance_guard.take_focus_rx();
 
     let window = AppWindow::new().expect("create window");
+    // Wayland and X11 docks match this to `relay.desktop` (scripts/install-linux.sh) for the icon.
+    let _ = slint::set_xdg_app_id("relay");
     let tray = RelayTray::new().expect("create tray");
     let env_theme = match std::env::var("RELAY_THEME").as_deref() {
         Ok("light") => Some(1),

@@ -1,10 +1,14 @@
 {
   "name": "relay",
   "private": true,
+  "version": "0.0.0",
+  "build": 0,
   "description": "Relay: phone and computer, one continuity layer. Root scripts for every app.",
   "license": "GPL-3.0-or-later",
   "packageManager": "pnpm@12.4.2",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "setup": "pnpm install && cargo fetch && pnpm tokens",
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
