@@ -11,6 +11,7 @@
 mod clipboard;
 mod features;
 mod instance;
+mod local_media;
 mod mpris;
 mod notify;
 mod qr;
@@ -212,6 +213,16 @@ fn main() {
         },
     );
     let cmd = service.sender();
+
+    {
+        let c = cmd.clone();
+        local_media::init(move |m| {
+            let _ = c.send(m);
+        });
+        mpris::watch(|players| {
+            let _ = slint::invoke_from_event_loop(move || local_media::set_players(players));
+        });
+    }
 
     {
         // Desktop to phone is automatic (doc 02): every new copy goes to the phone on show.
@@ -570,6 +581,7 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
                 .map(|d| (d.id.clone(), d.name.clone()))
                 .collect();
             features::set_online(w, &ids);
+            local_media::set_online(&ids.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>());
             tray.set_port(s.port as i32);
             tray.set_enabled(s.enabled);
             tray.set_toggle_checked(s.enabled);
@@ -686,6 +698,17 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             features::Effect::Text(text) => {
                 std::thread::spawn(move || clipboard::set(&text));
                 w.invoke_snack("text_received".into(), w.get_phone_name(), 0);
+            }
+            features::Effect::MediaCmd(player, cmd, value) => {
+                // Hard rule 5: a player the person resumed from the phone is no longer Relay's to resume.
+                if cmd == "play" {
+                    PAUSED.with(|p| {
+                        if let Some(held) = p.borrow().as_ref() {
+                            held.lock().unwrap().retain(|n| *n != player);
+                        }
+                    });
+                }
+                std::thread::spawn(move || mpris::command(&player, &cmd, value));
             }
             features::Effect::None => {}
         },

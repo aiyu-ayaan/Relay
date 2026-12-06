@@ -71,9 +71,10 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [x] Photos: recent photos grid with live thumbnails, click to save into the received-files folder and open (`photos.*`, chunked and paced; emulator-verified with a 5 MB photo, byte-identical)
 
 ## M4: Media and contacts
-- [ ] Desktop MPRIS / GSMTC backends (port Switchboard `system/`), `media.*` both ways, artwork
+- [x] Desktop MPRIS backend: players sent to every online phone on signals only (`NameOwnerChanged`, `PropertiesChanged`, `Seeked`, debounced 200 ms), `file://` artwork downscaled to 256 px JPEG, `media.cmd` limited to players Relay sent, a phone "play" drops the player from the call-paused set (emulator-verified with VLC: live title, artwork and position, pause, seek while paused, play, quit)
+- [ ] Windows GSMTC players; http(s) cover art (needs a private/loopback-refusing fetch, rule 3)
 - [x] Android media sessions through the listener (`:feature:media`), desktop Media page with live position, artwork and controls (emulator-verified with YouTube: live, pause, play, seek)
-- [ ] Android Media remote screen for desktop players
+- [x] Android Media remote screen for desktop players (device card Media button)
 - [ ] Contacts sync (vCard bundle, revision, normalized numbers)
 
 ## M5: Calls (Linux)

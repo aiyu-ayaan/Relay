@@ -39,7 +39,10 @@ import javax.inject.Singleton
  * change (debounced); the computer moves the position bar itself between them.
  */
 @Singleton
-class MediaHandler @Inject constructor(@ApplicationContext private val context: Context) : FeatureHandler, Listener.Callback {
+class MediaHandler @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val remote: RemoteMedia,
+) : FeatureHandler, Listener.Callback {
     override val cap = "media"
 
     private val links = ConcurrentHashMap<String, FeatureLink>()
@@ -68,6 +71,7 @@ class MediaHandler @Inject constructor(@ApplicationContext private val context: 
     override fun onConnected(link: FeatureLink) {
         links[link.computerId] = link
         sentArt[link] = mutableSetOf()
+        remote.connected(link)
         handler.post {
             watch()
             send(link)
@@ -76,6 +80,7 @@ class MediaHandler @Inject constructor(@ApplicationContext private val context: 
 
     override fun onDisconnected(link: FeatureLink) {
         sentArt.remove(link)
+        remote.disconnected(link)
         if (links.remove(link.computerId, link) && links.isEmpty()) handler.post { unwatch() }
     }
 
@@ -84,6 +89,7 @@ class MediaHandler @Inject constructor(@ApplicationContext private val context: 
     override fun onListenerConnected() = refresh()
 
     override fun onFrame(link: FeatureLink, frame: Frame) {
+        if (frame.t == "media.players") return remote.received(link, frame.b)
         if (frame.t != "media.cmd") return
         val player = frame.b["player"]?.jsonPrimitive?.contentOrNull ?: return
         val cmd = frame.b["cmd"]?.jsonPrimitive?.contentOrNull ?: return

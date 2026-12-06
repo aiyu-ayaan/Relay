@@ -189,4 +189,17 @@
     <string name="share_received_detail">Saved in Downloads. Tap to open.</string>
     <string name="share_failed">%1$s didn\'t finish</string>
     <string name="share_failed_detail">The connection to %1$s dropped or the transfer was cancelled.</string>
+    <!-- Media remote: the computer's players, controlled from the phone -->
+    <string name="device_media">Media</string>
+    <string name="media_remote_title">Media</string>
+    <string name="media_remote_empty">Nothing is playing</string>
+    <string name="media_remote_empty_hint">Play music or a video on the computer and control it from here.</string>
+    <string name="media_unknown_title">Unknown title</string>
+    <string name="media_state_playing">Playing in %1$s</string>
+    <string name="media_state_paused">Paused in %1$s</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_next">Next</string>
+    <string name="media_prev">Previous</string>
+    <string name="media_seek">Position</string>
 </resources>

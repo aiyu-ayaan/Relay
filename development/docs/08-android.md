@@ -122,7 +122,7 @@ setup, fingerprint, rename, **Forget this computer**.
 | Your devices | Home, see §4 |
 | Add a computer | Found on network list (with local-network fix-it card when denied on API 37+), **Scan QR code**, **Enter code** (Switchboard `AddScreen`, `ScanScreen`, `CodeScreen`) |
 | Device detail | Feature switches, calls setup, info, forget |
-| Media remote | Desktop player control with artwork, seek, volume |
+| Media remote | `media/{computer}`, opened from the device card's Media button: the computer's players (`RemoteMedia`, from its `media.players`) with artwork, a live position bar, seek, previous / play-pause / next; empty state when nothing plays. Volume later |
 | Files | Transfers in progress and history |
 | Run commands | Commands from `cmd.list`, plus Lock |
 | Settings | Theme (dynamic colour), Background & permissions (notifications, allowed apps list with search/filter and M3 switches, local network on API 37+, battery exemption), received-files folder, auto-update, about |

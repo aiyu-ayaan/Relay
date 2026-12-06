@@ -1,6 +1,7 @@
-//! `media.players` from the phone and `media.cmd` to it (doc 05 §5): the
-//! phone's players, live, controlled from the desktop. Positions come with a
-//! rate so the desktop can move the bar without the phone sending every second.
+//! `media.players` and `media.cmd` both ways (doc 05 §5): the phone's players,
+//! live, controlled from the desktop, and this computer's players sent to the
+//! phone, which controls them. Positions come with a rate so the receiver can
+//! move the bar without the sender sending every second.
 
 use relay_core::protocol::Frame;
 use relay_feature::{Ctx, Feature};
@@ -67,6 +68,19 @@ impl Feature for Media {
     }
 
     fn handle(&self, ctx: &Ctx, frame: &Frame) {
+        if frame.t == CMD {
+            // The phone controlling one of this computer's players; the app checks the player is one it sent.
+            let b = &frame.b;
+            let (Some(player), Some(cmd)) = (b["player"].as_str(), b["cmd"].as_str()) else {
+                return;
+            };
+            if let Some(f) = cmd_frame(player, cmd, b["value"].as_i64()) {
+                let mut data = f.b;
+                data["op"] = "cmd".into();
+                ctx.emit(self.cap(), data);
+            }
+            return;
+        }
         if frame.t != PLAYERS {
             return;
         }
@@ -123,6 +137,17 @@ fn clean(s: &str, max: usize) -> String {
         .to_string()
 }
 
+/// This computer's players for the phone, cleaned the same way as the phone's.
+pub fn players_frame(players: Vec<Value>) -> Frame {
+    let players: Vec<Value> = players
+        .into_iter()
+        .filter_map(|p| serde_json::from_value::<Player>(p).ok())
+        .filter_map(clean_player)
+        .take(MAX_PLAYERS)
+        .collect();
+    Frame::new(PLAYERS, json!({ "players": players, "denied": false }))
+}
+
 /// `play`, `pause`, `next`, `prev`, or `seek` with `value` in milliseconds.
 pub fn cmd_frame(player: &str, cmd: &str, value: Option<i64>) -> Option<Frame> {
     let player = clean(player, 128);
@@ -166,6 +191,44 @@ mod tests {
         assert_eq!(p[0]["art"], "abc_-");
         assert_eq!(p[1]["canSeek"], false, "no seeking without a length");
         assert_eq!(p[1]["art"], "", "art must be base64");
+    }
+
+    #[test]
+    fn commands_from_the_phone() {
+        let (out, _) = unbounded_channel();
+        let (events, mut ev) = unbounded_channel();
+        let ctx = Ctx {
+            device_id: "p".into(),
+            out,
+            bin: tokio::sync::mpsc::unbounded_channel().0,
+            events,
+        };
+        Media.handle(
+            &ctx,
+            &Frame::new(
+                CMD,
+                json!({"player": "org.mpris.MediaPlayer2.vlc", "cmd": "seek", "value": 5000}),
+            ),
+        );
+        let d = ev.try_recv().unwrap().data;
+        assert_eq!(
+            (d["op"].as_str(), d["cmd"].as_str(), d["value"].as_i64()),
+            (Some("cmd"), Some("seek"), Some(5000))
+        );
+        Media.handle(
+            &ctx,
+            &Frame::new(CMD, json!({"player": "x", "cmd": "quit"})),
+        );
+        assert!(ev.try_recv().is_err(), "unknown commands are dropped");
+        let f = players_frame(vec![
+            json!({"id": "a", "title": "T\u{7}", "len": 10, "pos": 50}),
+            json!({"title": "no id"}),
+        ]);
+        let p = f.b["players"].as_array().unwrap();
+        assert_eq!(
+            (p.len(), p[0]["title"].as_str(), p[0]["pos"].as_i64()),
+            (1, Some("T"), Some(10))
+        );
     }
 
     #[test]

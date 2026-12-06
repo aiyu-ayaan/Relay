@@ -88,9 +88,18 @@ pub enum Effect {
     OpenUrl(String),
     /// Text shared from the phone.
     Text(String),
+    /// The phone controlling one of this computer's players: `(player, cmd, value)`.
+    MediaCmd(String, String, Option<i64>),
 }
 
 pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Effect {
+    if feature == "media" && data["op"] == "cmd" {
+        return Effect::MediaCmd(
+            data["player"].as_str().unwrap_or_default().into(),
+            data["cmd"].as_str().unwrap_or_default().into(),
+            data["value"].as_i64(),
+        );
+    }
     // Transfers update often (each MiB): touch only their model, not every page's.
     if feature == "share" {
         return STATE.with(|s| {

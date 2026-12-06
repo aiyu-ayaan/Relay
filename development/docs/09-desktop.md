@@ -86,7 +86,7 @@ Navigation rail (Material 3) with these destinations:
 | (toolbar) Notifications | Not a rail page: a bell in the top toolbar with the count, opening a panel of the phone's notifications with app/notification icons (decoded off-thread and cached by `iconId`), dismiss, Clear all, action buttons and inline reply. New ones also pop up as desktop notifications (body escaped for freedesktop markup, attaching `image-data` icon on Linux). States: no phone, access off, loading, all caught up |
 | Photos | The phone's 30 latest photos as a thumbnail grid, live. Click: the original is saved into the received-files folder (`Downloads/Relay`, `Downloads/Relay Dev` for the dev build) and opened with the default app; a second click opens the saved file. Open folder button. States: no phone, photos off, loading, empty, "photos you chose" (partial access) |
 | Files | Transfers of this session both ways, newest first, with progress, Cancel and Open. Send files opens the system file chooser (`rfd`: xdg-desktop-portal on Linux, the common dialog on Windows); received files land in the received-files folder, with a snack and a desktop notification. Links from the phone open in the browser (http/https only), text goes to the clipboard. No drop zone: Slint 1.19's winit backend does not deliver files dropped from other apps |
-| Media | The phone's players, live: artwork, title, artist, a position bar that moves on its own between updates (a 500 ms timer that runs only while this page shows something playing), play/pause, previous, next and click-to-seek. Later: which desktop players the phone sees |
+| Media | The phone's players, live: artwork, title, artist, a position bar that moves on its own between updates (a 500 ms timer that runs only while this page shows something playing), play/pause, previous, next and click-to-seek. This computer's own players go to the phone's Media remote, not to this page |
 | Settings | General (autostart, theme), Calls (ring, ringtone, when a call starts), Files (folder), Commands, Advanced (ports, logs) |
 
 Plus two special windows: the **pairing dialog** (QR and typed code side by side, countdown, fingerprint on
@@ -97,7 +97,7 @@ success) and the **call toast** (always-on-top, bottom-right; see [`07-calls-and
 
 | Feature | Linux | Windows |
 |---|---|---|
-| Media players | MPRIS over D-Bus (from Switchboard `system/`) | GSMTC `Windows.Media.Control` |
+| Media players | MPRIS over D-Bus (`mpris.rs`): signal-driven watcher (`NameOwnerChanged`, `PropertiesChanged`, `Seeked`, 200 ms debounce), `local_media.rs` sends to each online phone, art once per connection | GSMTC `Windows.Media.Control` (not yet) |
 | Call continuity | PipeWire `org.pipewire.Telephony` | `Windows.ApplicationModel.Calls` (spike S2) |
 | Bluetooth adapter info and discoverable | BlueZ `org.bluez.Adapter1` | `Windows.Devices.Bluetooth` |
 | Default audio device switch for calls | `wpctl set-default` / PipeWire metadata | `IPolicyConfig` (undocumented; *verify*, S2) or leave to Windows |

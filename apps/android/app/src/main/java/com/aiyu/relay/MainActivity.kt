@@ -1,5 +1,6 @@
 package com.aiyu.relay
 
+import android.net.Uri
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,6 +39,7 @@ import com.aiyu.relay.core.link.RelayService
 import com.aiyu.relay.feature.devices.DevicesScreen
 import com.aiyu.relay.feature.onboarding.OnboardingScreen
 import com.aiyu.relay.feature.pairing.PairingRoute
+import com.aiyu.relay.feature.media.MediaRemoteScreen
 import com.aiyu.relay.feature.settings.NotifAllowListScreen
 import com.aiyu.relay.feature.settings.SettingsScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -109,7 +111,11 @@ class MainActivity : ComponentActivity() {
                         })
                     }
                     screen("devices") {
-                        DevicesScreen(onAdd = { nav.navigate("pair") }, onSettings = { nav.navigate("settings") })
+                        DevicesScreen(
+                            onAdd = { nav.navigate("pair") },
+                            onSettings = { nav.navigate("settings") },
+                            onMedia = { id -> nav.navigate("media/${Uri.encode(id)}") },
+                        )
                     }
                     screen("pair") {
                         PairingRoute(offer, onClose = { paired ->
@@ -127,6 +133,9 @@ class MainActivity : ComponentActivity() {
                     }
                     screen("settings/notifications") {
                         NotifAllowListScreen(onBack = { nav.popBackStack() })
+                    }
+                    composable("media/{id}") { entry ->
+                        MediaRemoteScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
                     }
                 }
             }

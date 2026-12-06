@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Laptop
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
@@ -91,7 +92,7 @@ import com.aiyu.relay.core.strings.R as S
 
 /** Your devices, the home screen (doc 08 §4). */
 @Composable
-fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, vm: DevicesViewModel = hiltViewModel()) {
+fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, onMedia: (String) -> Unit, vm: DevicesViewModel = hiltViewModel()) {
     val computers by vm.computers.collectAsStateWithLifecycle()
     val enabled by vm.enabled.collectAsStateWithLifecycle()
     val phoneKey by vm.phoneFingerprint.collectAsStateWithLifecycle()
@@ -157,6 +158,7 @@ fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, vm: DevicesViewMode
                     isPinging = c.computer.id in pinging,
                     modifier = Modifier.animateItem(),
                     onPing = { vm.ping(c.computer.id, c.computer.name) },
+                    onMedia = { onMedia(c.computer.id) },
                     onClick = { open = c.computer.id },
                 )
             }
@@ -219,6 +221,7 @@ private fun ComputerCard(
     isPinging: Boolean,
     modifier: Modifier,
     onPing: () -> Unit,
+    onMedia: () -> Unit,
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -267,6 +270,11 @@ private fun ComputerCard(
                         Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(Dimens.lg))
                         Spacer(Modifier.width(Dimens.sm))
                         Text(stringResource(if (isPinging) S.string.device_ping_sending else S.string.device_ping))
+                    }
+                    FilledTonalButton(onClick = onMedia) {
+                        Icon(Icons.Rounded.MusicNote, contentDescription = null, modifier = Modifier.size(Dimens.lg))
+                        Spacer(Modifier.width(Dimens.sm))
+                        Text(stringResource(S.string.device_media))
                     }
                 }
             }
