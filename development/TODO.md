@@ -36,7 +36,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [x] Desktop skeleton: Slint window (own M3 components, D11) with navigation rail, `SystemTrayIcon`, `--hidden`, single instance (spike S4)
 - [x] Android skeleton: modules by responsibility (D10), `RelayTheme` (MaterialExpressiveTheme, dynamic colour), strings only in `:core:strings`
 - [x] `cargo-ndk` Gradle task builds `librelay_core.so` (JNI used live by the handshake; no separate smoke test yet)
-- [ ] `pnpm dev` / `dev:desktop` / `dev:android` done (replaces `run.sh`); debug APK builds; desktop on Linux done, Windows not tried
+- [ ] `pnpm dev` / `dev:desktop` / `dev:android` done (Windows `gradlew.bat` wrapper via `apps/android/scripts/gradle.mjs`, `.gitattributes`); debug APK builds; desktop on Linux done; Windows desktop backends landed (autostart `HKCU\...\Run`, `WM_POWERBROADCAST` sleep/wake watcher, named-pipe single instance, WinRT toast with unpackaged AUMID, Windows virtual adapter filter, `Relay`/`Relay-dev` data dir, release GUI subsystem) — real Windows hardware/UI manual smoke test still open (not run on Windows yet)
 
 ## M2: Link: pairing, discovery, always-on
 - [x] Desktop: identity in keychain, SQLite store and migrations, axum wss server on 9437/9438, mDNS `_relay._tcp`
@@ -89,7 +89,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Manual MVP checklist (`14-build-test-release.md` §3) on a real phone and a Linux laptop
 
 ## M8: Release
-- [ ] GitHub Actions: Rust checks, Android build, release markers, signed APK, AppImage, `.deb`, MSI
+- [ ] GitHub Actions: Rust checks, Android build, release markers, signed APK, AppImage, `.deb`, MSI (Windows + Linux verification CI landed in `.github/workflows/ci.yml`; release packaging still open)
 - [ ] In-app update (Android) from GitHub Releases
 - [ ] Battery and memory measurements recorded (targets in `01-vision.md`)
 - [ ] `0.1.0-alpha.1`

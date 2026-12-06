@@ -7,12 +7,13 @@
 | Rust | stable, pinned in `rust-toolchain.toml`; `cargo fmt`, `cargo clippy -D warnings` |
 | Android | JDK 21, Android Gradle Plugin and Kotlin versions copied from Worth's `gradle/libs.versions.toml`; `cargo-ndk` for `relay-core` (arm64-v8a, armeabi-v7a, x86_64) |
 | Linux runtime deps | PipeWire ≥ 1.4 with WirePlumber, BlueZ 5, a Secret Service provider (GNOME Keyring or KWallet), a StatusNotifierItem host |
-| Windows | MSVC toolchain, Windows 10 22H2+ |
+| Windows | MSVC toolchain, Windows 10 22H2+; Android Gradle wrapper invoked via `apps/android/scripts/gradle.mjs` (`gradlew.bat` on Windows, `./gradlew` on POSIX) |
 
 ## 2. Commands
 
 Node 22+ and pnpm drive every app from the root (`package.json`, `pnpm-workspace.yaml`); each app's
-`package.json` holds its own `dev` and `build`.
+`package.json` holds its own `dev` and `build`, and `apps/android/scripts/gradle.mjs` dispatches to `gradlew.bat` on
+Windows or `./gradlew` on POSIX (`.gitattributes` keeps `*.bat` as CRLF and source/shell files as LF).
 
 ```bash
 pnpm setup              # pnpm install, cargo fetch, regenerate tokens
@@ -52,9 +53,14 @@ Emulator testing (as Switchboard): `adb reverse tcp:9438 tcp:9438`, then pair wi
   collisions); pause/resume bookkeeping for media (only resume what Relay paused); number validation for `Dial`.
 - Platform backends behind traits with fakes, so feature logic is tested without D-Bus.
 - Android: handler unit tests with fake links; Room migration tests.
+- CI (`.github/workflows/ci.yml`): runs on both `ubuntu-latest` and `windows-latest` (`cargo fmt --all --check`,
+  `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo build -p relay-desktop`,
+  `node --check` on workspace scripts, and `pnpm tokens` freshness verification via `git diff --exit-code`), plus
+  Android unit tests (`pnpm --filter relay-android test` with JDK 21 and `cargo-ndk`) on `ubuntu-latest`.
 
-**Manual checklist (MVP)** — run on a real phone and a Linux laptop before each release; record results in the
-release PR.
+**Manual checklist (MVP)** — run on a real phone and desktop (Linux and Windows) before each release; record results
+in the release PR. Note: the Windows desktop backends and scripts are implemented and verified in CI/cross-checks,
+while real Windows hardware/UI manual smoke testing remains open (not run on a Windows machine yet).
 
 1. Pair by QR; forget; pair by code; wrong code 5 times locks the secret.
 2. Reboot the laptop: phone reconnects within 10 s of login. Toggle airplane mode on the phone: reconnects.

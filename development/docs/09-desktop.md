@@ -16,21 +16,29 @@ Wayland), Windows second. macOS is "Later".
 | Store | SQLite via `rusqlite` |
 | Secrets | `keyring` (Secret Service, Windows Credential Manager) |
 | D-Bus (Linux) | `zbus`: MPRIS, PipeWire Telephony, BlueZ, notifications, logind |
-| Windows APIs | `windows` crate: GSMTC, `Windows.ApplicationModel.Calls`, toast notifications |
-| Notifications | `notify-rust` on Linux (freedesktop notifications with actions and inline reply where the server supports it), WinRT toasts on Windows |
+| Windows APIs | `windows` 0.62 (WinRT XML/toast notifications; GSMTC and `Windows.ApplicationModel.Calls` planned for M4/1.0) and `windows-sys` 0.61 (Registry, Named Pipes, `WM_POWERBROADCAST`) |
+| Notifications | Freedesktop Notifications over session D-Bus (`zbus`) on Linux; off-thread WinRT toast (`ToastNotificationManager` with unpackaged AUMID `com.aiyu.relay` registered under `HKCU\Software\Classes\AppUserModelId\com.aiyu.relay`) on Windows |
 
 Decision record: D1 in [`12-decisions.md`](12-decisions.md).
 
 ## 2. Lifetime
 
-- **Autostart**: Linux writes `~/.config/autostart/relay.desktop` with `Exec=relay --hidden` (dev profile:
-  `relay-dev.desktop`); Windows adds a `HKCU\...\Run` entry with `--hidden`. Toggle in Settings, on by default.
+- **Autostart**: Linux writes `~/.config/autostart/relay.desktop` with `Exec=<exe> --hidden` (dev profile:
+  `relay-dev.desktop` with `--dev --hidden`); Windows writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+  value `Relay` (`"<exe>" --hidden`, or `Relay (Dev)` with `"<exe>" --dev --hidden`). Toggle in Settings, on by default.
 - `--hidden` starts in the tray with no window. Closing the window hides to the tray. **Quit** is in the tray menu.
+  Windows release builds set `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` so launching from
+  Explorer or autostart does not open a console window.
 - No tray host (stock GNOME without the AppIndicator extension: nobody owns `org.kde.StatusNotifierWatcher` on the
   session bus): the window is the app. `--hidden` still shows it and closing it quits, so Relay never runs unseen.
-- Single instance: a second `relay` focuses the existing window and exits.
-- Sleep and wake: on logind `PrepareForSleep(false)` (Linux) or `WM_POWERBROADCAST` resume (Windows), re-announce
-  mDNS and tell connected phones to reconnect now.
+- Single instance: a second `relay` focuses the existing window and exits. Linux binds `$XDG_RUNTIME_DIR/relay.sock`
+  (or `relay-dev.sock`); Windows creates a per-user local-only named pipe (`\\.\pipe\aiyu-relay-<user>` or
+  `\\.\pipe\aiyu-relay-dev-<user>` with `PIPE_REJECT_REMOTE_CLIENTS`) and passes `show`.
+- Sleep and wake: on logind `PrepareForSleep(false)` (Linux) or a dedicated `HWND_MESSAGE` window on the
+  `relay-sleep-watcher` thread handling `WM_POWERBROADCAST` (`PBT_APMRESUMEAUTOMATIC` / `PBT_APMRESUMESUSPEND`,
+  deduplicated over a 2 s window) on Windows, re-announce mDNS (filtering Linux virtual prefixes and Windows virtual
+  adapters such as `vethernet`, `vmware`, `virtualbox`, `hyper-v`, `wsl`, `tailscale`, `zerotier`) and tell connected
+  phones to reconnect now.
 
 ## 3. Tray
 
@@ -103,7 +111,7 @@ codes and data in `ServiceEvent`, never sentences, so translation happens in one
 |---|---|---|
 | Port | 9437 | 9438 |
 | Data (Linux) | `~/.local/share/relay/relay.db` | `~/.local/share/relay-dev/` |
-| Data (Windows) | `%APPDATA%\Relay\relay.db` | `%APPDATA%\Relay-dev\` |
+| Data (Windows) | `%APPDATA%\Relay\relay.db` (`data_dir_name` = `Relay`) | `%APPDATA%\Relay-dev\` (`data_dir_name` = `Relay-dev`) |
 | Received files | `~/Downloads/Relay` | `~/Downloads/Relay-dev` |
 
 `RELAY_PORT` and `RELAY_DATA_DIR` override. Logs: `tracing` to a rolling file in the data dir, 5 × 1 MB.
