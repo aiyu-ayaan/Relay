@@ -1,0 +1,42 @@
+# Relay: research log and sources
+
+What was checked, how, and what is still open. Read 2026-12-06 unless noted. Every *verify* marker in the other
+docs maps to a spike here; close a spike by recording the result below and removing the marker in the same commit.
+
+## 1. Verified
+
+| Claim | How it was checked | Source |
+|---|---|---|
+| KDE Connect desktop plugin set | `gh api repos/KDE/kdeconnect-kde/contents/plugins` | https://github.com/KDE/kdeconnect-kde/tree/master/plugins |
+| KDE Connect Android plugin set | `gh api repos/KDE/kdeconnect-android/git/trees/master?recursive=1` | https://github.com/KDE/kdeconnect-android |
+| KDE Connect discovery: UDP broadcast identity packet on 1716, then TCP and TLS, identity re-sent after TLS in protocol 8 | Implementations' source | https://docs.rs/crate/kdeconnect-proto/0.2.0/source/src/transport/udp.rs , https://pkg.go.dev/github.com/bethropolis/kcd/internal/protocol |
+| PipeWire Telephony D-Bus API added in 1.3.81, stable in 1.4.0 (2025-03-06) | PipeWire `NEWS` | https://raw.githubusercontent.com/PipeWire/pipewire/master/NEWS |
+| Telephony service names, interfaces, methods, call states | README and source | https://github.com/PipeWire/pipewire/blob/master/spa/plugins/bluez5/README-Telephony.md , `telephony.c`, `telephony.h` |
+| `AudioGatewayTransport1.Activate()` opens SCO (sends `AT+BCC`); `RejectSCO` property exists; `bluez5.telephony-dbus-service` defaults to true | Source read | `spa/plugins/bluez5/telephony.c`, `backend-native.c` (same repo) |
+| WirePlumber default roles include `hfp_hf`; default backend `native` | Example config | https://github.com/PipeWire/wireplumber/blob/master/src/config/wireplumber.conf.d.examples/bluetooth.conf |
+| oFono conflicts with the native backend | Distribution notes, issue reports | https://gitlab.freedesktop.org/pipewire/pipewire/-/issues/1026 |
+| Windows HFP HF APIs: `PhoneLineTransportDevice.RegisterApp/Connect`, `PhoneLine.Dial`, `PhoneCallAudioDevice` | Microsoft docs | https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.calls , https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.calls.phonecallaudiodevice |
+| A third-party Windows app placed HFP calls but failed to get SCO audio | Project README (one developer's report) | https://github.com/BestOwl/MyPhone |
+| Slint Material 3 components 1.0 released 2025-09-26 | Slint blog | https://slint.dev/blog/material-comp-1.0 , https://material.slint.dev/ |
+| Slint 1.17 (2026-06-24) added `SystemTrayIcon` | Slint blog and docs | https://slint.dev/blog/slint-1.17-released , https://docs.slint.dev/latest/docs/slint/reference/window/systemtrayicon/ |
+| Switchboard pairing, handshake, file transfer, reconnect lessons | Local docs and git log | `../Switchboard/development/devdocs/security-pairing.md`, `architecture.md` |
+
+## 2. Spikes (open)
+
+| Id | Question | Plan | Blocks |
+|---|---|---|---|
+| S1 | Linux call path end-to-end: Telephony keys' WirePlumber section; `Activate()` then `Answer()` gives two-way audio; how to drop SCO without hanging up (Move to phone); per-OEM Android behaviour when SCO closes; confirm a non-dialer app cannot set a cellular call's audio route on Android 16 | `busctl --user tree org.pipewire.Telephony` with a real phone; small `zbus` CLI in `crates/relay-service/examples/call_probe.rs`; test on Pixel and one Samsung | M5 |
+| S2 | Windows two-way call audio from an unpackaged or MSIX Rust app; coexistence with Phone Link | Port MyPhone's flow to the `windows` crate; test with Phone Link on and off | Windows calls (1.0) |
+| S3 | Android background rules: exact `connectedDevice` permission list on Android 14 to 16; FGS start from boot and from CDM presence; Wi-Fi-only CDM association; clipboard read through a transparent activity on Android 16 | Prototype in M2 on API 29, 34 and the latest image | M2 |
+| S4 | Slint: token override for Material colours; `SystemTrayIcon` on GNOME (AppIndicator), KDE, Hyprland, Windows | Desktop skeleton in M1 | M1 |
+| S5 | Auto unlock with phone proximity: PAM module vs logind; security model | Research only | Later |
+| S6 | Per-app phone mirroring: which virtual-display APIs a third-party app may use | Research only | Later |
+
+## 3. Prior art studied
+
+| Project | What Relay takes | What Relay avoids |
+|---|---|---|
+| KDE Connect | Feature set, plugin breakdown, pause-music behaviour, run commands defined on desktop only | Trust-on-first-use TLS pairing; no call audio |
+| Microsoft Phone Link | Calls through Bluetooth HFP with the PC as hands-free | Cloud account, Windows-only |
+| Switchboard (owner's app) | Pairing, crypto, file transfer, reconnect logic, system backends, tile pattern | base64 chunks, Electron |
+| Apple Continuity | Feature targets (calls, Handoff, AirDrop, Universal Clipboard) | n/a |
