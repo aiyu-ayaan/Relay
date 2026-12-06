@@ -176,6 +176,12 @@ internal class DeviceLink(
                         webSocket.close(1000, null)
                     }
                     is ServerHello.Accept -> {
+                        // Another computer now answers this address (reinstall, DHCP reuse): not ours, try the next.
+                        if (pairing == null && sh.hostId != target.id) {
+                            done.complete(Attempt.Unreachable)
+                            webSocket.close(1000, null)
+                            return
+                        }
                         accepted = true
                         val psk = when (val p = pairing) {
                             is PairSecret.Token -> p.bytes

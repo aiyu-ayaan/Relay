@@ -41,6 +41,8 @@ because the PSK is mixed into the session keys.
 1. Phone sends `ClientHello {mode: pair_qr | pair_code | resume, device_id, static_pk, eph_pk}`.
 2. Desktop checks the mode (resume requires the device's pinned key) and replies
    `ServerHello::Accept {host_id, host_name, eph_pk}` or `Reject {reason}`.
+   On resume the phone drops the connection, without sending a frame, when `host_id` is not the computer it
+   dialled: another Relay now answers that address (reinstall, reused DHCP lease), so it tries the next address.
 3. Both derive
    `HKDF-SHA256(salt = psk, ikm = DH(e_p,s_h) ‖ DH(e_p,e_h) ‖ DH(s_p,s_h), info = "relay/v1" ‖ SHA-256(transcript))`
    into two ChaCha20-Poly1305 keys, one per direction. `psk` is 32 zero bytes on resume.
