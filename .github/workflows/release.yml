@@ -235,7 +235,9 @@ jobs:
     name: Linux desktop app
     needs: plan
     if: contains(fromJSON('["release","patch"]'), needs.plan.outputs.mode) && contains(needs.plan.outputs.targets, 'desktop')
-    runs-on: ubuntu-latest
+    # Pin to Ubuntu 24.04 LTS (glibc 2.39) so the release binary runs on Ubuntu 24.04+ and
+    # other distros with glibc >= 2.39; ubuntu-latest (26.04) links against GLIBC_2.43.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -257,6 +259,17 @@ jobs:
 
       - name: Build relay-desktop (release)
         run: cargo build -p relay-desktop --release --locked
+
+      - name: Verify max required GLIBC version
+        run: |
+          max_glibc="$(objdump -T target/release/relay | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | sort -Vu | tail -n 1 || true)"
+          echo "Max required GLIBC: ${max_glibc:-none}"
+          [ -n "$max_glibc" ] || exit 0
+          ver="${max_glibc#GLIBC_}"
+          if [ "$(printf '%s\n2.39\n' "$ver" | sort -V | tail -n 1)" != "2.39" ]; then
+            echo "::error::Binary requires $max_glibc, which exceeds the GLIBC_2.39 baseline (Ubuntu 24.04 LTS)."
+            exit 1
+          fi
 
       # Layout matches scripts/install-linux.sh: relay/relay, relay/relay.png, relay/relay.svg.
       - name: Package Linux tarball

@@ -88,7 +88,7 @@ lives in `scripts/release-version.mjs` and version bumping in `scripts/set-versi
 1. Pushing a release marker opens (or updates) a release PR that bumps `version` and `build` in `package.json`,
    updates `Cargo.toml`, records targets in `.github/release-targets`, and prepends a `CHANGELOG.md` entry.
 2. Merging that PR builds and publishes all artifacts to a GitHub Release once every job succeeds:
-   - **Linux desktop**: `Relay-<version>-linux-x86_64.tar.gz` (installed per-user via `scripts/install-linux.sh`)
+   - **Linux desktop**: `Relay-<version>-linux-x86_64.tar.gz` (built on `ubuntu-24.04` with a `GLIBC_2.39` ceiling check; installed per-user via `scripts/install-linux.sh`)
    - **Windows desktop**: `Relay-<version>-Setup.exe` (per-user Inno Setup installer built from `apps/desktop/packaging/relay.iss`)
    - **Android**: `Relay-<version>.apk` (signed `:app:assembleProdRelease` APK using repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`)
 
