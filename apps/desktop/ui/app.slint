@@ -15,10 +15,11 @@ import { MediaPage, PlayerRow } from "media.slint";
 import { PhotosPage, PhotoRow, PhotoIcons } from "photos.slint";
 import { CallBanner } from "call.slint";
 import { FilesPage, TransferRow } from "files.slint";
+import { CommandsPage, CommandRow, RemoteIcons, RingDialog } from "remote.slint";
 
-export { DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, TransferRow, Scheme }
+export { DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, TransferRow, CommandRow, Scheme }
 
-export enum Page { devices, phone, photos, files, media, settings }
+export enum Page { devices, phone, photos, files, media, commands, settings }
 
 export component AppWindow inherits Window {
     in property <bool> dev: false;
@@ -97,6 +98,19 @@ export component AppWindow inherits Window {
     callback dial(string);
     callback dial-backspace();
 
+    // Find: the phone this computer is ringing, and whether a phone is ringing this computer.
+    in-out property <string> ringing-id;
+    in-out property <bool> computer-ringing;
+    in property <string> computer-ringing-name;
+    callback ring(string);
+    callback stop-ring(string);
+    callback stop-computer-ring();
+
+    // Run commands (defined here only; the phone sees names).
+    in property <[CommandRow]> commands;
+    callback save-command(int, string, string);
+    callback remove-command(int);
+
     // Notifications live in the toolbar (bell and panel), not in the rail.
     in property <bool> notifs-known;
     in property <bool> notifs-denied;
@@ -152,12 +166,14 @@ export component AppWindow inherits Window {
         kind == "low_battery" ? @tr("{} battery is low", name)
             : kind == "pinged" ? @tr("Ping from {}", name)
             : kind == "file_received" ? @tr("File from your phone")
+            : kind == "cmd_ran" ? @tr("Ran {}", name)
             : @tr("Relay")
     }
     public pure function notify-body(kind: string, name: string, n: int) -> string {
         kind == "low_battery" ? @tr("{} is at {}% battery.", name, n)
             : kind == "pinged" ? @tr("{} pinged this computer.", name)
             : kind == "file_received" ? @tr("{} is in your Downloads folder.", name)
+            : kind == "cmd_ran" ? @tr("Your phone ran this command.")
             : ""
     }
 
@@ -181,6 +197,10 @@ export component AppWindow inherits Window {
             : kind == "link_opened" ? @tr("Opened a link from {}", name)
             : kind == "text_received" ? @tr("Copied text shared from {}", name)
             : kind == "call_here_failed" ? @tr("Couldn't move the call to this computer. Check the Bluetooth connection.")
+            : kind == "cmd_ran" ? @tr("Your phone ran {}", name)
+            : kind == "cmd_failed" ? @tr("Couldn't run {}. Check the command.", name)
+            : kind == "lock_failed" ? @tr("Your phone asked to lock this computer, but locking failed.")
+            : kind == "ring_offline" ? @tr("{} is offline.", name)
             : kind == "photo_failed" ? @tr("Couldn't get that photo from your phone. Try again.")
             : kind == "port_in_use" ? @tr("Port {} is in use. Is Relay already running?", n)
             : kind == "keychain" ? @tr("Relay can't read its key from the system keychain. Unlock it and restart Relay.")
@@ -314,6 +334,7 @@ export component AppWindow inherits Window {
                 HorizontalLayout { alignment: center; NavItem { icon: PhotoIcons.library; text: @tr("Photos"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.photos; clicked => { page = Page.photos; } } }
                 HorizontalLayout { alignment: center; NavItem { icon: Icons.files; text: @tr("Files"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.files; clicked => { page = Page.files; } } }
                 HorizontalLayout { alignment: center; NavItem { icon: Icons.media; text: @tr("Media"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.media; clicked => { page = Page.media; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: RemoteIcons.terminal; text: @tr("Control"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.commands; clicked => { page = Page.commands; } } }
                 Rectangle { vertical-stretch: 1; }
                 HorizontalLayout { alignment: center; NavItem { icon: Icons.settings; text: @tr("Settings"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.settings; clicked => { page = Page.settings; } } }
                 HorizontalLayout {
@@ -398,8 +419,11 @@ export component AppWindow inherits Window {
                 backend-listening: backend-listening;
                 backend-error-code: backend-error-code;
                 backend-error-detail: backend-error-detail;
+                ringing-id: ringing-id;
                 pair => { root.pair(); }
                 ping(id) => { root.ping(id); }
+                ring(id) => { root.ring(id); }
+                stop-ring(id) => { root.stop-ring(id); }
                 request-forget(id, name) => {
                     forget-pending-id = id;
                     forget-pending-name = name;
@@ -445,6 +469,11 @@ export component AppWindow inherits Window {
                 players: players;
                 elapsed: media-elapsed;
                 cmd(id, c, v) => { root.media-cmd(id, c, v); }
+            }
+            if page == Page.commands: CommandsPage {
+                commands: commands;
+                save(id, name, command) => { root.save-command(id, name, command); }
+                remove(id) => { root.remove-command(id); }
             }
             if page == Page.settings: SettingsPage {
                 host-name: host-name;
@@ -536,6 +565,14 @@ export component AppWindow inherits Window {
             root.forget(forget-pending-id);
         }
     }
+
+    RingDialog {
+        width: root.width;
+        height: root.height;
+        open: computer-ringing;
+        phone-name: computer-ringing-name;
+        stop => { root.stop-computer-ring(); }
+    }
 }
 
 // Tray: icon state, one-glance status, and the toggle that mirrors the Android tile.
@@ -561,6 +598,7 @@ export component RelayTray inherits SystemTrayIcon {
     callback open-window();
     callback pair();
     callback ping();
+    callback ring();
     callback send-clipboard();
     callback set-enabled(bool);
     callback quit();
@@ -585,6 +623,11 @@ export component RelayTray inherits SystemTrayIcon {
             title: phone-name == "" ? @tr("Send ping") : @tr("Ping {}", phone-name);
             enabled: connected;
             activated => { ping(); }
+        }
+        MenuItem {
+            title: phone-name == "" ? @tr("Ring phone") : @tr("Ring {}", phone-name);
+            enabled: connected;
+            activated => { ring(); }
         }
         MenuItem {
             title: @tr("Send clipboard to phone");

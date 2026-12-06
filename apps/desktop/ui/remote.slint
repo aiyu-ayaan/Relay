@@ -1,0 +1,285 @@
+// The phone controlling this computer: run commands (defined here only, hard rule 4)
+// and the "your phone is looking for this computer" ring (development/docs/09-desktop.md §4).
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space, Motion } from "tokens.slint";
+import { Button, ButtonKind, Icon, IconButton, Label, ShapeIcon } from "components.slint";
+import { Icons } from "pages.slint";
+
+export struct CommandRow {
+    id: int,
+    name: string,
+    command: string,
+}
+
+export global RemoteIcons {
+    out property <image> terminal: @image-url("icons/terminal.svg");
+    out property <image> lock: @image-url("icons/lock.svg");
+    out property <image> edit: @image-url("icons/edit.svg");
+    out property <image> delete: @image-url("icons/delete.svg");
+    out property <image> ring: @image-url("icons/notifications_active.svg");
+}
+
+component Field inherits Rectangle {
+    in property <string> label;
+    in property <string> placeholder;
+    in-out property <string> text;
+    callback accepted();
+    forward-focus: input;
+    height: 56px;
+    border-radius: Shape.medium;
+    background: Scheme.surface-container-highest;
+    border-width: input.has-focus ? 2px : 0;
+    border-color: Scheme.primary;
+    VerticalLayout {
+        padding-left: Space.lg;
+        padding-right: Space.lg;
+        padding-top: Space.sm;
+        padding-bottom: Space.sm;
+        spacing: Space.xxs;
+        Label { text: label; font-size: Type.label-medium; color: input.has-focus ? Scheme.primary : Scheme.on-surface-variant; }
+        Rectangle {
+            input := TextInput {
+                text <=> root.text;
+                single-line: true;
+                color: Scheme.on-surface;
+                font-size: Type.body-large;
+                vertical-alignment: center;
+                accessible-label: label;
+                accepted => { root.accepted(); }
+            }
+            if root.text == "": Label {
+                text: placeholder;
+                color: Scheme.on-surface-variant.with-alpha(0.7);
+                font-size: Type.body-large;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+component CommandItem inherits Rectangle {
+    in property <CommandRow> c;
+    in property <bool> first;
+    in property <bool> last;
+    callback edit();
+    callback remove();
+    min-height: 72px;
+    background: Scheme.surface-container-low;
+    border-top-left-radius: first ? Shape.large : Shape.extra-small;
+    border-top-right-radius: first ? Shape.large : Shape.extra-small;
+    border-bottom-left-radius: last ? Shape.large : Shape.extra-small;
+    border-bottom-right-radius: last ? Shape.large : Shape.extra-small;
+    accessible-role: list-item;
+    accessible-label: c.name;
+    HorizontalLayout {
+        padding-left: Space.lg;
+        padding-right: Space.sm;
+        padding-top: Space.md;
+        padding-bottom: Space.md;
+        spacing: Space.lg;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: Shape.medium;
+                background: Scheme.secondary-container;
+                Icon { source: RemoteIcons.terminal; tint: Scheme.on-secondary-container; width: 20px; height: 20px; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Space.xxs;
+            Label { text: c.name; font-size: Type.body-large; font-weight: Type.medium; overflow: elide; }
+            Label { text: c.command; color: Scheme.on-surface-variant; font-size: Type.body-medium; overflow: elide; }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                IconButton { icon: RemoteIcons.edit; label: @tr("Edit {}", c.name); clicked => { edit(); } }
+                IconButton { icon: RemoteIcons.delete; label: @tr("Delete {}", c.name); tint: Scheme.error; clicked => { remove(); } }
+            }
+        }
+    }
+}
+
+export component CommandsPage inherits Rectangle {
+    in property <[CommandRow]> commands;
+    // -1 adds a command.
+    callback save(int, string, string);
+    callback remove(int);
+
+    // -2 closed, -1 adding, otherwise the id being edited.
+    property <int> editing: -2;
+    property <string> draft-name;
+    property <string> draft-command;
+    property <bool> draft-ok: draft-name != "" && draft-command != "";
+    function open-editor(id: int, name: string, command: string) {
+        editing = id;
+        draft-name = name;
+        draft-command = command;
+    }
+    function commit() {
+        if !draft-ok { return; }
+        save(editing, draft-name, draft-command);
+        editing = -2;
+    }
+
+    VerticalLayout {
+        padding: Space.xl;
+        padding-top: Space.lg;
+        spacing: Space.lg;
+        HorizontalLayout {
+            spacing: Space.md;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Space.xs;
+                Label { text: @tr("Control"); font-size: Type.headline-medium; font-weight: Type.bold; }
+                Label {
+                    text: @tr("What your phone can do on this computer: ring it, lock it and run the commands below. The phone sees only their names.");
+                    color: Scheme.on-surface-variant;
+                    font-size: Type.body-large;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Button {
+                    text: @tr("Add command");
+                    icon: Icons.add;
+                    has-icon: true;
+                    enabled: editing == -2;
+                    clicked => { open-editor(-1, "", ""); }
+                }
+            }
+        }
+        if editing != -2: Rectangle {
+            vertical-stretch: 0;
+            border-radius: Shape.large;
+            background: Scheme.surface-container;
+            border-width: 1px;
+            border-color: Scheme.primary.with-alpha(0.3);
+            VerticalLayout {
+                padding: Space.lg;
+                spacing: Space.md;
+                Label { text: editing == -1 ? @tr("New command") : @tr("Edit command"); font-size: Type.title-medium; font-weight: Type.semibold; }
+                name-field := Field {
+                    label: @tr("Name");
+                    placeholder: @tr("Suspend");
+                    text <=> draft-name;
+                    init => { self.focus(); }
+                    accepted => { command-field.focus(); }
+                }
+                command-field := Field {
+                    label: @tr("Command");
+                    placeholder: @tr("systemctl suspend");
+                    text <=> draft-command;
+                    accepted => { commit(); }
+                }
+                Label {
+                    text: @tr("Runs in your shell as you, exactly as written. Only add commands you trust.");
+                    color: Scheme.on-surface-variant;
+                    font-size: Type.body-medium;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: Space.sm;
+                    Button { kind: ButtonKind.text; text: @tr("Cancel"); clicked => { editing = -2; } }
+                    Button { text: @tr("Save"); enabled: draft-ok; clicked => { commit(); } }
+                }
+            }
+        }
+        if commands.length == 0 && editing == -2: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: Space.md;
+            padding: Space.xl;
+            HorizontalLayout { alignment: center; ShapeIcon { size: 88px; icon: RemoteIcons.terminal; container: Scheme.secondary-container; tint: Scheme.on-secondary-container; } }
+            Label { text: @tr("No commands yet"); horizontal-alignment: center; font-size: Type.title-large; font-weight: Type.bold; }
+            Label {
+                text: @tr("Add one, like suspend or a backup script, and run it from your phone.");
+                horizontal-alignment: center;
+                color: Scheme.on-surface-variant;
+                wrap: word-wrap;
+            }
+        }
+        if commands.length > 0: Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                spacing: Space.xxs;
+                for c[i] in commands: CommandItem {
+                    c: c;
+                    first: i == 0;
+                    last: i == commands.length - 1;
+                    edit => { open-editor(c.id, c.name, c.command); }
+                    remove => { root.remove(c.id); }
+                }
+            }
+        }
+        if commands.length == 0 && editing != -2: Rectangle { vertical-stretch: 1; }
+    }
+}
+
+// Modal while the phone rings this computer: one obvious way to stop it.
+export component RingDialog inherits Rectangle {
+    in property <bool> open;
+    in property <string> phone-name;
+    callback stop();
+
+    visible: open || self.opacity > 0;
+    opacity: open ? 1 : 0;
+    animate opacity { duration: Motion.fade; }
+    changed open => {
+        if open { fs.focus(); }
+    }
+
+    Rectangle { background: Scheme.scrim.with-alpha(0.4); TouchArea { } }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape || e.text == Key.Return || e.text == " " { stop(); return accept; }
+            reject
+        }
+        Rectangle {
+            width: min(parent.width - 48px, 400px);
+            height: box.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2 + (open ? 0 : 16px);
+            animate y { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
+            border-radius: Shape.extra-large;
+            background: Scheme.surface-container-high;
+            drop-shadow-blur: 24px;
+            drop-shadow-offset-y: 8px;
+            drop-shadow-color: #00000038;
+            accessible-role: groupbox;
+            accessible-label: @tr("Ringing");
+
+            box := VerticalLayout {
+                padding: Space.xxl;
+                spacing: Space.lg;
+                HorizontalLayout {
+                    alignment: center;
+                    ShapeIcon {
+                        size: 88px;
+                        icon: RemoteIcons.ring;
+                        container: Scheme.primary-container;
+                        tint: Scheme.on-primary-container;
+                    }
+                }
+                Label { text: @tr("Ringing"); horizontal-alignment: center; font-size: Type.headline-small; font-weight: Type.semibold; }
+                Label {
+                    text: @tr("{} is looking for this computer.", phone-name);
+                    horizontal-alignment: center;
+                    color: Scheme.on-surface-variant;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    Button { text: @tr("Stop ringing"); clicked => { stop(); } }
+                }
+            }
+        }
+    }
+}

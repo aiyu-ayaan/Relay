@@ -202,4 +202,26 @@
     <string name="media_next">Next</string>
     <string name="media_prev">Previous</string>
     <string name="media_seek">Position</string>
+    <!-- Control: ring, lock and run commands on a computer; find my phone -->
+    <string name="device_control">Control</string>
+    <string name="remote_title">Control</string>
+    <string name="remote_ring">Ring</string>
+    <string name="remote_ring_detail">Play a sound on the computer to find it</string>
+    <string name="remote_stop_ring">Stop ringing</string>
+    <string name="remote_ringing_detail">The computer is ringing</string>
+    <string name="remote_lock">Lock</string>
+    <string name="remote_lock_detail">Lock the computer\'s screen now</string>
+    <string name="remote_locked">Locking %1$s</string>
+    <string name="remote_offline">The computer isn\'t connected</string>
+    <string name="remote_commands">Commands</string>
+    <string name="remote_commands_empty">No commands yet</string>
+    <string name="remote_commands_empty_hint">Add commands in Relay on %1$s, under Commands. Only their names come to this phone.</string>
+    <string name="remote_commands_unknown">%1$s hasn\'t sent its commands yet.</string>
+    <string name="remote_run">Run %1$s</string>
+    <string name="remote_ran">Ran %1$s</string>
+    <string name="channel_find">Find my phone</string>
+    <string name="channel_find_detail">Rings when a computer is looking for this phone</string>
+    <string name="find_ringing_title">Ringing</string>
+    <string name="find_ringing_text">%1$s is looking for this phone</string>
+    <string name="find_stop">Stop</string>
 </resources>

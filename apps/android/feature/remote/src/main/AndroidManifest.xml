@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Find my phone vibrates along with the alarm-stream ring. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <application>
+        <!-- Stop action and swipe-away of the ringing notification; only Relay's own PendingIntents reach it. -->
+        <receiver
+            android:name=".StopRingReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

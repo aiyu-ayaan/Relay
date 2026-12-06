@@ -87,6 +87,7 @@ Navigation rail (Material 3) with these destinations:
 | Photos | The phone's 30 latest photos as a thumbnail grid, live. Click: the original is saved into the received-files folder (`Downloads/Relay`, `Downloads/Relay Dev` for the dev build) and opened with the default app; a second click opens the saved file. Open folder button. States: no phone, photos off, loading, empty, "photos you chose" (partial access) |
 | Files | Transfers of this session both ways, newest first, with progress, Cancel and Open. Send files opens the system file chooser (`rfd`: xdg-desktop-portal on Linux, the common dialog on Windows); received files land in the received-files folder, with a snack and a desktop notification. Links from the phone open in the browser (http/https only), text goes to the clipboard. No drop zone: Slint 1.19's winit backend does not deliver files dropped from other apps |
 | Media | The phone's players, live: artwork, title, artist, a position bar that moves on its own between updates (a 500 ms timer that runs only while this page shows something playing), play/pause, previous, next and click-to-seek. This computer's own players go to the phone's Media remote, not to this page |
+| Control | Run commands the phone may start (name and command line, add, edit, delete; stored in `commands`); the phone sees only names. Devices cards have Ring / Stop ringing; a phone ringing this computer opens a Ringing dialog with Stop. Tray: Ring phone |
 | Settings | General (autostart, theme), Calls (ring, ringtone, when a call starts), Files (folder), Commands, Advanced (ports, logs) |
 
 Plus two special windows: the **pairing dialog** (QR and typed code side by side, countdown, fingerprint on
@@ -103,9 +104,9 @@ success) and the **call toast** (always-on-top, bottom-right; see [`07-calls-and
 | Default audio device switch for calls | `wpctl set-default` / PipeWire metadata | `IPolicyConfig` (undocumented; *verify*, S2) or leave to Windows |
 | Clipboard | `arboard`, one long-lived handle; watched with XFixes `SelectionNotify` (no polling). Wayland sessions rely on XWayland mirroring the clipboard (*verify* on KDE and Hyprland, S3); pure Wayland without XWayland has no watcher, the tray item still sends. A copy offering `x-kde-passwordManagerHint` in its targets is not sent | `arboard`; `GetClipboardSequenceNumber` checked once a second (cheap counter; move to `AddClipboardFormatListener` if idle CPU shows it); a copy carrying `ExcludeClipboardContentFromMonitorProcessing` is not sent |
 | Notifications out | freedesktop Notifications | WinRT toast |
-| Lock | `loginctl lock-session` | `LockWorkStation` |
-| Find this computer | Play a sound with `rodio` at the sink's volume | same |
-| Run command | `sh -c` with the user's command from Settings | `cmd /C` |
+| Lock | `loginctl lock-session`, then the display session from `loginctl show-user`, then `xdg-screensaver lock` | `LockWorkStation` |
+| Find this computer | Generated chime WAV in the data dir, looped with `pw-play`, `paplay` or `aplay` (`apps/desktop/src/ring.rs`) | `PlaySoundW` with `SND_LOOP` |
+| Run command | `sh -c` with the user's command from the Control page | `cmd /C` |
 | Volume (1.0) | `wpctl`/`pactl` (Switchboard) | Core Audio (Switchboard) |
 | Remote input (1.0) | `enigo` on X11; RemoteDesktop portal on Wayland | `SendInput` |
 

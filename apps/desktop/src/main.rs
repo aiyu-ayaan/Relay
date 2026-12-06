@@ -15,12 +15,13 @@ mod local_media;
 mod mpris;
 mod notify;
 mod qr;
+mod ring;
 mod telephony;
 
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use relay_service::{Config, ServiceEvent, UiCommand};
+use relay_service::{CommandSender, Config, ServiceEvent, UiCommand};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use tracing_subscriber::EnvFilter;
 
@@ -33,7 +34,17 @@ struct Profile {
     received_dir: PathBuf,
 }
 
+/// Where Relay keeps its own files (the ring chime); set once in `main`.
+static DATA_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// How long this computer rings the phone before giving up, if the phone never answers.
+const RING_PHONE_FOR: std::time::Duration = std::time::Duration::from_secs(60);
+
 thread_local! {
+    /// The service sender, for events that answer the phone (UI thread only).
+    static CMD: std::cell::RefCell<Option<CommandSender>> = const { std::cell::RefCell::new(None) };
+    /// The phone that is ringing this computer.
+    static RINGER: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
     /// Players Relay paused for the current call; `None` while no call holds media.
     static PAUSED: std::cell::RefCell<Option<std::sync::Arc<std::sync::Mutex<Vec<String>>>>> = const { std::cell::RefCell::new(None) };
 }
@@ -83,6 +94,67 @@ fn on_call_state(w: &AppWindow, state: &str) {
         if !w.window().is_visible() {
             let _ = w.show();
         }
+    }
+}
+
+/// Ring a phone from this computer; the button turns into Stop until the phone stops or a minute passes.
+fn ring_phone(w: &AppWindow, c: &CommandSender, id: &str) {
+    if c.send(UiCommand::Send(
+        id.to_string(),
+        relay_feature_find::ring_frame(),
+    ))
+    .is_err()
+    {
+        return;
+    }
+    w.set_ringing_id(id.into());
+    let (w, id) = (w.as_weak(), id.to_string());
+    slint::Timer::single_shot(RING_PHONE_FOR, move || {
+        if let Some(w) = w.upgrade()
+            && w.get_ringing_id() == id.as_str()
+        {
+            w.set_ringing_id(SharedString::new());
+        }
+    });
+}
+
+/// The phone's `find.*`: ring or stop this computer, or the phone stopped its own ringing.
+fn on_find(w: &AppWindow, c: &CommandSender, device_id: &str, op: &str) {
+    if op == "ring" {
+        let name = w
+            .get_devices()
+            .iter()
+            .find(|d| d.id == device_id)
+            .map(|d| d.name)
+            .unwrap_or_default();
+        RINGER.with(|r| *r.borrow_mut() = Some(device_id.to_string()));
+        w.set_computer_ringing_name(name);
+        w.set_computer_ringing(true);
+        show(&w.as_weak());
+        let (weak, c) = (w.as_weak(), c.clone());
+        let dir = DATA_DIR.get().cloned().unwrap_or_else(std::env::temp_dir);
+        ring::start(&dir, move || {
+            // Rang for the whole time without anyone stopping it: tidy up both sides.
+            let _ = weak.upgrade_in_event_loop(move |w| stop_computer_ring(&w, &c));
+        });
+        return;
+    }
+    if w.get_ringing_id() == device_id {
+        w.set_ringing_id(SharedString::new());
+    }
+    if RINGER.with(|r| r.borrow().as_deref() == Some(device_id)) {
+        RINGER.with(|r| r.borrow_mut().take());
+        ring::stop();
+        w.set_computer_ringing(false);
+    }
+}
+
+/// Stop ringing this computer and tell the phone that rang it.
+fn stop_computer_ring(w: &AppWindow, c: &CommandSender) {
+    ring::stop();
+    w.set_computer_ringing(false);
+    if let Some(id) = RINGER.with(|r| r.borrow_mut().take()) {
+        let _ = c.send(UiCommand::Send(id, relay_feature_find::stop_frame()));
     }
 }
 
@@ -168,6 +240,7 @@ fn main() {
         .init();
     let hidden = std::env::args().any(|a| a == "--hidden");
     let p = profile();
+    let _ = DATA_DIR.set(p.data_dir.clone());
 
     // A second launch focuses the running window and exits.
     let Some(mut instance_guard) = instance::claim(p.dev) else {
@@ -213,6 +286,7 @@ fn main() {
         },
     );
     let cmd = service.sender();
+    CMD.with(|c| *c.borrow_mut() = Some(cmd.clone()));
 
     {
         let c = cmd.clone();
@@ -363,6 +437,40 @@ fn main() {
                 }
             });
         });
+        let (c, w) = (cmd.clone(), window.as_weak());
+        window.on_ring(move |id| {
+            if let Some(w) = w.upgrade() {
+                ring_phone(&w, &c, &id);
+            }
+        });
+        let (c, w) = (cmd.clone(), window.as_weak());
+        window.on_stop_ring(move |id| {
+            let _ = c.send(UiCommand::Send(
+                id.to_string(),
+                relay_feature_find::stop_frame(),
+            ));
+            if let Some(w) = w.upgrade() {
+                w.set_ringing_id(SharedString::new());
+            }
+        });
+        let (c, w) = (cmd.clone(), window.as_weak());
+        window.on_stop_computer_ring(move || {
+            if let Some(w) = w.upgrade() {
+                stop_computer_ring(&w, &c);
+            }
+        });
+        let c = cmd.clone();
+        window.on_save_command(move |id, name, command| {
+            let _ = c.send(UiCommand::SaveCommand {
+                id: (id >= 0).then_some(id as i64),
+                name: name.to_string(),
+                command: command.to_string(),
+            });
+        });
+        let c = cmd.clone();
+        window.on_remove_command(move |id| {
+            let _ = c.send(UiCommand::RemoveCommand(id as i64));
+        });
         let send = send_current;
         window.on_notif_dismiss_all(move || {
             for key in features::notif_keys() {
@@ -405,6 +513,15 @@ fn main() {
                 let id = t.get_phone_id();
                 if !id.is_empty() {
                     let _ = c.send(UiCommand::Ping(id.to_string()));
+                }
+            }
+        });
+        let (c, t, w) = (cmd.clone(), tray.as_weak(), window.as_weak());
+        tray.on_ring(move || {
+            if let (Some(t), Some(w)) = (t.upgrade(), w.upgrade()) {
+                let id = t.get_phone_id();
+                if !id.is_empty() {
+                    ring_phone(&w, &c, &id);
                 }
             }
         });
@@ -642,6 +759,54 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
         }
         ServiceEvent::PingFailed { name } => {
             w.invoke_snack("ping_failed".into(), name.into(), 0);
+        }
+        ServiceEvent::Commands(list) => {
+            let rows: Vec<CommandRow> = list
+                .into_iter()
+                .map(|(id, name, command)| CommandRow {
+                    id: id.clamp(0, i32::MAX as i64) as i32,
+                    name: name.into(),
+                    command: command.into(),
+                })
+                .collect();
+            w.set_commands(ModelRc::from(Rc::new(VecModel::from(rows))));
+        }
+        ServiceEvent::Feature {
+            device_id,
+            feature: "find",
+            data,
+        } => {
+            if let Some(c) = CMD.with(|c| c.borrow().clone()) {
+                on_find(w, &c, &device_id, data["op"].as_str().unwrap_or_default());
+            }
+        }
+        ServiceEvent::Feature {
+            feature: "cmd",
+            data,
+            ..
+        } => {
+            let name: SharedString = data["name"].as_str().unwrap_or_default().into();
+            if data["op"] == "ran" {
+                w.invoke_snack("cmd_ran".into(), name.clone(), 0);
+                notify::send(
+                    w.get_app_name().to_string(),
+                    w.invoke_notify_title("cmd_ran".into(), name.clone(), 0)
+                        .to_string(),
+                    w.invoke_notify_body("cmd_ran".into(), name, 0).to_string(),
+                    false,
+                );
+            } else {
+                w.invoke_snack("cmd_failed".into(), name, 0);
+            }
+        }
+        ServiceEvent::Feature {
+            feature: "lock",
+            data,
+            ..
+        } => {
+            if data["op"] == "failed" {
+                w.invoke_snack("lock_failed".into(), SharedString::new(), 0);
+            }
         }
         ServiceEvent::Feature {
             feature: "clip",

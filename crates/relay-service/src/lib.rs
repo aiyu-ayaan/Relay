@@ -46,6 +46,13 @@ pub enum UiCommand {
     SendFiles(String, Vec<PathBuf>),
     /// Stop a transfer either way, by its hex `xfer` id.
     CancelTransfer(String),
+    /// Add (`id: None`) or change a run command; the phone sees only its name.
+    SaveCommand {
+        id: Option<i64>,
+        name: String,
+        command: String,
+    },
+    RemoveCommand(i64),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +106,8 @@ pub enum ServiceEvent {
         port: u16,
         detail: String,
     },
+    /// The run commands defined on this computer, as `(id, name, command)`.
+    Commands(Vec<(i64, String, String)>),
     /// Cleaned data from a feature crate (`calls`, `notif`, `media`, `photos`), as JSON.
     Feature {
         device_id: String,
@@ -121,6 +130,7 @@ pub struct Config {
 fn features(
     received_dir: PathBuf,
     share: Arc<relay_feature_share::Share>,
+    commands: Arc<relay_feature_commands::Commands>,
 ) -> Vec<Arc<dyn Feature>> {
     vec![
         Arc::new(relay_feature_battery::Battery),
@@ -129,9 +139,15 @@ fn features(
         Arc::new(relay_feature_media::Media),
         Arc::new(relay_feature_photos::Photos::new(received_dir)),
         Arc::new(relay_feature_clipboard::Clipboard),
+        Arc::new(relay_feature_find::Find),
+        Arc::new(relay_feature_commands::Lock),
+        commands,
         share,
     ]
 }
+
+/// Where the UI sends [`UiCommand`]s.
+pub type CommandSender = UnboundedSender<UiCommand>;
 
 /// Handle to the running service thread; shuts down the listener and mDNS cleanly.
 pub struct ServiceHandle {
@@ -141,7 +157,7 @@ pub struct ServiceHandle {
 }
 
 impl ServiceHandle {
-    pub fn sender(&self) -> UnboundedSender<UiCommand> {
+    pub fn sender(&self) -> CommandSender {
         self.tx
             .as_ref()
             .expect("service sender requested after shutdown")
@@ -317,6 +333,15 @@ async fn bind_dual_stack(port: u16) -> std::io::Result<tokio::net::TcpListener> 
     unreachable!()
 }
 
+fn cmd_list(store: &Store) -> Vec<relay_feature_commands::Cmd> {
+    store
+        .commands()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(id, name, command)| relay_feature_commands::Cmd { id, name, command })
+        .collect()
+}
+
 async fn run(
     cfg: &Config,
     self_tx: UnboundedSender<UiCommand>,
@@ -375,12 +400,13 @@ async fn run(
         relay_link::MDNS_SERVICE
     };
     let share = Arc::new(relay_feature_share::Share::new(cfg.received_dir.clone()));
+    let commands = Arc::new(relay_feature_commands::Commands::new(cmd_list(&store)));
     let link = Link::new(
         store,
         cfg.port,
         name,
         mdns,
-        features(cfg.received_dir.clone(), share.clone()),
+        features(cfg.received_dir.clone(), share.clone(), commands.clone()),
         ev_tx,
     )
     .context("identity")
@@ -412,6 +438,9 @@ async fn run(
         snapshot: link.snapshot(),
         battery: battery.clone(),
     });
+    emit(ServiceEvent::Commands(
+        link.store.commands().unwrap_or_default(),
+    ));
     // Only ticks while a pairing code is showing or a ping is awaiting pong: zero idle CPU.
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     let mut pairing_shown = false;
@@ -504,6 +533,21 @@ async fn run(
                     UiCommand::CancelTransfer(xfer) => {
                         share.cancel(&xfer);
                         Ok(())
+                    }
+                    UiCommand::SaveCommand { id, name, command } => {
+                        let r = match relay_feature_commands::clean(&name, &command) {
+                            Some((n, c)) => link.store.save_command(id, &n, &c),
+                            None => Ok(()),
+                        };
+                        commands.set(cmd_list(&link.store));
+                        emit(ServiceEvent::Commands(link.store.commands().unwrap_or_default()));
+                        r
+                    }
+                    UiCommand::RemoveCommand(id) => {
+                        let r = link.store.remove_command(id);
+                        commands.set(cmd_list(&link.store));
+                        emit(ServiceEvent::Commands(link.store.commands().unwrap_or_default()));
+                        r
                     }
                 };
                 if let Err(e) = r {

@@ -124,7 +124,7 @@ setup, fingerprint, rename, **Forget this computer**.
 | Device detail | Feature switches, calls setup, info, forget |
 | Media remote | `media/{computer}`, opened from the device card's Media button: the computer's players (`RemoteMedia`, from its `media.players`) with artwork, a live position bar, seek, previous / play-pause / next; empty state when nothing plays. Volume later |
 | Files | Transfers in progress and history |
-| Run commands | Commands from `cmd.list`, plus Lock |
+| Control | `remote/{computer}` (`:feature:remote`), opened from the device card's Control button: Ring (toggles to Stop ringing), Lock, and the computer's commands from `cmd.list` (tap to run, snackbar feedback). Empty state points to the desktop's Control page. Find my phone rings from the same module (`FindHandler`, `StopRingReceiver`) |
 | Settings | Theme (dynamic colour), Background & permissions (notifications, allowed apps list with search/filter and M3 switches, local network on API 37+, battery exemption), received-files folder, auto-update, about |
 
 Screen specs follow [`10-design-system.md`](10-design-system.md).

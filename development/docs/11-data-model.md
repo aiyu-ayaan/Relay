@@ -27,7 +27,7 @@ CREATE TABLE devices (             -- paired phones
 
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- JSON values
 
-CREATE TABLE commands (            -- run-command entries, defined on the desktop only
+CREATE TABLE commands (            -- run-command entries, defined on the desktop only; landed as migration 2
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, command TEXT NOT NULL, position INTEGER NOT NULL
 );
 

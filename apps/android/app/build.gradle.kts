@@ -82,6 +82,7 @@ dependencies {
     implementation(project(":feature:photos"))
     implementation(project(":feature:clipboard"))
     implementation(project(":feature:share"))
+    implementation(project(":feature:remote"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

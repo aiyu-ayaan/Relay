@@ -41,7 +41,9 @@ Relay/
 │   ├── relay-link/             TLS, axum WebSocket server, handshake, pairing secret, mDNS, sessions
 │   ├── features/
 │   │   ├── battery/            relay-feature-battery: battery.state from the phone
-│   │   └── ...                 one crate per feature (notif, clip, share, media, call, find, cmd, lock)
+│   │   ├── find/               relay-feature-find: find.ring / find.stop both ways (the desktop owns the sound)
+│   │   ├── commands/           relay-feature-commands: cmd.list / cmd.run and lock.now (caps cmd and lock)
+│   │   └── ...                 one crate per feature (notif, clip, share, media, call)
 │   └── relay-service/          orchestrator: wires store, link and features; UiCommand / ServiceEvent
 ├── apps/
 │   ├── desktop/                Slint app (binary `relay`): window, tray, autostart, single instance
@@ -58,6 +60,7 @@ Relay/
 │       ├── feature/pairing/    Add a computer, Enter code, Scan QR
 │       ├── feature/onboarding/ first-run pages and permissions
 │       ├── feature/settings/   settings, about
+│       ├── feature/remote/     Control screen: find (both ways), cmd and lock handlers
 │       └── feature/battery/    battery.state handler; later feature/<name> for every feature
 ├── design-system/              seed colour, gen.mjs, generated tokens, brand mark
 ├── development/                agent docs (this folder) and TODO.md

@@ -89,10 +89,10 @@ Direction: P = phone to desktop, D = desktop to phone.
 | `call.bt` | D | `{mac, name}` | desktop Bluetooth address, for guided bonding |
 | `call.bt_status` | both | `{bonded, hfp}` | |
 | `contacts.sync` | P | `{rev, xfer}` | vCard bundle as a transfer, sent when the revision changes |
-| `find.ring` / `find.stop` | both | `{}` | |
-| `cmd.list` | D | `{cmds:[{id, name}]}` | commands are defined on the desktop |
-| `cmd.run` | P | `{id}` | never a command string |
-| `lock.now` | P | `{}` | |
+| `find.ring` / `find.stop` | both | `{}` | landed. The phone rings on `USAGE_ALARM` at full alarm volume (restored after) with vibration and an ongoing notification whose tap, Stop and swipe all stop it, for at most 60 s; the desktop plays a generated chime (`pw-play`, `paplay` or `aplay`; `PlaySound` on Windows) with a Stop dialog, for at most 30 s. Whichever side stops sends `find.stop` so the other resets |
+| `cmd.list` | D | `{cmds:[{id, name}]}` | landed: sent on connect and on every change; ids are SQLite integers. The phone keeps at most 100, names trimmed to 64 chars |
+| `cmd.run` | P | `{id}` | landed: an id that is not in the desktop's list does nothing, so a phone string never reaches a shell. The desktop notifies "Your phone ran …" |
+| `lock.now` | P | `{}` | landed: `loginctl lock-session`, then the user's display session from `loginctl show-user <user> -p Display` (autostart has no `XDG_SESSION_ID`), then `xdg-screensaver lock`; `LockWorkStation` on Windows |
 | `unpair` / `revoked` | P / D | `{}` | see [`06-security-pairing.md`](06-security-pairing.md) |
 
 1.0 and later messages (`sms.*`, `input.*`, `volume.*`, `fs.*`, `presenter.*`) are added with their feature and

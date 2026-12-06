@@ -40,6 +40,7 @@ import com.aiyu.relay.feature.devices.DevicesScreen
 import com.aiyu.relay.feature.onboarding.OnboardingScreen
 import com.aiyu.relay.feature.pairing.PairingRoute
 import com.aiyu.relay.feature.media.MediaRemoteScreen
+import com.aiyu.relay.feature.remote.RemoteScreen
 import com.aiyu.relay.feature.settings.NotifAllowListScreen
 import com.aiyu.relay.feature.settings.SettingsScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -115,6 +116,7 @@ class MainActivity : ComponentActivity() {
                             onAdd = { nav.navigate("pair") },
                             onSettings = { nav.navigate("settings") },
                             onMedia = { id -> nav.navigate("media/${Uri.encode(id)}") },
+                            onControl = { id -> nav.navigate("remote/${Uri.encode(id)}") },
                         )
                     }
                     screen("pair") {
@@ -136,6 +138,9 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("media/{id}") { entry ->
                         MediaRemoteScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
+                    }
+                    composable("remote/{id}") { entry ->
+                        RemoteScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
                     }
                 }
             }

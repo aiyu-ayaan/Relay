@@ -94,8 +94,9 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Spike S8: `placeCall` with the app swiped away and on real phones
 
 ## M6: Find, commands, lock
-- [ ] Ring my phone (alarm stream, works on silent), ring this computer
-- [ ] Commands page on desktop, `cmd.list` / `cmd.run`, Run commands screen on Android, Lock
+- [x] Ring my phone (alarm stream, works on silent), ring this computer (emulator-verified both ways, stop from either side)
+- [x] Control page on desktop (commands stored in SQLite), `cmd.list` / `cmd.run`, Control screen on Android (emulator-verified: list arrives, run creates the file, feedback both sides)
+- [ ] Lock: `lock.now` wired with a session fallback; not run against the real session yet (Windows `LockWorkStation` and `PlaySoundW` build only in CI)
 
 ## M7: MVP polish and checks
 - [x] Android shared-element transitions: onboarding to Your devices, FAB and gear container transforms, pairing option cards (emulator-recorded at 1x and 3x)

@@ -101,6 +101,12 @@ const MIGRATIONS: &[&str] = &[
          paired_at INTEGER NOT NULL,
          last_seen INTEGER NOT NULL
      );",
+    "CREATE TABLE commands (
+         id INTEGER PRIMARY KEY,
+         name TEXT NOT NULL,
+         command TEXT NOT NULL,
+         position INTEGER NOT NULL
+     );",
 ];
 
 impl Store {
@@ -286,6 +292,41 @@ impl Store {
             .execute("DELETE FROM devices WHERE id = ?1", [id])?
             > 0)
     }
+
+    /// Run commands as `(id, name, command)`, in the order the person added them.
+    pub fn commands(&self) -> Result<Vec<(i64, String, String)>> {
+        let db = self.db.lock().unwrap();
+        let mut st = db.prepare("SELECT id, name, command FROM commands ORDER BY position, id")?;
+        let rows = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Adds a command (`id: None`) at the end, or changes one in place.
+    pub fn save_command(&self, id: Option<i64>, name: &str, command: &str) -> Result<()> {
+        let db = self.db.lock().unwrap();
+        match id {
+            Some(id) => db.execute(
+                "UPDATE commands SET name = ?2, command = ?3 WHERE id = ?1",
+                params![id, name, command],
+            )?,
+            None => db.execute(
+                "INSERT INTO commands (name, command, position)
+                 VALUES (?1, ?2, (SELECT COALESCE(MAX(position), 0) + 1 FROM commands))",
+                params![name, command],
+            )?,
+        };
+        Ok(())
+    }
+
+    pub fn remove_command(&self, id: i64) -> Result<()> {
+        self.db
+            .lock()
+            .unwrap()
+            .execute("DELETE FROM commands WHERE id = ?1", [id])?;
+        Ok(())
+    }
 }
 
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Device> {
@@ -383,6 +424,22 @@ mod tests {
         assert_eq!(s.theme().unwrap(), None);
         s.set_theme("dark").unwrap();
         assert_eq!(s.theme().unwrap().as_deref(), Some("dark"));
+    }
+
+    #[test]
+    fn commands_keep_their_order() {
+        let s = Store::memory().unwrap();
+        s.save_command(None, "Sleep", "systemctl suspend").unwrap();
+        s.save_command(None, "Lock", "loginctl lock-session")
+            .unwrap();
+        let list = s.commands().unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].1, "Sleep");
+        s.save_command(Some(list[0].0), "Suspend", "systemctl suspend")
+            .unwrap();
+        assert_eq!(s.commands().unwrap()[0].1, "Suspend");
+        s.remove_command(list[0].0).unwrap();
+        assert_eq!(s.commands().unwrap().len(), 1);
     }
 
     #[test]

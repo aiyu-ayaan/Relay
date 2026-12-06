@@ -39,6 +39,7 @@ export global Icons {
     out property <image> brand: @image-url("icons/brand.svg");
     out property <image> sync: @image-url("icons/sync_alt.svg");
     out property <image> chevron-right: @image-url("icons/chevron_right.svg");
+    out property <image> ring: @image-url("icons/notifications_active.svg");
 }
 
 component PageHeader inherits HorizontalLayout {
@@ -56,7 +57,9 @@ component PageHeader inherits HorizontalLayout {
 
 component DeviceCard inherits Rectangle {
     in property <DeviceRow> device;
+    in property <bool> ringing;
     callback ping();
+    callback ring();
     callback forget();
     property <bool> hovered: ta.has-hover;
     property <bool> low-battery: device.has-battery && device.battery <= 15 && !device.charging;
@@ -139,6 +142,17 @@ component DeviceCard inherits Rectangle {
                     kind: ButtonKind.tonal;
                     text: @tr("Ping");
                     clicked => { ping(); }
+                }
+            }
+            if device.online: VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                Button {
+                    kind: ringing ? ButtonKind.filled : ButtonKind.tonal;
+                    text: ringing ? @tr("Stop ringing") : @tr("Ring");
+                    icon: Icons.ring;
+                    has-icon: true;
+                    clicked => { ring(); }
                 }
             }
             VerticalLayout {
@@ -225,8 +239,11 @@ export component DevicesPage inherits Rectangle {
     in property <bool> backend-listening: false;
     in property <string> backend-error-code;
     in property <string> backend-error-detail;
+    in property <string> ringing-id;
     callback pair();
     callback ping(string);
+    callback ring(string);
+    callback stop-ring(string);
     callback request-forget(string, string);
     callback set-enabled(bool);
     callback retry-backend();
@@ -372,7 +389,9 @@ export component DevicesPage inherits Rectangle {
                     padding-bottom: Space.xxl;
                     for d in devices: DeviceCard {
                         device: d;
+                        ringing: ringing-id == d.id;
                         ping => { root.ping(d.id); }
+                        ring => { if ringing-id == d.id { root.stop-ring(d.id); } else { root.ring(d.id); } }
                         forget => { root.request-forget(d.id, d.name); }
                     }
                 }
