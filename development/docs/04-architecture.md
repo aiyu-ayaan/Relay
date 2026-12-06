@@ -81,11 +81,11 @@ Details: [`08-android.md`](08-android.md).
 **Incoming call (Linux):**
 
 ```
-Phone rings ─► TelephonyCallback (RINGING) ─► telephony.ringing{number,name} ─► desktop
+Phone rings ─► TelephonyCallback (RINGING) ─► telephony.state{ringing, number?, name?} ─► desktop
                                                           │
              HFP AG sends RING/+CLIP ─► PipeWire ─► org.pipewire.Telephony Call1 (state "incoming")
                                                           │
-desktop: merge both signals by number ─► pause MPRIS players ─► show call toast [Answer] [Decline]
+desktop: merge both signals (3 s window, number if known) ─► pause MPRIS players ─► show call toast [Answer] [Decline]
 [Answer] ─► Call1.Answer() over D-Bus ─► SCO audio opens ─► PipeWire HFP nodes become default for the call
 hang-up ─► Call1 removed / telephony.idle ─► resume players Relay paused
 ```

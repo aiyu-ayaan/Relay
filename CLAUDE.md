@@ -24,7 +24,7 @@ Status: research and design docs done (M0); no code yet. Tasks: `development/TOD
 | Desktop stack, tray, window, platform backends | `development/docs/09-desktop.md` |
 | Colours, type, shape, motion | `development/docs/10-design-system.md` |
 | SQLite schema, Room, settings | `development/docs/11-data-model.md` |
-| Decisions D1–D8, open sign-offs O1–O4 | `development/docs/12-decisions.md` |
+| Decisions D1–D9, open sign-offs O1–O4 | `development/docs/12-decisions.md` |
 | Verified claims, sources, open spikes S1–S6 | `development/docs/13-research-and-sources.md` |
 | Toolchain, tests, MVP checklist, release | `development/docs/14-build-test-release.md` |
 

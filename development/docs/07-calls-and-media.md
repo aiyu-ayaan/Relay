@@ -27,7 +27,7 @@ Limits that follow from HFP:
 
 ## 2. Linux backend: PipeWire Telephony
 
-PipeWire **1.4.0** (2025-03-06; first in 1.3.81) added a native-backend Telephony D-Bus service for the HF role
+PipeWire **1.4.0** (2025-03-06; first in the 1.3.82 release candidate) added a native-backend Telephony D-Bus service for the HF role
 (sources: PipeWire `NEWS`, `spa/plugins/bluez5/README-Telephony.md`, `telephony.c`, `telephony.h`, read
 2026-12-06). Relay uses it through `zbus`. No oFono is needed, and oFono must not run: it conflicts with the native
 backend.
@@ -82,8 +82,9 @@ the line exclusively. Until the spike proves two-way audio, Windows gets call no
 ### Incoming call
 
 1. The phone's `TelephonyCallback` reports `RINGING` and sends `telephony.state {ringing, number, name}`.
-   PipeWire raises a `Call1` with state `incoming` at about the same time. The desktop merges the two by number;
-   whichever arrives first starts the UI.
+   PipeWire raises a `Call1` with state `incoming` at about the same time, carrying the caller id in
+   `LineIdentification`. The desktop treats both as one call when they arrive within 3 s of each other (a phone has
+   one ringing call at a time), matching numbers when both sides have one; whichever arrives first starts the UI.
 2. The desktop pauses media (§5) and shows a call toast window (Slint, always on top; a plain notification cannot
    hold three buttons everywhere): **Answer**, **Decline**, **Answer on phone**.
 3. **Answer**: `Activate()` then `Call1.Answer()`. Audio uses the HFP source and sink nodes; Relay makes them the
@@ -98,7 +99,7 @@ the line exclusively. Until the spike proves two-way audio, Windows gets call no
   Relay's ongoing-call notification has a **Continue on computer** action that sends `call.handoff {to:"desktop"}`;
   the desktop then calls `Activate()`. The phone cannot move the audio itself (§1), so the desktop always does it.
 - **Computer to phone**: **Move to phone** closes the SCO link. Android then routes the call back to the earpiece
-  (*verify* per OEM: some phones keep the Bluetooth route; the fallback is the dialer's audio button, which the
+  (*verify* per OEM, S1: some phones keep the Bluetooth route; the fallback is the dialer's audio button, which the
   toast explains). How to close SCO from the HF side without hanging up is *verify* (S1): candidates are setting
   `RejectSCO` and dropping the transport, or switching the card profile away from HFP.
 
@@ -113,7 +114,10 @@ D-Bus call, the same rule PipeWire enforces.
 Two signals; either is enough:
 
 1. **Phone state over Relay** (works without Bluetooth): `telephony.state` from
-   `TelephonyCallback.CallStateListener` (needs `READ_PHONE_STATE`; `READ_CALL_LOG` adds the number).
+   `TelephonyCallback.CallStateListener` (needs `READ_PHONE_STATE`). That callback gives the state only, never the
+   number. The number for incoming calls comes from a `CallScreeningService` (the user grants Relay the call
+   screening role through `RoleManager`; Relay never blocks or alters calls), and for outgoing calls from the call
+   log after the call starts (`READ_CALL_LOG`). Both are *verify*, S3.
 2. **Local call objects** on Linux: any `Call1` appearing on `org.pipewire.Telephony`.
 
 Behaviour (desktop Settings, Calls, **When a call starts**):

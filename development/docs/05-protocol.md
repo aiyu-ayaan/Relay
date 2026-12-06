@@ -39,7 +39,7 @@ Protocol version **1**. Lives in `crates/relay-core/src/protocol.rs`. The crypto
 
 Answers are `{"t":"ok","re":42,"b":{...}}` or `{"t":"err","re":42,"b":{"code":"denied","msg":"..."}}`.
 
-**Binary payloads** (file chunks, artwork, vCards in bulk) use a binary cleartext: 1 byte kind, 8 bytes transfer
+**Binary payloads** (file chunks, artwork, vCards in bulk) use a binary cleartext: 1 byte kind, 16 bytes transfer
 id, 8 bytes offset, then raw bytes up to 256 KiB. No base64, unlike Switchboard (decision D6).
 
 ## 4. Capabilities

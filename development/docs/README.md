@@ -19,7 +19,7 @@ Status: design complete, no code yet. Tasks: [`../TODO.md`](../TODO.md).
 | 09 | [Desktop app](09-desktop.md) | Slint stack, tray, window, platform backends, paths |
 | 10 | [Design system](10-design-system.md) | Colour, type, shape, motion on both apps |
 | 11 | [Data model](11-data-model.md) | SQLite schema, Room entities, settings, vault |
-| 12 | [Decisions](12-decisions.md) | Decision records D1–D8 and open sign-offs |
+| 12 | [Decisions](12-decisions.md) | Decision records D1–D9 and open sign-offs |
 | 13 | [Research and sources](13-research-and-sources.md) | What was verified, open spikes S1–S6, prior art |
 | 14 | [Build, test and release](14-build-test-release.md) | Toolchain, commands, test plan, MVP checklist, release flow |
 

@@ -48,9 +48,9 @@ battery exemption. Whether a Wi-Fi-only association is possible is *verify* (S3)
 |---|---|---|
 | `POST_NOTIFICATIONS` | onboarding | service notification, incoming files |
 | `CAMERA` | tapping Scan QR | pairing |
-| `NEARBY_WIFI_DEVICES` (13+) / location (≤12) | first discovery, if NSD needs it on that OEM | discovery (*verify*: plain NSD normally needs none) |
+| `NEARBY_WIFI_DEVICES` (13+) / location (≤12) | first discovery, if NSD needs it on that OEM | discovery (*verify*, S3: plain NSD normally needs none) |
 | Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | turning on notification mirroring | notifications, media control of phone players |
-| `READ_PHONE_STATE`, `READ_CALL_LOG` | turning on calls | call state, number |
+| `READ_PHONE_STATE`, `READ_CALL_LOG`, call screening role | turning on calls | call state; number (screening role for incoming, call log for outgoing; *verify*, S3) |
 | `READ_CONTACTS` | turning on calls or contacts | caller names on desktop |
 | `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (12+) | Set up calls | bonding, HFP state |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | onboarding step 3 | always-on |
@@ -113,6 +113,7 @@ Screen specs follow [`10-design-system.md`](10-design-system.md).
 - `ShareActivity`: `ACTION_SEND` / `ACTION_SEND_MULTIPLE` for any MIME type; a **direct share** shortcut per
   connected computer; "Open on computer" for URLs.
 - `RelayNotificationListener`: posts, removals, `RemoteInput` replies, `MediaSessionManager` sessions.
-- `TelephonyCallback.CallStateListener` registered by `RelayService`.
+- `TelephonyCallback.CallStateListener` registered by `RelayService` (state only).
+- `RelayCallScreeningService`: reads the incoming number and always allows the call unchanged.
 - `ClipboardHelper`: reads the clipboard only when Relay is in the foreground (tile tap opens a transparent
   activity for one frame, then reads; *verify* this still works on Android 16, S3) or from the notification action.

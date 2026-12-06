@@ -57,8 +57,10 @@ Call continuity needs a classic Bluetooth bond, which is separate from Relay pai
 1. After Relay pairing, the desktop sends `call.bt {mac, name}` over the encrypted link and makes its adapter
    discoverable for 2 minutes (BlueZ `Adapter1.Discoverable`).
 2. The phone calls `BluetoothAdapter.getRemoteDevice(mac).createBond()` (needs `BLUETOOTH_CONNECT`).
-3. Both OSes show the numeric comparison prompt. Relay shows the expected six digits in its own UI on both sides
-   as well, so the user can check them. Relay does not auto-confirm: the OS prompts stay authoritative.
+3. Both OSes show their numeric comparison prompt; the user confirms the same six digits on both. Relay does not
+   auto-confirm: the OS prompts stay authoritative. Mirroring the digits inside Relay's own UI would need the
+   pairing-request broadcast on Android and Relay's own BlueZ agent on Linux, which competes with the desktop's
+   agent (*verify*, S1); the MVP only explains the step.
 4. When the bond exists and HFP connects, both sides send `call.bt_status {bonded:true, hfp:true}`.
 
 Because the MAC address arrives over an authenticated channel, a nearby attacker cannot swap in their own device

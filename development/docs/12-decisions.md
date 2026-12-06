@@ -59,7 +59,7 @@ See [`07-calls-and-media.md`](07-calls-and-media.md) §1. Linux uses PipeWire's 
 ## D6. Binary frames for bulk data
 
 Switchboard sends file chunks as base64 inside JSON (33 % overhead). Relay sends file chunks, artwork and vCard
-bundles as binary cleartext frames (17-byte header). JSON stays for control messages.
+bundles as binary cleartext frames (25-byte header: kind, 128-bit transfer id, offset). JSON stays for control messages.
 
 ## D7. Phone is the client, desktop is the server
 
@@ -71,6 +71,12 @@ reconnect only through an existing link.
 
 Signed APKs on GitHub Releases with in-app update, AppImage and `.deb` for Linux, MSI for Windows. Play policies
 restrict SMS, call log and broad storage permissions to narrow app categories.
+
+## D9. Android minimum SDK 31 (Android 12)
+
+`TelephonyCallback` and Companion Device presence observation (`startObservingDevicePresence`) need API 31.
+Supporting API 29–30 would mean a second code path (`PhoneStateListener`, no presence wake-ups) for a shrinking
+share of devices. Relay targets the latest stable SDK.
 
 ## Open sign-offs (owner)
 

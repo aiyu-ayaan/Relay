@@ -21,7 +21,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [x] Desktop app spec: Slint, tray, backends (`09-desktop.md`)
 - [x] Design system (`10-design-system.md`)
 - [x] Data model (`11-data-model.md`)
-- [x] Decisions D1–D8 (`12-decisions.md`)
+- [x] Decisions D1–D9 (`12-decisions.md`)
 - [x] Research log and spikes (`13-research-and-sources.md`)
 - [x] Build, test and release plan (`14-build-test-release.md`)
 - [x] `CLAUDE.md`, `.gitignore`, this TODO

@@ -54,7 +54,7 @@ Feasibility: **Yes**, **Limited** (works with a platform restriction, see the no
 | Auto unlock with the phone | n/a | Spike | Spike | Later | Unlocking a session needs a PAM module or a privileged logind call; security review first |
 | Instant hotspot | Limited | Yes | Yes | Later | Third-party apps cannot toggle tethering (`TetheringManager` is a system API). Relay can open the tethering settings and send the hotspot credentials the user typed once |
 | Continuity camera (phone as webcam) | Yes | Yes (`v4l2loopback`) | Spike | Later | CameraX stream over the encrypted link |
-| Phone screen and app mirroring | Yes (`MediaProjection`) | Yes | Yes | Later | Explicitly out of the MVP. Per-app mirroring needs a virtual display that third-party apps may only get for their own content (*verify*) |
+| Phone screen and app mirroring | Yes (`MediaProjection`) | Yes | Yes | Later | Explicitly out of the MVP. Per-app mirroring needs a virtual display that third-party apps may only get for their own content (*verify*, S6) |
 | Photos: latest photo on the desktop | Yes | Yes | Yes | Later | Offer new camera photos for one tap |
 | Shared clipboard history | Yes | Yes | Yes | Later | Last 20 items, local only |
 

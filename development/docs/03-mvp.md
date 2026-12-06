@@ -3,7 +3,7 @@
 The MVP proves the three things that make Relay worth installing: it connects by itself, it moves things between
 devices, and **a phone call can continue on the computer** while music stops on its own.
 
-Target platforms for the MVP: **Android 10 (API 29) and newer** (min SDK 29, target the latest stable SDK) and
+Target platforms for the MVP: **Android 12 (API 31) and newer** (min SDK 31, target the latest stable SDK; D9) and
 **Linux desktops with PipeWire 1.4+ and BlueZ 5** (GNOME, KDE Plasma, Hyprland/Sway). Windows builds and runs in
 the MVP, but call continuity on Windows is a research spike (S2 in [`../TODO.md`](../TODO.md)).
 

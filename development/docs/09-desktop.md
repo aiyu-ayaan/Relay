@@ -77,7 +77,7 @@ success) and the **call toast** (always-on-top, bottom-right; see [`07-calls-and
 | Media players | MPRIS over D-Bus (from Switchboard `system/`) | GSMTC `Windows.Media.Control` |
 | Call continuity | PipeWire `org.pipewire.Telephony` | `Windows.ApplicationModel.Calls` (spike S2) |
 | Bluetooth adapter info and discoverable | BlueZ `org.bluez.Adapter1` | `Windows.Devices.Bluetooth` |
-| Default audio device switch for calls | `wpctl set-default` / PipeWire metadata | `IPolicyConfig` (undocumented; *verify*) or leave to Windows |
+| Default audio device switch for calls | `wpctl set-default` / PipeWire metadata | `IPolicyConfig` (undocumented; *verify*, S2) or leave to Windows |
 | Clipboard | `arboard` (X11 and Wayland via `wl-clipboard-rs`); watch with `wl-paste --watch` equivalent on Wayland | `arboard` plus `AddClipboardFormatListener` |
 | Notifications out | freedesktop Notifications | WinRT toast |
 | Lock | `loginctl lock-session` | `LockWorkStation` |
