@@ -132,3 +132,18 @@ expanded shade: tap by label through `uiautomator dump`, not by fixed coordinate
 Swarm worktree note: the notification allow list came from the Gemini worktree `swarm-notif-allowlist-dbd34feb`.
 Exporting its patch ran `git add -N . && git reset -q` there, which unstaged anything the swarm had staged; its
 working tree is unchanged. Next time read it with `git diff` and `git ls-files --others` only.
+
+## Session 2026-12-06: share, allow list, clipboard hints, media remote
+
+Landed and emulator-verified (commits `62b461e`..`51df5ff`, not pushed):
+- Share both ways with resume (20 MB phone to desktop; 30 MB and 100 MB desktop to phone, paused at 40 MB and
+  resumed; all byte-identical), text and "Open on computer" links.
+- Per-app notification allow list and app icons (merged from the swarm worktree, reviewed, verified).
+- Password-manager clipboard hints honoured (X11 verified with a test owner; Windows untested).
+- Desktop players (MPRIS) on the phone's Media remote: live position, artwork, pause, seek, play, quit (VLC).
+- Fixes found while testing: desktop switches losing their binding after the Paused banner's Turn on; a stale
+  "Receiving" notification on the phone after a dropped link.
+
+Not re-checked after the media change: phone players on the desktop Media page (the phone-to-desktop path was not
+touched beyond a new `media.players` branch in `MediaHandler.onFrame`).
+Open next: contacts sync (M4), M5 parts that need no hardware, GSMTC on Windows.
