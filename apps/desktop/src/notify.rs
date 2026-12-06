@@ -29,7 +29,7 @@ pub fn send(app_name: String, summary: String, body: String, urgent: bool) {
     }
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 fn escape_xml(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
@@ -170,7 +170,15 @@ fn send_linux(app_name: &str, summary: &str, body: &str, urgent: bool) -> zbus::
             .call(
                 "Notify",
                 &(
-                    app_name, 0u32, "relay", summary, body, actions, hints, -1i32,
+                    app_name,
+                    0u32,
+                    "relay",
+                    summary,
+                    // The body may carry markup; phone text must not.
+                    escape_xml(body).as_str(),
+                    actions,
+                    hints,
+                    -1i32,
                 ),
             )
             .await?;

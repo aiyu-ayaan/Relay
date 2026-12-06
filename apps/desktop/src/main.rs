@@ -187,6 +187,29 @@ fn main() {
         window.on_retry_backend(move || {
             let _ = c.send(UiCommand::Retry);
         });
+        let c = cmd.clone();
+        let send_current = move |frame: Option<relay_core::protocol::Frame>| {
+            if let (Some(f), Some((id, _))) = (frame, features::current_phone()) {
+                let _ = c.send(UiCommand::Send(id, f));
+            }
+        };
+        let send = send_current.clone();
+        window.on_notif_dismiss(move |key| send(relay_feature_notifications::dismiss_frame(&key)));
+        let send = send_current.clone();
+        window.on_notif_act(move |key, id, reply| {
+            let reply = (!reply.is_empty()).then_some(reply.as_str());
+            send(relay_feature_notifications::action_frame(
+                &key,
+                id.max(0) as u32,
+                reply,
+            ));
+        });
+        let send = send_current;
+        window.on_notif_dismiss_all(move || {
+            for key in features::notif_keys() {
+                send(relay_feature_notifications::dismiss_frame(&key));
+            }
+        });
         let w = window.as_weak();
         window.on_dial_backspace(move || {
             if let Some(w) = w.upgrade() {
@@ -442,7 +465,16 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             device_id,
             feature,
             data,
-        } => features::apply(w, &device_id, feature, &data),
+        } => {
+            if let Some((title, text)) = features::apply(w, &device_id, feature, &data) {
+                let summary = if title.is_empty() {
+                    w.get_phone_name().to_string()
+                } else {
+                    title
+                };
+                notify::send(w.get_app_name().to_string(), summary, text, false);
+            }
+        }
         ServiceEvent::Fatal { code, port, detail } => {
             tracing::error!("{code} (port {port}): {detail}");
             w.set_port(port as i32);

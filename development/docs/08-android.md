@@ -13,6 +13,7 @@ responsibility (D10), extending Worth's three-module layout:
 | `:core:native` | `com.aiyu.relay.core` | `NativeCore` JNI bridge (package must stay `com.aiyu.relay.core` for JNI symbol names); builds `crates/relay-core` per ABI with `cargo-ndk` |
 | `:core:data` | `com.aiyu.relay.core.data` | Vault (Keystore AES-GCM), DataStore settings, repositories |
 | `:core:link` | `com.aiyu.relay.core.link` | `RelayService`, `DeviceLink`, discovery, `FeatureHandler` registry |
+| `:core:listener` | `com.aiyu.relay.core.listener` | `RelayListener` (the one `NotificationListenerService`) and `Listener` callbacks, shared by the notifications and media features so they never depend on each other |
 | `:feature:devices` | `com.aiyu.relay.feature.devices` | Your devices, device detail |
 | `:feature:pairing` | `com.aiyu.relay.feature.pairing` | Add a computer, Enter code, Scan QR |
 | `:feature:onboarding` | `com.aiyu.relay.feature.onboarding` | First-run pages, permissions |
@@ -61,7 +62,7 @@ battery exemption. Whether a Wi-Fi-only association is possible is *verify* (S3)
 | `ACCESS_LOCAL_NETWORK` (Android 17+ / targetSdk 37) | onboarding (API 37+) and fix-it card in Add a computer | NSD discovery and LAN connects (*verify* exact gating and picker behaviour on real hardware, S7) |
 | `CAMERA` | tapping Scan QR | pairing |
 | `NEARBY_WIFI_DEVICES` (13+) / location (≤12) | first discovery, if NSD needs it on that OEM | discovery (*verify*, S3: plain NSD normally needs none) |
-| Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | turning on notification mirroring | notifications, media control of phone players |
+| Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | right after pairing (after the runtime permissions, it opens the system page for `RelayListener`), and Settings → Notification access | notifications, media control of phone players |
 | `READ_PHONE_STATE`, call screening role | turning on calls | call state; number (screening role for incoming; *verify*, S3) |
 | `READ_CALL_LOG`, `READ_CONTACTS`, `CALL_PHONE` | right after pairing (all at once), or later from the desktop's "Call history is off" card | recent calls on the desktop, caller names, dialing from the desktop (`placeCall`, *verify* S8) |
 | `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (12+) | Set up calls | bonding, HFP state |

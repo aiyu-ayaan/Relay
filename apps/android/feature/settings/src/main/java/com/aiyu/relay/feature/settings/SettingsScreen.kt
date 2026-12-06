@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Wifi
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.aiyu.relay.core.listener.Listener
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.aiyu.relay.core.data.Vault
@@ -101,6 +103,7 @@ fun SettingsScreen(version: String, onBack: () -> Unit, vm: SettingsViewModel = 
     val pm = remember(ctx) { ctx.getSystemService(PowerManager::class.java) }
     var ignoringBattery by remember { mutableStateOf(pm?.isIgnoringBatteryOptimizations(ctx.packageName) ?: true) }
     var localNetworkGranted by remember { mutableStateOf(ctx.hasLocalNetworkPermission()) }
+    var notifAccess by remember { mutableStateOf(Listener.enabled(ctx)) }
     val showLocalNetwork = Build.VERSION.SDK_INT >= LOCAL_NETWORK_API
 
     val askLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -110,6 +113,7 @@ fun SettingsScreen(version: String, onBack: () -> Unit, vm: SettingsViewModel = 
     LifecycleResumeEffect(ctx) {
         ignoringBattery = pm?.isIgnoringBatteryOptimizations(ctx.packageName) ?: true
         localNetworkGranted = ctx.hasLocalNetworkPermission()
+        notifAccess = Listener.enabled(ctx)
         vm.onLocalNetworkPermissionResult()
         onPauseOrDispose {}
     }
@@ -146,10 +150,21 @@ fun SettingsScreen(version: String, onBack: () -> Unit, vm: SettingsViewModel = 
 
             Section(stringResource(S.string.settings_permissions))
             Row(
+                Icons.Rounded.Notifications,
+                stringResource(S.string.settings_notif_access),
+                stringResource(if (notifAccess) S.string.settings_notif_access_on else S.string.settings_notif_access_off),
+                first = true,
+                // Opens the system page either way: it is also where access is turned off.
+                modifier = Modifier.clickable {
+                    val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, Listener.component(ctx).flattenToString())
+                    runCatching { ctx.startActivity(detail) }
+                },
+            )
+            Row(
                 Icons.Rounded.BatterySaver,
                 stringResource(S.string.settings_battery),
                 stringResource(if (ignoringBattery) S.string.settings_battery_on else S.string.settings_battery_off),
-                first = true,
                 last = !showLocalNetwork,
                 modifier = if (ignoringBattery) {
                     Modifier

@@ -112,6 +112,9 @@
     <string name="settings_battery">Unrestricted battery</string>
     <string name="settings_battery_on">Relay can stay connected while the screen is off</string>
     <string name="settings_battery_off">Tap to let Relay stay connected in the background</string>
+    <string name="settings_notif_access">Notification access</string>
+    <string name="settings_notif_access_on">On: your computer shows notifications and what\'s playing</string>
+    <string name="settings_notif_access_off">Off: tap to show notifications and media on your computer</string>
     <string name="settings_local_network">Local network access</string>
     <string name="settings_local_network_on">Allowed for finding computers on Wi-Fi</string>
     <string name="settings_local_network_off">Tap to allow finding computers on Wi-Fi</string>
@@ -143,7 +146,7 @@
     <string name="perm_group_photos">Photos</string>
     <string name="perm_group_photos_detail">Your recent photos, ready on the computer</string>
     <string name="perm_group_notifications">Notifications</string>
-    <string name="perm_group_notifications_detail">Your phone\'s alerts on the computer</string>
+    <string name="perm_group_notifications_detail">Alerts and what\'s playing, on the computer. Turned on in Android settings</string>
     <string name="perm_group_other">Other</string>
     <string name="perm_group_other_detail">Needed by a Relay feature</string>
     <string name="perm_allowed">Allowed</string>

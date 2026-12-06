@@ -116,6 +116,7 @@ fn features() -> Vec<Arc<dyn Feature>> {
     vec![
         Arc::new(relay_feature_battery::Battery),
         Arc::new(relay_feature_calls::Calls),
+        Arc::new(relay_feature_notifications::Notifications),
     ]
 }
 

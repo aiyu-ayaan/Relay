@@ -60,7 +60,8 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [x] Commit, update board issues #2/#3 scope boxes (kept In Progress pending push and real-hardware checks)
 
 ## M3: Notifications, clipboard, share, handoff
-- [ ] Notification listener, per-app allow list, `notif.*` messages, desktop notifications with reply and dismiss
+- [x] Notification listener (`:core:listener`), `notif.*` messages, toolbar bell and panel with dismiss, actions and inline reply, desktop popups; access asked after pairing and in Settings (emulator-verified: live post, dismiss, SMS reply, access off/on)
+- [ ] Per-app allow list, notification icons, spike S9 on real phones
 - [ ] Clipboard sync (desktop watcher, phone tile and notification action)
 - [ ] Share: binary chunks, resume, name cleaning, Files pages on both sides, Android share target and direct share
 - [ ] Handoff: "Open on computer", tray "Send current link"

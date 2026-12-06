@@ -151,7 +151,7 @@ fun PairingRoute(offer: PairOffer?, onClose: (paired: Boolean) -> Unit, vm: Pair
                 positive = true,
                 action = stringResource(S.string.action_continue),
             ) {
-                if (missingPermissions(ctx, vm.featurePermissions).isEmpty()) onClose(true) else vm.go(Step.Permissions(s.result.name))
+                if (!anythingMissing(ctx, vm.featurePermissions)) onClose(true) else vm.go(Step.Permissions(s.result.name))
             }
             is Step.Permissions -> PermissionsScreen(computer = s.computer, permissions = vm.featurePermissions) { onClose(true) }
             is Step.Failed -> {

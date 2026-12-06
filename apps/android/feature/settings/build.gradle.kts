@@ -13,6 +13,7 @@ android {
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:strings"))
+    implementation(project(":core:listener"))
     implementation(project(":core:link"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

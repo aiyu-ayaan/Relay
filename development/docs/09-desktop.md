@@ -83,7 +83,7 @@ Navigation rail (Material 3) with these destinations:
 |---|---|
 | Devices | Paired phones as cards (battery, network, connection), Pair a phone, per-device feature switches, Forget |
 | Phone | The phone's recent calls, live (`calls.recent`), and a dialer (digits and a leading `+` only) that starts the call on the phone (`calls.dial`). States: no phone, call history off, loading, empty. Later: contacts search, call setup status (Bluetooth bond, HFP, PipeWire) |
-| Notifications | Mirrored notifications with reply and dismiss; per-app allow list |
+| (toolbar) Notifications | Not a rail page: a bell in the top toolbar with the count, opening a panel of the phone's notifications with dismiss, Clear all, action buttons and inline reply. New ones also pop up as desktop notifications (body escaped for freedesktop markup). States: no phone, access off, loading, all caught up. Later: per-app allow list, icons |
 | Files | Transfers and history; drop zone ("Drop files to send to Aiyu's Pixel") |
 | Media | Phone's players (control the phone), and which desktop players the phone sees |
 | Settings | General (autostart, theme), Calls (ring, ringtone, when a call starts), Files (folder), Commands, Advanced (ports, logs) |

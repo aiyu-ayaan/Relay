@@ -4392,7 +4392,9 @@ dependencies = [
  "dirs",
  "gethostname",
  "qrcode",
+ "relay-core",
  "relay-feature-calls",
+ "relay-feature-notifications",
  "relay-service",
  "serde_json",
  "slint",
@@ -4425,6 +4427,17 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-calls"
+version = "0.1.0"
+dependencies = [
+ "relay-core",
+ "relay-feature",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "relay-feature-notifications"
 version = "0.1.0"
 dependencies = [
  "relay-core",
@@ -4471,6 +4484,7 @@ dependencies = [
  "relay-feature",
  "relay-feature-battery",
  "relay-feature-calls",
+ "relay-feature-notifications",
  "relay-link",
  "relay-store",
  "serde_json",

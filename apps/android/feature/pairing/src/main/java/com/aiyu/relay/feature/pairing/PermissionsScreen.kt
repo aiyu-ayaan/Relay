@@ -2,7 +2,9 @@ package com.aiyu.relay.feature.pairing
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +49,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.aiyu.relay.core.listener.Listener
 import com.aiyu.relay.core.designsystem.component.ShapeIcon
 import com.aiyu.relay.core.designsystem.theme.Dimens
 import com.aiyu.relay.core.designsystem.theme.LocalStatusColors
@@ -54,6 +58,16 @@ import com.aiyu.relay.core.strings.R as S
 
 internal fun missingPermissions(ctx: Context, permissions: List<String>) =
     permissions.filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED }
+
+/** Anything left to ask: runtime permissions, or notification access (a settings toggle, not a runtime permission). */
+internal fun anythingMissing(ctx: Context, permissions: List<String>) =
+    missingPermissions(ctx, permissions).isNotEmpty() || !Listener.enabled(ctx)
+
+private fun openListenerSettings(ctx: Context) {
+    val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, Listener.component(ctx).flattenToString())
+    runCatching { ctx.startActivity(detail) }.onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } }
+}
 
 private enum class Group(val icon: ImageVector, val title: Int, val detail: Int) {
     Calls(Icons.Rounded.Call, S.string.perm_group_calls, S.string.perm_group_calls_detail),
@@ -76,11 +90,16 @@ internal fun PermissionsScreen(computer: String, permissions: List<String>, onDo
     val cs = MaterialTheme.colorScheme
     var tick by remember { mutableIntStateOf(0) }
     val missing = remember(tick) { missingPermissions(ctx, permissions) }
+    val listener = remember(tick) { Listener.enabled(ctx) }
+    // Back from system settings (notification access): show the new state.
+    LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         tick++
-        if (missingPermissions(ctx, permissions).isEmpty()) onDone()
+        // Runtime permissions first, then the one toggle that lives in system settings.
+        if (!Listener.enabled(ctx)) openListenerSettings(ctx) else if (!anythingMissing(ctx, permissions)) onDone()
     }
     val groups = permissions.groupBy(::group).toSortedMap()
+    val done = missing.isEmpty() && listener
 
     Scaffold(
         bottomBar = {
@@ -92,10 +111,16 @@ internal fun PermissionsScreen(computer: String, permissions: List<String>, onDo
                 ) {
                     TextButton(onClick = onDone) { Text(stringResource(S.string.action_not_now), style = MaterialTheme.typography.titleMedium) }
                     Button(
-                        onClick = { if (missing.isEmpty()) onDone() else ask.launch(missing.toTypedArray()) },
+                        onClick = {
+                            when {
+                                missing.isNotEmpty() -> ask.launch(missing.toTypedArray())
+                                !listener -> openListenerSettings(ctx)
+                                else -> onDone()
+                            }
+                        },
                         modifier = Modifier.widthIn(max = Dimens.maxContent).fillMaxWidth().height(Dimens.buttonHeight),
                     ) {
-                        Text(stringResource(if (missing.isEmpty()) S.string.action_done else S.string.perm_allow_all), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(if (done) S.string.action_done else S.string.perm_allow_all), style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
@@ -112,7 +137,8 @@ internal fun PermissionsScreen(computer: String, permissions: List<String>, onDo
                 Text(stringResource(S.string.perm_title, computer), style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
                 Text(stringResource(S.string.perm_body), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(Dimens.sm))
-                groups.forEach { (g, perms) -> GroupRow(g, allowed = perms.none { it in missing }) }
+                groups.filterKeys { it != Group.Notifications }.forEach { (g, perms) -> GroupRow(g, allowed = perms.none { it in missing }) }
+                GroupRow(Group.Notifications, allowed = listener && groups[Group.Notifications].orEmpty().none { it in missing })
             }
         }
     }

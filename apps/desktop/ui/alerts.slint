@@ -1,0 +1,241 @@
+// The phone's notifications: a bell in the toolbar with a count, and a panel to
+// read, act on, reply to and dismiss them (development/docs/09-desktop.md §4).
+import { ScrollView } from "std-widgets.slint";
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space } from "tokens.slint";
+import { Button, ButtonKind, IconButton, Label, ShapeIcon } from "components.slint";
+import { Icons } from "pages.slint";
+
+export struct NotifAction {
+    id: int,
+    title: string,
+    reply: bool,
+}
+
+export struct NotifRow {
+    key: string,
+    app-name: string,
+    title: string,
+    text: string,
+    // 0 today, 1 yesterday, n days ago
+    day-offset: int,
+    clock: string,
+    actions: [NotifAction],
+}
+
+export global AlertIcons {
+    out property <image> bell: @image-url("icons/notifications.svg");
+    out property <image> bell-active: @image-url("icons/notifications_active.svg");
+    out property <image> send: @image-url("icons/send.svg");
+}
+
+// The toolbar bell; the count is in the accessible label, not only drawn.
+export component AlertsBell inherits Rectangle {
+    in property <int> count;
+    in property <bool> open;
+    callback clicked();
+    width: 40px;
+    height: 40px;
+    IconButton {
+        icon: count > 0 ? AlertIcons.bell-active : AlertIcons.bell;
+        label: count > 0 ? @tr("Notifications, {} new", count) : @tr("Notifications");
+        tint: open || count > 0 ? Scheme.primary : Scheme.on-surface-variant;
+        clicked => { root.clicked(); }
+    }
+    if count > 0: Rectangle {
+        x: parent.width - self.width + 2px;
+        y: -2px;
+        height: 18px;
+        width: max(18px, n.preferred-width + 8px);
+        border-radius: 9px;
+        background: Scheme.error;
+        n := Text {
+            text: count > 99 ? "99+" : count;
+            color: Scheme.on-error;
+            font-size: 11px;
+            font-weight: Type.semibold;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component NotifCard inherits Rectangle {
+    in property <NotifRow> item;
+    callback dismiss();
+    callback act(int, string);
+    property <int> reply-id: -1;
+    property <string> when: item.day-offset == 0 ? item.clock
+        : item.day-offset == 1 ? @tr("Yesterday")
+        : @tr("{} days ago", item.day-offset);
+    border-radius: Shape.large;
+    background: Scheme.surface-container-high;
+    height: body.preferred-height;
+    body := VerticalLayout {
+        padding: Space.md;
+        padding-top: Space.sm;
+        padding-right: Space.xs;
+        spacing: Space.xs;
+        HorizontalLayout {
+            spacing: Space.sm;
+            Label {
+                horizontal-stretch: 1;
+                text: item.app-name + " · " + when;
+                color: Scheme.on-surface-variant;
+                font-size: Type.label-medium;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            IconButton {
+                width: 32px;
+                height: 32px;
+                icon: Icons.close;
+                label: @tr("Dismiss {}", item.title);
+                clicked => { dismiss(); }
+            }
+        }
+        if item.title != "": Label {
+            text: item.title;
+            font-weight: Type.semibold;
+            wrap: word-wrap;
+        }
+        if item.text != "": Label {
+            text: item.text;
+            color: Scheme.on-surface-variant;
+            font-size: Type.body-medium;
+            wrap: word-wrap;
+        }
+        if item.actions.length > 0 && reply-id < 0: HorizontalLayout {
+            spacing: Space.xs;
+            alignment: start;
+            for a in item.actions: Button {
+                height: 32px;
+                kind: ButtonKind.tonal;
+                text: a.title;
+                clicked => {
+                    if a.reply { reply-id = a.id; } else { act(a.id, ""); }
+                }
+            }
+        }
+        if reply-id >= 0: HorizontalLayout {
+            spacing: Space.xs;
+            padding-right: Space.xs;
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 40px;
+                border-radius: Shape.full;
+                background: Scheme.surface-container-highest;
+                reply := TextInput {
+                    x: Space.md;
+                    width: parent.width - 2 * Space.md;
+                    vertical-alignment: center;
+                    single-line: true;
+                    color: Scheme.on-surface;
+                    accessible-label: @tr("Reply");
+                    init => { self.focus(); }
+                    accepted => { if self.text != "" { act(reply-id, self.text); reply-id = -1; } }
+                }
+                if reply.text == "": Label {
+                    x: Space.md;
+                    text: @tr("Reply");
+                    color: Scheme.on-surface-variant;
+                    vertical-alignment: center;
+                }
+            }
+            IconButton {
+                icon: AlertIcons.send;
+                label: @tr("Send reply");
+                tint: Scheme.primary;
+                clicked => { if reply.text != "" { act(reply-id, reply.text); reply-id = -1; } }
+            }
+            IconButton {
+                icon: Icons.close;
+                label: @tr("Cancel reply");
+                clicked => { reply-id = -1; }
+            }
+        }
+    }
+}
+
+component PanelState inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> body;
+    alignment: center;
+    spacing: Space.sm;
+    padding: Space.xl;
+    HorizontalLayout { alignment: center; ShapeIcon { size: 64px; icon: icon; container: Scheme.secondary-container; tint: Scheme.on-secondary-container; } }
+    Label { text: title; horizontal-alignment: center; font-size: Type.title-medium; font-weight: Type.semibold; wrap: word-wrap; }
+    Label { text: body; horizontal-alignment: center; color: Scheme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+}
+
+export component AlertsPanel inherits Rectangle {
+    in property <string> phone-name;
+    in property <bool> phone-online;
+    in property <bool> known;
+    in property <bool> denied;
+    in property <[NotifRow]> items;
+    callback dismiss(string);
+    callback act(string, int, string);
+    callback dismiss-all();
+    border-radius: Shape.extra-large;
+    background: Scheme.surface-container;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: #00000040;
+    // Swallow clicks so they don't reach the scrim behind.
+    TouchArea { }
+    VerticalLayout {
+        padding: Space.md;
+        spacing: Space.sm;
+        HorizontalLayout {
+            padding-left: Space.xs;
+            spacing: Space.sm;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Label { text: @tr("Notifications"); font-size: Type.title-large; font-weight: Type.bold; }
+                if phone-online: Label { text: @tr("From {}", phone-name); color: Scheme.on-surface-variant; font-size: Type.body-medium; overflow: elide; }
+            }
+            if phone-online && items.length > 1: VerticalLayout {
+                alignment: center;
+                Button { height: 32px; kind: ButtonKind.text; text: @tr("Clear all"); clicked => { dismiss-all(); } }
+            }
+        }
+        if !phone-online: PanelState {
+            vertical-stretch: 1;
+            icon: Icons.phone;
+            title: @tr("No phone connected");
+            body: @tr("Your phone's notifications show up here while it is connected.");
+        }
+        if phone-online && denied: PanelState {
+            vertical-stretch: 1;
+            icon: Icons.shield;
+            title: @tr("Notification access is off");
+            body: @tr("On {}, open Relay and turn on notification access.", phone-name);
+        }
+        if phone-online && !denied && !known: PanelState {
+            vertical-stretch: 1;
+            icon: Icons.sync;
+            title: @tr("Getting notifications");
+            body: @tr("{} is sending what's on its screen.", phone-name);
+        }
+        if phone-online && known && !denied && items.length == 0: PanelState {
+            vertical-stretch: 1;
+            icon: AlertIcons.bell;
+            title: @tr("You're all caught up");
+            body: @tr("New notifications from {} appear here.", phone-name);
+        }
+        if phone-online && !denied && items.length > 0: ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                spacing: Space.sm;
+                for n in items: NotifCard {
+                    item: n;
+                    dismiss => { root.dismiss(n.key); }
+                    act(id, text) => { root.act(n.key, id, text); }
+                }
+            }
+        }
+    }
+}

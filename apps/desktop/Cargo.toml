@@ -14,6 +14,8 @@ path = "src/main.rs"
 [dependencies]
 relay-service.workspace = true
 relay-feature-calls.workspace = true
+relay-feature-notifications.workspace = true
+relay-core.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 serde_json.workspace = true
 slint = { version = "1.19", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "system-tray"] }
