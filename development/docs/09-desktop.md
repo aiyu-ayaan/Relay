@@ -1,0 +1,101 @@
+# Relay: desktop app
+
+One Rust binary, `relay`, built from `apps/desktop` (UI) on top of `crates/relay-service`. Linux first (X11 and
+Wayland), Windows second. macOS is "Later".
+
+## 1. Stack
+
+| Concern | Choice |
+|---|---|
+| UI | Slint (latest 1.x) with the **Slint Material 3 components** library (1.0, Sept 2025) |
+| Tray | Slint `SystemTrayIcon` (added in Slint 1.17, June 2026); fallback `ksni` (StatusNotifierItem) on Linux if the built-in tray misbehaves on a compositor (*verify* Wayland SNI support, S4) |
+| Async runtime | tokio |
+| Server | axum WebSocket over rustls (copied from Switchboard `backend/src/tls.rs`) |
+| Discovery | `mdns-sd` |
+| Store | SQLite via `rusqlite` |
+| Secrets | `keyring` (Secret Service, Windows Credential Manager) |
+| D-Bus (Linux) | `zbus`: MPRIS, PipeWire Telephony, BlueZ, notifications, logind |
+| Windows APIs | `windows` crate: GSMTC, `Windows.ApplicationModel.Calls`, toast notifications |
+| Notifications | `notify-rust` on Linux (freedesktop notifications with actions and inline reply where the server supports it), WinRT toasts on Windows |
+
+Decision record: D1 in [`12-decisions.md`](12-decisions.md).
+
+## 2. Lifetime
+
+- **Autostart**: Linux writes `~/.config/autostart/relay.desktop` with `Exec=relay --hidden` (dev profile:
+  `relay-dev.desktop`); Windows adds a `HKCU\...\Run` entry with `--hidden`. Toggle in Settings, on by default.
+- `--hidden` starts in the tray with no window. Closing the window hides to the tray. **Quit** is in the tray menu.
+- Single instance: a second `relay` focuses the existing window and exits.
+- Sleep and wake: on logind `PrepareForSleep(false)` (Linux) or `WM_POWERBROADCAST` resume (Windows), re-announce
+  mDNS and tell connected phones to reconnect now.
+
+## 3. Tray
+
+Icon states: **connected** (filled), **searching** (outline), **off** (slashed), **call active** (phone glyph).
+
+Menu:
+
+```
+Aiyu's Pixel · 82 % · Connected
+───────────────
+Relay is on                     [✓]   ← service toggle, mirrors the Android tile
+Send file to phone…
+Send clipboard to phone
+Ring my phone
+───────────────
+Continue call on computer           (only during a call on the phone)
+───────────────
+Pair a phone…
+Open Relay
+Quit
+```
+
+Turning Relay off stops the server, mDNS advertising and the call backend watcher, and closes phone links with
+a `paused` reason so the phones show "Paused on the computer" instead of retrying in a loop.
+
+## 4. Window
+
+Navigation rail (Material 3) with these destinations:
+
+| Page | Content |
+|---|---|
+| Devices | Paired phones as cards (battery, network, connection), Pair a phone, per-device feature switches, Forget |
+| Phone | Dialer, contacts search, recent calls from this desktop, call setup status (Bluetooth bond, HFP, PipeWire) |
+| Notifications | Mirrored notifications with reply and dismiss; per-app allow list |
+| Files | Transfers and history; drop zone ("Drop files to send to Aiyu's Pixel") |
+| Media | Phone's players (control the phone), and which desktop players the phone sees |
+| Settings | General (autostart, theme), Calls (ring, ringtone, when a call starts), Files (folder), Commands, Advanced (ports, logs) |
+
+Plus two special windows: the **pairing dialog** (QR and typed code side by side, countdown, fingerprint on
+success) and the **call toast** (always-on-top, bottom-right; see [`07-calls-and-media.md`](07-calls-and-media.md)
+§4).
+
+## 5. Platform backends (`relay-service/src/platform/`)
+
+| Feature | Linux | Windows |
+|---|---|---|
+| Media players | MPRIS over D-Bus (from Switchboard `system/`) | GSMTC `Windows.Media.Control` |
+| Call continuity | PipeWire `org.pipewire.Telephony` | `Windows.ApplicationModel.Calls` (spike S2) |
+| Bluetooth adapter info and discoverable | BlueZ `org.bluez.Adapter1` | `Windows.Devices.Bluetooth` |
+| Default audio device switch for calls | `wpctl set-default` / PipeWire metadata | `IPolicyConfig` (undocumented; *verify*) or leave to Windows |
+| Clipboard | `arboard` (X11 and Wayland via `wl-clipboard-rs`); watch with `wl-paste --watch` equivalent on Wayland | `arboard` plus `AddClipboardFormatListener` |
+| Notifications out | freedesktop Notifications | WinRT toast |
+| Lock | `loginctl lock-session` | `LockWorkStation` |
+| Find this computer | Play a sound with `rodio` at the sink's volume | same |
+| Run command | `sh -c` with the user's command from Settings | `cmd /C` |
+| Volume (1.0) | `wpctl`/`pactl` (Switchboard) | Core Audio (Switchboard) |
+| Remote input (1.0) | `enigo` on X11; RemoteDesktop portal on Wayland | `SendInput` |
+
+Switchboard's `backend/src/system/` already implements media, volume, lock and stats for both OSes; port those
+modules rather than rewriting them.
+
+## 6. Profiles and paths
+
+| | Release | Dev (`RELAY_PROFILE=dev`) |
+|---|---|---|
+| Port | 9437 | 9438 |
+| Data (Linux) | `~/.local/share/relay/relay.db` | `~/.local/share/relay-dev/` |
+| Data (Windows) | `%APPDATA%\Relay\relay.db` | `%APPDATA%\Relay-dev\` |
+| Received files | `~/Downloads/Relay` | `~/Downloads/Relay-dev` |
+
+`RELAY_PORT` and `RELAY_DATA_DIR` override. Logs: `tracing` to a rolling file in the data dir, 5 × 1 MB.

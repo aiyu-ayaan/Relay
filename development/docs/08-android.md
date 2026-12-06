@@ -1,0 +1,118 @@
+# Relay: Android app
+
+Package `com.aiyu.relay` (debug: `com.aiyu.relay.dev`, dials port 9438). Kotlin, Jetpack Compose, Material 3
+Expressive, Hilt, Room, DataStore, OkHttp, CameraX plus ML Kit barcode scanning. Module layout copied from Worth:
+
+| Module | Package | Holds |
+|---|---|---|
+| `:app` | `com.aiyu.relay` | Application, `MainActivity`, manifest, icons, splash |
+| `:ui` | `com.aiyu.relay.ui` | Theme, components, navigation, screens, ViewModels, **all `strings.xml`** |
+| `:core` | `com.aiyu.relay.core` | `RelayService`, links, discovery, feature handlers, Room, DataStore, JNI bridge to `librelay_core.so` |
+
+`:core` builds `crates/relay-core` for each ABI with `cargo-ndk` (Switchboard's Gradle task, renamed).
+
+## 1. Always on: the service
+
+- `RelayService` is a foreground service with `android:foregroundServiceType="connectedDevice"`. Android 14+
+  requires a type-specific permission: `FOREGROUND_SERVICE_CONNECTED_DEVICE` plus one of `CHANGE_NETWORK_STATE`,
+  `CHANGE_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`, `BLUETOOTH_CONNECT` (and others), or a Companion Device
+  association (*verify* the exact list against the current docs, S3). Relay holds several of these anyway.
+  Switchboard used `dataSync`, which Android 15 limits to 6 hours a day, so it is not an option here.
+- The persistent notification is the `RelayService` notification: "Connected to Aiyu-Laptop" with **Pause** and
+  **Send clipboard** actions. Minimum importance channel so it stays silent and collapsed.
+- **Starts**: on app open; on `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED`; from the Quick Settings tile; and from
+  Companion Device presence (§2). Background FGS starts on Android 12+ need an exemption; Relay relies on the
+  companion device exemption and the battery-optimization exemption (*verify*, S3).
+- **Battery optimization**: onboarding asks for `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` with a plain explanation,
+  plus OEM-specific hints (Xiaomi, Samsung, OnePlus autostart screens), the same kind of guidance KDE Connect gives.
+- **Power use while idle**: no wake locks; keepalive pings at 60 s with the screen off; mDNS browsing in short
+  bursts only ([`05-protocol.md`](05-protocol.md) §1).
+
+## 2. Companion Device Manager
+
+After the Bluetooth bond for calls exists, Relay associates the computer with `CompanionDeviceManager.associate()`
+using a `BluetoothDeviceFilter` on the computer's MAC address (received in `call.bt`). That gives:
+
+- `REQUEST_COMPANION_RUN_IN_BACKGROUND` and `REQUEST_COMPANION_USE_DATA_IN_BACKGROUND`: background start and data
+  exemptions.
+- Presence: `startObservingDevicePresence()` (Android 12+; `ObservingDevicePresenceRequest` on newer releases)
+  wakes `RelayCompanionService` when the computer's Bluetooth comes in range, which starts `RelayService` and
+  triggers an immediate reconnect.
+
+Without a Bluetooth bond (a user who skips call setup) Relay still works, relying on boot start, the tile and the
+battery exemption. Whether a Wi-Fi-only association is possible is *verify* (S3).
+
+## 3. Permissions, asked in context
+
+| Permission | Asked when | Feature |
+|---|---|---|
+| `POST_NOTIFICATIONS` | onboarding | service notification, incoming files |
+| `CAMERA` | tapping Scan QR | pairing |
+| `NEARBY_WIFI_DEVICES` (13+) / location (≤12) | first discovery, if NSD needs it on that OEM | discovery (*verify*: plain NSD normally needs none) |
+| Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | turning on notification mirroring | notifications, media control of phone players |
+| `READ_PHONE_STATE`, `READ_CALL_LOG` | turning on calls | call state, number |
+| `READ_CONTACTS` | turning on calls or contacts | caller names on desktop |
+| `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (12+) | Set up calls | bonding, HFP state |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | onboarding step 3 | always-on |
+| `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS` | 1.0, turning on SMS | SMS |
+| `REQUEST_INSTALL_PACKAGES` | About, update | GitHub Releases self-update (as Worth and Switchboard) |
+
+Each feature card shows a **Needs permission** chip until granted. Denied permissions never block other features.
+
+## 4. Quick Settings tile and Your devices
+
+Switchboard's tiles (`mobile/.../quick/Tiles.kt`) are action tiles (mute, play/pause, lock). Relay's main tile is a
+**toggle**, like the system Bluetooth tile:
+
+- **`RelayTile`** (`TileService`, `ACTIVE_TILE` meta-data so it updates on demand):
+  - Active: service running. Subtitle "Aiyu-Laptop" when one computer is connected, "2 devices" for more,
+    "Searching…" when none.
+  - Inactive: service stopped (no discovery, no sockets, no notification).
+  - Tap toggles. Long press opens Your devices (`android.service.quicksettings.action.QS_TILE_PREFERENCES`).
+  - Unavailable: no paired computer yet; tap opens Add a computer.
+- Optional action tiles (added later from the tile editor): **Send clipboard**, **Ring computer**.
+
+**Your devices** is the home screen, modelled on Android's "Connected devices" page and on Switchboard's
+`SystemsScreen` cards:
+
+```
+┌ Your devices ─────────────────────── ⚙ ┐
+│ ┌──────────────────────────────────┐   │
+│ │ ◉ Aiyu-Laptop          Connected │   │   card: MaterialShapes icon container (laptop),
+│ │   Linux · Wi-Fi · Bluetooth       │   │   status pill, transport chips
+│ │ [Send file] [Clipboard] [Ring]    │   │   quick action pills
+│ │ ▸ Calls ready  ▸ Media: Spotify   │   │   feature rows open detail screens
+│ └──────────────────────────────────┘   │
+│ ┌──────────────────────────────────┐   │
+│ │ ○ Desktop-PC         Last seen 2h │   │
+│ └──────────────────────────────────┘   │
+│              [ + Add a computer ]      │   extended FAB
+└────────────────────────────────────────┘
+```
+
+Device detail: features list with switches (per-device feature toggles), permissions state, Bluetooth and calls
+setup, fingerprint, rename, **Forget this computer**.
+
+## 5. Screens
+
+| Screen | Purpose |
+|---|---|
+| Onboarding (3 pages) | What Relay does, notification and battery permissions, pair |
+| Your devices | Home, see §4 |
+| Add a computer | Found on network list, **Scan QR code**, **Enter code** (Switchboard `AddScreen`, `ScanScreen`, `CodeScreen`) |
+| Device detail | Feature switches, calls setup, info, forget |
+| Media remote | Desktop player control with artwork, seek, volume |
+| Files | Transfers in progress and history |
+| Run commands | Commands from `cmd.list`, plus Lock |
+| Settings | Theme (dynamic colour), received-files folder, notification allow list, auto-update, about |
+
+Screen specs follow [`10-design-system.md`](10-design-system.md).
+
+## 6. Entry points
+
+- `ShareActivity`: `ACTION_SEND` / `ACTION_SEND_MULTIPLE` for any MIME type; a **direct share** shortcut per
+  connected computer; "Open on computer" for URLs.
+- `RelayNotificationListener`: posts, removals, `RemoteInput` replies, `MediaSessionManager` sessions.
+- `TelephonyCallback.CallStateListener` registered by `RelayService`.
+- `ClipboardHelper`: reads the clipboard only when Relay is in the foreground (tile tap opens a transparent
+  activity for one frame, then reads; *verify* this still works on Android 16, S3) or from the notification action.
