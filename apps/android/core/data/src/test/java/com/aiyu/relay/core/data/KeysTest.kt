@@ -10,7 +10,8 @@ class KeysTest {
     private val tok = B64.encode(ByteArray(32) { 7 })
 
     @Test fun parsesDesktopUri() {
-        val o = assertNotNull(parsePairUri("relay://pair?v=1&id=abc&n=Aiyu%20PC&k=$pk&t=$tok&a=192.168.1.2,fe80::1&p=9437"))
+        val o = parsePairUri("relay://pair?v=1&id=abc&n=Aiyu%20PC&k=$pk&t=$tok&a=192.168.1.2,fe80::1&p=9437")
+        assertNotNull(o)
         o!!
         assertEquals("Aiyu PC", o.target.name)
         assertEquals(listOf("192.168.1.2", "fe80::1"), o.target.addrs)
