@@ -37,6 +37,16 @@ pub enum LinkEvent {
         name: String,
         failures: u8,
     },
+    /// A peer sent a user-initiated `ping {"user": true}` (doc 05 §5).
+    Pinged {
+        device_id: String,
+        name: String,
+    },
+    /// A peer answered one of our `ping` frames with `pong`.
+    Pong {
+        device_id: String,
+        id: u64,
+    },
     Feature(FeatureEvent),
 }
 
@@ -86,6 +96,7 @@ pub struct Link {
     pub(crate) pairing: Mutex<Option<pairing::Pairing>>,
     pub(crate) conns: Mutex<HashMap<u64, Conn>>,
     next_conn: AtomicU64,
+    next_req: AtomicU64,
     pub(crate) features: Vec<Arc<dyn Feature>>,
     pub(crate) events: UnboundedSender<LinkEvent>,
     pub(crate) feature_events: UnboundedSender<FeatureEvent>,
@@ -122,6 +133,7 @@ impl Link {
             pairing: Mutex::new(None),
             conns: Mutex::new(HashMap::new()),
             next_conn: AtomicU64::new(1),
+            next_req: AtomicU64::new(1),
             features,
             events,
             feature_events,
@@ -160,7 +172,41 @@ impl Link {
     pub fn reannounce(&self) {
         if self.enabled() {
             self.advertise();
+            let _ = self.events.send(LinkEvent::Changed);
         }
+    }
+
+    /// Wake from suspend/hibernate: re-announce mDNS and send a liveness ping to
+    /// any existing sessions so half-open sockets after sleep fail promptly.
+    pub fn on_wake(&self) {
+        if !self.enabled() {
+            return;
+        }
+        self.advertise();
+        let ids: Vec<String> = self
+            .conns
+            .lock()
+            .unwrap()
+            .values()
+            .map(|c| c.device_id.clone())
+            .collect();
+        for device_id in ids {
+            let _ = self.ping(&device_id, false);
+        }
+        let _ = self.events.send(LinkEvent::Changed);
+    }
+
+    /// Send a `ping` frame to a device; returns the request id if queued.
+    /// `user: true` asks the phone to show a user-visible ping notification/toast.
+    pub fn ping(&self, device_id: &str, user: bool) -> Option<u64> {
+        let id = self.next_req.fetch_add(1, Ordering::Relaxed);
+        let body = if user {
+            serde_json::json!({ "user": true })
+        } else {
+            serde_json::json!({})
+        };
+        self.send(device_id, Frame::request(t::PING, id, body))
+            .then_some(id)
     }
 
     /// The tray toggle: off tells phones `paused` and stops advertising, so

@@ -286,7 +286,7 @@ async fn connection(link: Arc<Link>, mut sock: WebSocket) -> Result<()> {
         f.connected(&ctx);
     }
 
-    let result = session(&link, &mut sock, &mut sess, &ctx, &active, &mut rx).await;
+    let result = session(&link, &mut sock, &mut sess, &ctx, &name, &active, &mut rx).await;
 
     for f in &active {
         f.disconnected(&hello.device_id);
@@ -301,6 +301,7 @@ async fn session(
     sock: &mut WebSocket,
     sess: &mut Session,
     ctx: &Ctx,
+    device_name: &str,
     active: &[Arc<dyn relay_feature::Feature>],
     rx: &mut mpsc::UnboundedReceiver<Frame>,
 ) -> Result<()> {
@@ -320,7 +321,33 @@ async fn session(
                     continue;
                 };
                 match f.t.as_str() {
-                    t::PING => if let Some(id) = f.id { send(sock, sess, &Frame { re: Some(id), ..Frame::new(t::PONG, json!({})) }).await? },
+                    t::PING => {
+                        if let Some(id) = f.id {
+                            send(
+                                sock,
+                                sess,
+                                &Frame {
+                                    re: Some(id),
+                                    ..Frame::new(t::PONG, json!({}))
+                                },
+                            )
+                            .await?;
+                        }
+                        if f.b.get("user").and_then(|v| v.as_bool()) == Some(true) {
+                            let _ = link.events.send(LinkEvent::Pinged {
+                                device_id: ctx.device_id.clone(),
+                                name: device_name.to_owned(),
+                            });
+                        }
+                    }
+                    t::PONG => {
+                        if let Some(id) = f.re {
+                            let _ = link.events.send(LinkEvent::Pong {
+                                device_id: ctx.device_id.clone(),
+                                id,
+                            });
+                        }
+                    }
                     t::UNPAIR => {
                         link.forget(&ctx.device_id)?;
                         if let Some(id) = f.id { send(sock, sess, &Frame::ok(id, json!({}))).await?; }

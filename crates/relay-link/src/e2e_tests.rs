@@ -296,3 +296,69 @@ async fn forget_revokes_and_pause_refuses() {
         Some("Paused")
     );
 }
+
+#[tokio::test]
+async fn ping_both_ways_and_wake_probe() {
+    let (link, port, mut rx) = start().await;
+    link.start_pairing();
+    let code = link.snapshot().pairing.unwrap().code;
+    let p = phone("phone-ping");
+    let (mut ws, mut s) = connect(
+        port,
+        &p,
+        HelloMode::PairCode,
+        code_psk(&code),
+        &link.keys.public,
+    )
+    .await
+    .unwrap();
+    next_frame(&mut ws, &mut s).await.unwrap();
+
+    // Phone sends a user ping -> desktop replies pong AND emits LinkEvent::Pinged.
+    send(
+        &mut ws,
+        &mut s,
+        Frame::request(t::PING, 11, serde_json::json!({ "user": true })),
+    )
+    .await;
+    let pong = next_frame(&mut ws, &mut s).await.unwrap();
+    assert_eq!((pong.t.as_str(), pong.re), ("pong", Some(11)));
+    let ev = wait_for(&mut rx, |e| matches!(e, LinkEvent::Pinged { .. })).await;
+    assert_eq!(
+        ev,
+        LinkEvent::Pinged {
+            device_id: "phone-ping".into(),
+            name: "Test phone".into(),
+        }
+    );
+
+    // Desktop sends a user ping -> phone receives it and replies pong -> LinkEvent::Pong.
+    let req_id = link.ping("phone-ping", true).unwrap();
+    let incoming = next_frame(&mut ws, &mut s).await.unwrap();
+    assert_eq!(incoming.t, t::PING);
+    assert_eq!(incoming.id, Some(req_id));
+    assert_eq!(incoming.b["user"], true);
+    send(
+        &mut ws,
+        &mut s,
+        Frame {
+            re: Some(req_id),
+            ..Frame::new(t::PONG, serde_json::json!({}))
+        },
+    )
+    .await;
+    let ev = wait_for(&mut rx, |e| matches!(e, LinkEvent::Pong { .. })).await;
+    assert_eq!(
+        ev,
+        LinkEvent::Pong {
+            device_id: "phone-ping".into(),
+            id: req_id,
+        }
+    );
+
+    // Wake from sleep sends a non-user liveness ping to live sessions.
+    link.on_wake();
+    let probe = next_frame(&mut ws, &mut s).await.unwrap();
+    assert_eq!(probe.t, t::PING);
+    assert!(probe.b.get("user").is_none());
+}

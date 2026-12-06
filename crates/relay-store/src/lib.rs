@@ -216,6 +216,24 @@ impl Store {
         self.set_meta("enabled", if on { b"1" } else { b"0" })
     }
 
+    /// Saved autostart preference (`None` until first configured).
+    pub fn autostart(&self) -> Result<Option<bool>> {
+        Ok(self.meta("autostart")?.map(|v| v == b"1"))
+    }
+
+    pub fn set_autostart(&self, on: bool) -> Result<()> {
+        self.set_meta("autostart", if on { b"1" } else { b"0" })
+    }
+
+    /// Saved theme preference: `"system"`, `"light"`, or `"dark"`.
+    pub fn theme(&self) -> Result<Option<String>> {
+        Ok(self.meta("theme")?.and_then(|b| String::from_utf8(b).ok()))
+    }
+
+    pub fn set_theme(&self, mode: &str) -> Result<()> {
+        self.set_meta("theme", mode.as_bytes())
+    }
+
     pub fn device(&self, id: &str) -> Result<Option<Device>> {
         Ok(self
             .db
@@ -357,5 +375,11 @@ mod tests {
         assert!(s.enabled().unwrap());
         s.set_enabled(false).unwrap();
         assert!(!s.enabled().unwrap());
+        assert_eq!(s.autostart().unwrap(), None);
+        s.set_autostart(true).unwrap();
+        assert_eq!(s.autostart().unwrap(), Some(true));
+        assert_eq!(s.theme().unwrap(), None);
+        s.set_theme("dark").unwrap();
+        assert_eq!(s.theme().unwrap().as_deref(), Some("dark"));
     }
 }
