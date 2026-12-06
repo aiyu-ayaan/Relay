@@ -1,9 +1,12 @@
 // Relay desktop: window and tray (development/docs/09-desktop.md).
-import "fonts/Inter.ttf";
+import "fonts/Inter-Regular.ttf";
+import "fonts/Inter-Medium.ttf";
+import "fonts/Inter-SemiBold.ttf";
+import "fonts/Inter-Bold.ttf";
 import { Palette } from "std-widgets.slint";
 import { Scheme } from "theme.slint";
 import { Type, Shape, Space, Motion } from "tokens.slint";
-import { Label, NavItem, Snackbar, Icon } from "components.slint";
+import { ConfirmDialog, Label, NavItem, Snackbar, Icon } from "components.slint";
 import { DevicesPage, DeviceRow, SettingsPage, SoonPage, Icons } from "pages.slint";
 import { PairingDialog } from "pairing.slint";
 
@@ -12,7 +15,8 @@ export { DeviceRow, Scheme }
 export enum Page { devices, phone, notifications, files, media, settings }
 
 export component AppWindow inherits Window {
-    title: @tr("Relay");
+    out property <string> app-name: @tr("Relay");
+    title: app-name;
     icon: @image-url("icons/brand.svg");
     min-width: 720px;
     min-height: 520px;
@@ -21,9 +25,11 @@ export component AppWindow inherits Window {
     background: Scheme.surface;
     default-font-family: Type.family;
 
-    // Follows the OS unless Rust forces a scheme (RELAY_THEME).
+    // Follows the OS unless Settings or RELAY_THEME picks light or dark.
     in property <int> theme-override: 0; // 0 system, 1 light, 2 dark
+    in property <int> theme-choice: 0;
     property <bool> os-dark: Palette.color-scheme == ColorScheme.dark;
+    property <bool> compact-rail: root.width < 900px;
     init => { Scheme.dark = theme-override == 0 ? os-dark : theme-override == 2; }
     changed os-dark => { Scheme.dark = theme-override == 0 ? os-dark : theme-override == 2; }
     changed theme-override => { Scheme.dark = theme-override == 0 ? os-dark : theme-override == 2; }
@@ -35,6 +41,7 @@ export component AppWindow inherits Window {
     in property <int> port;
     in property <string> addresses;
     in property <bool> enabled: true;
+    in property <bool> autostart: false;
 
     in-out property <bool> pairing-open;
     in property <string> pairing-code;
@@ -45,10 +52,30 @@ export component AppWindow inherits Window {
     in property <string> paired-name;
     in property <string> paired-fingerprint;
 
+    // Forget confirmation dialog state.
+    property <bool> forget-confirm-open: false;
+    property <string> forget-pending-id;
+    property <string> forget-pending-name;
+
     callback pair();
     callback cancel-pairing();
     callback forget(string);
+    callback ping(string);
     callback set-enabled(bool);
+    callback set-autostart(bool);
+    callback set-theme(int);
+
+    // Desktop notification text (all visible words stay inside ui/*.slint via @tr()).
+    public pure function notify-title(kind: string, name: string, n: int) -> string {
+        kind == "low_battery" ? @tr("{} battery is low", name)
+            : kind == "pinged" ? @tr("Ping from {}", name)
+            : @tr("Relay")
+    }
+    public pure function notify-body(kind: string, name: string, n: int) -> string {
+        kind == "low_battery" ? @tr("{} is at {}% battery.", name, n)
+            : kind == "pinged" ? @tr("{} pinged this computer.", name)
+            : ""
+    }
 
     // Snackbars: Rust sends a kind and arguments; the words live here.
     property <string> snack-text;
@@ -56,6 +83,9 @@ export component AppWindow inherits Window {
     public function snack(kind: string, name: string, n: int) {
         snack-text = kind == "pair_failed" ? @tr("Pairing with {} failed. Check the code.", name)
             : kind == "low_battery" ? @tr("{} battery is low ({}%)", name, n)
+            : kind == "pinged" ? @tr("Ping from {}", name)
+            : kind == "ping_ack" ? @tr("{} answered ({} ms)", name, n)
+            : kind == "ping_failed" ? @tr("{} didn't answer the ping.", name)
             : kind == "forgot" ? @tr("Forgot {}", name)
             : kind == "port_in_use" ? @tr("Port {} is in use. Is Relay already running?", n)
             : kind == "keychain" ? @tr("Relay can't read its key from the system keychain. Unlock it and restart Relay.")
@@ -72,20 +102,24 @@ export component AppWindow inherits Window {
     }
 
     HorizontalLayout {
-        // Navigation rail on surface-container (doc 10 §1).
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        // Navigation rail on surface-container (doc 10 §1); collapses labels under 900 px (doc 10 §5).
         rail := Rectangle {
-            width: 96px;
+            width: compact-rail ? 72px : 88px;
             background: Scheme.surface-container;
+            animate width { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
             VerticalLayout {
                 padding-top: Space.xl;
                 padding-bottom: Space.xl;
                 spacing: Space.md;
-                alignment: start;
                 HorizontalLayout {
                     alignment: center;
                     Icon { source: Icons.brand; tint: Scheme.primary; width: 36px; height: 36px; accessible-role: image; accessible-label: @tr("Relay"); }
                 }
-                Rectangle { height: Space.lg; }
+                Rectangle { height: Space.md; }
                 // Primary action: pair, as a FAB-shaped tile.
                 HorizontalLayout {
                     alignment: center;
@@ -97,18 +131,32 @@ export component AppWindow inherits Window {
                         accessible-role: button;
                         accessible-label: @tr("Pair a phone");
                         accessible-action-default => { pair(); }
+                        forward-focus: fab-fs;
                         Icon { source: Icons.add; tint: Scheme.on-primary-container; }
-                        fab-ta := TouchArea { mouse-cursor: pointer; clicked => { pair(); } }
+                        fab-fs := FocusScope {
+                            key-pressed(e) => {
+                                if e.text == " " || e.text == "\n" { root.pair(); return accept; }
+                                reject
+                            }
+                        }
+                        fab-ta := TouchArea { mouse-cursor: pointer; clicked => { fab-fs.focus(); pair(); } }
+                        if fab-fs.has-focus && !fab-ta.has-hover: Rectangle {
+                            x: -3px; y: -3px;
+                            width: parent.width + 6px; height: parent.height + 6px;
+                            border-radius: Shape.large;
+                            border-width: 2px;
+                            border-color: Scheme.primary;
+                        }
                     }
                 }
-                Rectangle { height: Space.md; }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.devices; text: @tr("Devices"); selected: page == Page.devices; clicked => { page = Page.devices; } } }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.call; text: @tr("Phone"); selected: page == Page.phone; clicked => { page = Page.phone; } } }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.notifications; text: @tr("Alerts"); selected: page == Page.notifications; clicked => { page = Page.notifications; } } }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.files; text: @tr("Files"); selected: page == Page.files; clicked => { page = Page.files; } } }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.media; text: @tr("Media"); selected: page == Page.media; clicked => { page = Page.media; } } }
+                Rectangle { height: Space.sm; }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.devices; text: @tr("Devices"); show-label: !compact-rail; selected: page == Page.devices; clicked => { page = Page.devices; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.call; text: @tr("Phone"); show-label: !compact-rail; selected: page == Page.phone; clicked => { page = Page.phone; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.notifications; text: @tr("Alerts"); show-label: !compact-rail; selected: page == Page.notifications; clicked => { page = Page.notifications; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.files; text: @tr("Files"); show-label: !compact-rail; selected: page == Page.files; clicked => { page = Page.files; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.media; text: @tr("Media"); show-label: !compact-rail; selected: page == Page.media; clicked => { page = Page.media; } } }
                 Rectangle { vertical-stretch: 1; }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.settings; text: @tr("Settings"); selected: page == Page.settings; clicked => { page = Page.settings; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.settings; text: @tr("Settings"); show-label: !compact-rail; selected: page == Page.settings; clicked => { page = Page.settings; } } }
             }
         }
 
@@ -119,7 +167,12 @@ export component AppWindow inherits Window {
                 host-name: host-name;
                 enabled: enabled;
                 pair => { root.pair(); }
-                forget(id) => { root.forget(id); }
+                ping(id) => { root.ping(id); }
+                request-forget(id, name) => {
+                    forget-pending-id = id;
+                    forget-pending-name = name;
+                    forget-confirm-open = true;
+                }
                 set-enabled(on) => { root.set-enabled(on); }
             }
             if page == Page.phone: SoonPage {
@@ -148,7 +201,11 @@ export component AppWindow inherits Window {
                 port: port;
                 addresses: addresses;
                 enabled: enabled;
+                autostart: autostart;
+                theme-choice: theme-choice;
                 set-enabled(on) => { root.set-enabled(on); }
+                set-autostart(on) => { root.set-autostart(on); }
+                set-theme(mode) => { root.set-theme(mode); }
             }
 
             Snackbar {
@@ -175,12 +232,28 @@ export component AppWindow inherits Window {
         close => { cancel-pairing(); }
         restart => { pair(); }
     }
+
+    ConfirmDialog {
+        width: root.width;
+        height: root.height;
+        open: forget-confirm-open;
+        title: @tr("Forget {}?", forget-pending-name);
+        body: @tr("This computer will disconnect from {} and remove its key. You can pair it again later.", forget-pending-name);
+        cancel-label: @tr("Cancel");
+        confirm-label: @tr("Forget");
+        cancel => { forget-confirm-open = false; }
+        confirm => {
+            forget-confirm-open = false;
+            root.forget(forget-pending-id);
+        }
+    }
 }
 
 // Tray: icon state, one-glance status, and the toggle that mirrors the Android tile.
 export component RelayTray inherits SystemTrayIcon {
     in property <bool> enabled: true;
     in property <bool> connected;
+    in property <string> phone-id;
     in property <string> phone-name;
     in property <int> online-count;
     in property <bool> has-battery;
@@ -193,10 +266,13 @@ export component RelayTray inherits SystemTrayIcon {
         : @tr("{} · Connected", phone-name);
     callback open-window();
     callback pair();
+    callback ping();
     callback set-enabled(bool);
     callback quit();
 
-    icon: connected ? @image-url("icons/tray-on.svg") : @image-url("icons/tray-searching.svg");
+    icon: !enabled ? @image-url("icons/tray-off.svg")
+        : connected ? @image-url("icons/tray-on.svg")
+        : @image-url("icons/tray-searching.svg");
     tooltip: status;
     title: @tr("Relay");
     clicked => { open-window(); }
@@ -209,6 +285,11 @@ export component RelayTray inherits SystemTrayIcon {
             checkable: true;
             checked <=> root.toggle-checked;
             activated => { set-enabled(root.toggle-checked); }
+        }
+        MenuItem {
+            title: phone-name == "" ? @tr("Send ping") : @tr("Ping {}", phone-name);
+            enabled: connected;
+            activated => { ping(); }
         }
         MenuItem { title: @tr("Pair a phone…"); activated => { pair(); } }
         MenuSeparator { }

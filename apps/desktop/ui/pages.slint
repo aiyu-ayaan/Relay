@@ -2,7 +2,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Scheme } from "theme.slint";
 import { Type, Shape, Space, Motion } from "tokens.slint";
-import { Button, ButtonKind, Chip, Icon, IconButton, Label, ListRow, ShapeIcon, StatusPill, Switch } from "components.slint";
+import { Button, ButtonKind, Chip, Icon, IconButton, Label, ListRow, Segmented3, ShapeIcon, StatusPill, Switch } from "components.slint";
 
 export struct DeviceRow {
     id: string,
@@ -47,16 +47,18 @@ component PageHeader inherits HorizontalLayout {
     VerticalLayout {
         horizontal-stretch: 1;
         spacing: Space.xs;
-        Label { text: title; font-size: Type.headline-medium; font-weight: Type.semibold; }
-        Label { text: subtitle; color: Scheme.on-surface-variant; font-size: Type.body-large; }
+        Label { text: title; font-size: Type.headline-medium; font-weight: Type.bold; }
+        Label { text: subtitle; color: Scheme.on-surface-variant; font-size: Type.body-large; wrap: word-wrap; }
     }
     @children
 }
 
 component DeviceCard inherits Rectangle {
     in property <DeviceRow> device;
+    callback ping();
     callback forget();
     property <bool> hovered: ta.has-hover;
+    property <bool> low-battery: device.has-battery && device.battery <= 15 && !device.charging;
     function last-seen(minutes: int) -> string {
         if minutes < 1 { return @tr("Seen just now"); }
         if minutes < 60 { return @tr("Last seen {n} minute ago" | "Last seen {n} minutes ago" % minutes); }
@@ -64,11 +66,11 @@ component DeviceCard inherits Rectangle {
         return @tr("Last seen {n} day ago" | "Last seen {n} days ago" % (minutes / 1440).floor());
     }
 
-    min-height: 168px;
-    border-radius: Shape.extra-large;
+    min-height: 164px;
+    border-radius: Shape.large-increased;
     background: device.online ? Scheme.surface-container : Scheme.surface-container-low;
     border-width: 1px;
-    border-color: device.online ? Scheme.primary.with-alpha(0.18) : Scheme.outline-variant.with-alpha(0.6);
+    border-color: device.online ? Scheme.primary.with-alpha(0.22) : Scheme.outline-variant.with-alpha(0.6);
     animate background, border-color { duration: Motion.medium; }
     accessible-role: groupbox;
     accessible-label: device.name;
@@ -88,6 +90,7 @@ component DeviceCard inherits Rectangle {
                 animate spin { duration: Motion.long; easing: Motion.emphasized-decelerate; }
             }
             VerticalLayout {
+                horizontal-stretch: 1;
                 alignment: center;
                 spacing: Space.xs;
                 Label { text: device.name; font-size: Type.title-large; font-weight: Type.semibold; overflow: elide; }
@@ -97,6 +100,7 @@ component DeviceCard inherits Rectangle {
                 }
             }
             VerticalLayout {
+                horizontal-stretch: 0;
                 alignment: start;
                 StatusPill {
                     text: device.online ? @tr("Connected") : @tr("Offline");
@@ -107,15 +111,28 @@ component DeviceCard inherits Rectangle {
         HorizontalLayout {
             spacing: Space.sm;
             alignment: start;
-            if device.has-battery: Chip {
-                icon: device.charging ? Icons.charging : Icons.battery;
-                text: device.charging ? @tr("{}% · Charging", device.battery) : @tr("{}%", device.battery);
+            if device.has-battery: VerticalLayout {
+                alignment: center;
+                Chip {
+                    icon: device.charging ? Icons.charging : Icons.battery;
+                    text: device.charging ? @tr("{}% · Charging", device.battery) : low-battery ? @tr("{}% · Low", device.battery) : @tr("{}%", device.battery);
+                    container: low-battery ? Scheme.error-container : device.charging ? Scheme.secondary-container : Scheme.surface-container-high;
+                    tint: low-battery ? Scheme.on-error-container : device.charging ? Scheme.on-secondary-container : Scheme.on-surface-variant;
+                }
             }
-            Chip {
-                icon: Icons.shield;
-                text: device.fingerprint;
+            VerticalLayout {
+                alignment: center;
+                Chip {
+                    icon: Icons.shield;
+                    text: device.fingerprint;
+                }
             }
             Rectangle { horizontal-stretch: 1; }
+            if device.online: Button {
+                kind: ButtonKind.tonal;
+                text: @tr("Ping");
+                clicked => { ping(); }
+            }
             Button {
                 kind: ButtonKind.text;
                 text: @tr("Forget");
@@ -133,10 +150,10 @@ component EmptyDevices inherits VerticalLayout {
     HorizontalLayout {
         alignment: center;
         Rectangle {
-            width: 168px;
-            height: 168px;
+            width: 152px;
+            height: 152px;
             ShapeIcon {
-                size: 168px;
+                size: 152px;
                 icon: Icons.brand;
                 container: Scheme.primary-container;
                 tint: Scheme.primary;
@@ -149,7 +166,7 @@ component EmptyDevices inherits VerticalLayout {
             text: @tr("Pair your phone");
             horizontal-alignment: center;
             font-size: Type.headline-small;
-            font-weight: Type.semibold;
+            font-weight: Type.bold;
         }
         HorizontalLayout {
             alignment: center;
@@ -179,39 +196,77 @@ export component DevicesPage inherits Rectangle {
     in property <string> host-name;
     in property <bool> enabled;
     callback pair();
-    callback forget(string);
+    callback ping(string);
+    callback request-forget(string, string);
     callback set-enabled(bool);
 
     VerticalLayout {
         padding: Space.xxl;
         padding-bottom: 0;
         spacing: Space.xl;
-        PageHeader {
-            title: @tr("Devices");
-            subtitle: enabled ? @tr("{} is visible to your phones", host-name) : @tr("Relay is paused on {}", host-name);
+        HorizontalLayout {
+            alignment: center;
             VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
-                HorizontalLayout {
-                    spacing: Space.md;
-                    Label { text: enabled ? @tr("On") : @tr("Off"); color: Scheme.on-surface-variant; font-weight: Type.medium; }
-                    Switch {
-                        checked: enabled;
-                        label: @tr("Relay is on");
-                        check-icon: Icons.check;
-                        toggled(on) => { set-enabled(on); }
+                width: min(root.width - 2 * Space.xxl, 840px);
+                spacing: Space.lg;
+                PageHeader {
+                    title: @tr("Devices");
+                    subtitle: enabled ? @tr("{} is visible to your phones", host-name) : @tr("Relay is paused on {}", host-name);
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        HorizontalLayout {
+                            spacing: Space.md;
+                            Label { text: enabled ? @tr("On") : @tr("Off"); color: Scheme.on-surface-variant; font-weight: Type.medium; }
+                            Switch {
+                                checked: enabled;
+                                label: @tr("Relay is on");
+                                check-icon: Icons.check;
+                                toggled(on) => { set-enabled(on); }
+                            }
+                        }
+                    }
+                    if devices.length > 0: VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        Button {
+                            text: @tr("Pair a phone");
+                            kind: ButtonKind.tonal;
+                            icon: Icons.add;
+                            has-icon: true;
+                            clicked => { pair(); }
+                        }
                     }
                 }
-            }
-            if devices.length > 0: VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
-                Button {
-                    text: @tr("Pair a phone");
-                    kind: ButtonKind.tonal;
-                    icon: Icons.add;
-                    has-icon: true;
-                    clicked => { pair(); }
+                if !enabled: Rectangle {
+                    border-radius: Shape.large;
+                    background: Scheme.tertiary-container;
+                    HorizontalLayout {
+                        padding-left: Space.lg;
+                        padding-right: Space.lg;
+                        padding-top: Space.md;
+                        padding-bottom: Space.md;
+                        spacing: Space.md;
+                        VerticalLayout {
+                            alignment: center;
+                            Icon { source: Icons.power; tint: Scheme.on-tertiary-container; width: 20px; height: 20px; }
+                        }
+                        Label {
+                            horizontal-stretch: 1;
+                            text: @tr("Relay is paused. Paired phones are waiting until you turn it back on.");
+                            color: Scheme.on-tertiary-container;
+                            font-weight: Type.medium;
+                            wrap: word-wrap;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Button {
+                                kind: ButtonKind.filled;
+                                text: @tr("Turn on");
+                                clicked => { set-enabled(true); }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -221,12 +276,17 @@ export component DevicesPage inherits Rectangle {
         }
         if devices.length > 0: ScrollView {
             vertical-stretch: 1;
-            VerticalLayout {
-                spacing: Space.lg;
-                padding-bottom: Space.xxl;
-                for d in devices: DeviceCard {
-                    device: d;
-                    forget => { root.forget(d.id); }
+            HorizontalLayout {
+                alignment: center;
+                VerticalLayout {
+                    width: min(root.width - 2 * Space.xxl, 840px);
+                    spacing: Space.lg;
+                    padding-bottom: Space.xxl;
+                    for d in devices: DeviceCard {
+                        device: d;
+                        ping => { root.ping(d.id); }
+                        forget => { root.request-forget(d.id, d.name); }
+                    }
                 }
             }
         }
@@ -239,43 +299,79 @@ export component SettingsPage inherits Rectangle {
     in property <int> port;
     in property <string> addresses;
     in property <bool> enabled;
+    in property <bool> autostart;
+    in property <int> theme-choice;
     callback set-enabled(bool);
+    callback set-autostart(bool);
+    callback set-theme(int);
 
     ScrollView {
-        VerticalLayout {
-            padding: Space.xxl;
-            spacing: Space.xl;
-            PageHeader { title: @tr("Settings"); subtitle: @tr("This computer, as your phones see it"); }
-            Label { text: @tr("General"); color: Scheme.primary; font-weight: Type.semibold; }
+        HorizontalLayout {
+            alignment: center;
             VerticalLayout {
-                spacing: Space.xxs;
-                ListRow {
-                    first: true;
-                    icon: Icons.power;
-                    title: @tr("Relay is on");
-                    supporting: @tr("Turn off to stop phones from connecting. Paired phones wait instead of retrying.");
-                    VerticalLayout {
-                        alignment: center;
-                        Switch { checked: enabled; label: @tr("Relay is on"); check-icon: Icons.check; toggled(on) => { set-enabled(on); } }
+                width: min(root.width, 840px);
+                padding: Space.xxl;
+                spacing: Space.xl;
+                PageHeader { title: @tr("Settings"); subtitle: @tr("This computer, as your phones see it"); }
+                Label { text: @tr("General"); color: Scheme.primary; font-size: Type.label-large; font-weight: Type.semibold; }
+                VerticalLayout {
+                    spacing: Space.xxs;
+                    ListRow {
+                        first: true;
+                        icon: Icons.power;
+                        title: @tr("Relay is on");
+                        supporting: @tr("Turn off to stop phones from connecting. Paired phones wait instead of retrying.");
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            Switch { checked: enabled; label: @tr("Relay is on"); check-icon: Icons.check; toggled(on) => { set-enabled(on); } }
+                        }
+                    }
+                    ListRow {
+                        icon: Icons.sync;
+                        title: @tr("Start at login");
+                        supporting: @tr("Launch Relay in the system tray when you sign in.");
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            Switch { checked: autostart; label: @tr("Start at login"); check-icon: Icons.check; toggled(on) => { set-autostart(on); } }
+                        }
+                    }
+                    ListRow {
+                        icon: Icons.settings;
+                        title: @tr("Appearance");
+                        supporting: @tr("Match the system theme or pick light or dark.");
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            Segmented3 {
+                                selected: theme-choice;
+                                label-0: @tr("System");
+                                label-1: @tr("Light");
+                                label-2: @tr("Dark");
+                                check-icon: Icons.check;
+                                choose(mode) => { set-theme(mode); }
+                            }
+                        }
+                    }
+                    ListRow { icon: Icons.computer; title: host-name; supporting: @tr("Computer name shown on your phone"); }
+                    ListRow {
+                        last: true;
+                        icon: Icons.shield;
+                        title: fingerprint;
+                        supporting: @tr("Key fingerprint. It matches the one your phone shows after pairing.");
                     }
                 }
-                ListRow { icon: Icons.computer; title: host-name; supporting: @tr("Computer name shown on your phone"); }
-                ListRow {
-                    last: true;
-                    icon: Icons.shield;
-                    title: fingerprint;
-                    supporting: @tr("Key fingerprint. It matches the one your phone shows after pairing.");
-                }
-            }
-            Label { text: @tr("Advanced"); color: Scheme.primary; font-weight: Type.semibold; }
-            VerticalLayout {
-                spacing: Space.xxs;
-                ListRow { first: true; icon: Icons.wifi; title: @tr("Port {}", port); supporting: addresses == "" ? @tr("No network found") : addresses; }
-                ListRow {
-                    last: true;
-                    icon: Icons.info;
-                    title: @tr("About Relay");
-                    supporting: @tr("Free software under the GNU GPL v3. Built with Slint. Icons: Material Symbols (Apache 2.0).");
+                Label { text: @tr("Advanced"); color: Scheme.primary; font-size: Type.label-large; font-weight: Type.semibold; }
+                VerticalLayout {
+                    spacing: Space.xxs;
+                    ListRow { first: true; icon: Icons.wifi; title: @tr("Port {}", port); supporting: addresses == "" ? @tr("No network found") : addresses; }
+                    ListRow {
+                        last: true;
+                        icon: Icons.info;
+                        title: @tr("About Relay");
+                        supporting: @tr("Free software under the GNU GPL v3. Built with Slint. Icons: Material Symbols (Apache 2.0).");
+                    }
                 }
             }
         }
@@ -295,7 +391,7 @@ export component SoonPage inherits Rectangle {
             alignment: center;
             ShapeIcon { size: 112px; icon: icon; container: Scheme.tertiary-container; tint: Scheme.on-tertiary-container; }
         }
-        Label { text: title; horizontal-alignment: center; font-size: Type.headline-small; font-weight: Type.semibold; }
+        Label { text: title; horizontal-alignment: center; font-size: Type.headline-small; font-weight: Type.bold; }
         HorizontalLayout {
             alignment: center;
             Label {

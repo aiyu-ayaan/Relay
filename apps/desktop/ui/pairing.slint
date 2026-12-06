@@ -26,7 +26,15 @@ component Ring inherits Rectangle {
         stroke-width: 6px;
         commands: "M 50 6 A 44 44 0 " + (a > 180deg ? "1" : "0") + " 1 " + (50 + 44 * sin(a)) + " " + (50 - 44 * cos(a));
     }
-    Label { text: text; font-size: Type.label-medium; font-weight: Type.semibold; horizontal-alignment: center; }
+    Label {
+        width: parent.width;
+        height: parent.height;
+        text: text;
+        font-size: Type.label-medium;
+        font-weight: Type.semibold;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
 }
 
 export component PairingDialog inherits Rectangle {
@@ -48,6 +56,9 @@ export component PairingDialog inherits Rectangle {
     property <bool> done: paired-name != "";
     changed code => { remaining = seconds; }
     changed seconds => { remaining = seconds; }
+    changed open => {
+        if open { dialog-fs.focus(); }
+    }
 
     visible: open || self.opacity > 0;
     opacity: open ? 1 : 0;
@@ -62,7 +73,7 @@ export component PairingDialog inherits Rectangle {
     // Scrim: clicking outside does not dismiss; the close button and Esc do.
     Rectangle { background: Scheme.scrim.with-alpha(0.4); TouchArea { } }
 
-    FocusScope {
+    dialog-fs := FocusScope {
         key-pressed(e) => {
             if e.text == Key.Escape { close(); return accept; }
             reject
@@ -88,8 +99,9 @@ export component PairingDialog inherits Rectangle {
                 HorizontalLayout {
                     spacing: Space.lg;
                     VerticalLayout {
+                        horizontal-stretch: 1;
                         spacing: Space.xs;
-                        Label { text: done ? @tr("Paired") : @tr("Pair a phone"); font-size: Type.headline-small; font-weight: Type.semibold; }
+                        Label { text: done ? @tr("Paired") : @tr("Pair a phone"); font-size: Type.headline-small; font-weight: Type.bold; }
                         Label {
                             text: done ? @tr("{} can now reach this computer.", paired-name) : @tr("In Relay on your phone: Add a computer, then scan or type.");
                             color: Scheme.on-surface-variant;
@@ -119,14 +131,15 @@ export component PairingDialog inherits Rectangle {
                         }
                     }
                     VerticalLayout {
+                        horizontal-stretch: 1;
                         alignment: center;
                         spacing: Space.lg;
                         Label { text: @tr("Or type this code"); color: Scheme.on-surface-variant; font-weight: Type.medium; }
                         Label {
                             text: code;
-                            font-size: Type.display-small;
-                            font-weight: Type.semibold;
-                            letter-spacing: 2px;
+                            font-size: 30px;
+                            font-weight: Type.bold;
+                            letter-spacing: 1.5px;
                             color: Scheme.on-surface;
                             accessible-label: @tr("Pairing code {}", code);
                         }
@@ -138,17 +151,22 @@ export component PairingDialog inherits Rectangle {
                                 text: (remaining / 60).floor() + ":" + (mod(remaining, 60) < 10 ? "0" : "") + mod(remaining, 60);
                             }
                             VerticalLayout {
+                                horizontal-stretch: 1;
                                 alignment: center;
-                                Label { text: @tr("Single use. Expires in 5 minutes."); color: Scheme.on-surface-variant; }
+                                spacing: Space.xxs;
+                                Label { text: @tr("Single use. Expires in 5 minutes."); color: Scheme.on-surface-variant; wrap: word-wrap; }
                                 if failures > 0: Label {
                                     text: @tr("{n} wrong attempt, {0} left" | "{n} wrong attempts, {0} left" % failures, max-failures - failures);
                                     color: Scheme.error;
-                                    font-weight: Type.medium;
+                                    font-weight: Type.semibold;
+                                    wrap: word-wrap;
                                 }
                             }
                         }
                         Label {
-                            text: @tr("Your phone must be on the same network ({}).", addresses);
+                            text: addresses == ""
+                                ? @tr("Connect this computer and your phone to the same Wi-Fi network.")
+                                : @tr("Your phone must be on the same network ({}).", addresses);
                             color: Scheme.on-surface-variant;
                             font-size: Type.label-medium;
                             wrap: word-wrap;
@@ -166,12 +184,12 @@ export component PairingDialog inherits Rectangle {
                     spacing: Space.xl;
                     ShapeIcon { size: 72px; icon: Icons.check; container: Scheme.success-container; tint: Scheme.on-success-container; }
                     VerticalLayout {
+                        horizontal-stretch: 1;
                         alignment: center;
                         spacing: Space.sm;
-                        Label { text: @tr("Check the fingerprint matches your phone"); color: Scheme.on-surface-variant; }
-                        Label { text: paired-fingerprint; font-size: Type.title-large; font-weight: Type.semibold; letter-spacing: 1px; }
+                        Label { text: @tr("Check the fingerprint matches your phone"); color: Scheme.on-surface-variant; wrap: word-wrap; }
+                        Label { text: paired-fingerprint; font-size: Type.title-large; font-weight: Type.bold; letter-spacing: 1px; }
                     }
-                    Rectangle { horizontal-stretch: 1; }
                     VerticalLayout { alignment: center; Button { text: @tr("Done"); clicked => { close(); } } }
                 }
             }

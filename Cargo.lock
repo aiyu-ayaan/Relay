@@ -4449,6 +4449,8 @@ name = "relay-service"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "dirs",
+ "futures-util",
  "relay-core",
  "relay-feature",
  "relay-feature-battery",
@@ -4457,6 +4459,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+ "zbus 5.19.0",
 ]
 
 [[package]]

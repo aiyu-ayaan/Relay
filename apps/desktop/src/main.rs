@@ -7,6 +7,7 @@
 //! `RELAY_DATA_DIR`, `RELAY_NO_KEYCHAIN=1`, `RELAY_THEME=light|dark`.
 
 mod instance;
+mod notify;
 mod qr;
 
 use std::path::PathBuf;
@@ -52,6 +53,22 @@ fn host_name() -> String {
     if h.is_empty() { "Computer".into() } else { h }
 }
 
+fn theme_to_int(mode: &str) -> i32 {
+    match mode {
+        "light" => 1,
+        "dark" => 2,
+        _ => 0,
+    }
+}
+
+fn int_to_theme(mode: i32) -> &'static str {
+    match mode {
+        1 => "light",
+        2 => "dark",
+        _ => "system",
+    }
+}
+
 fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -70,11 +87,12 @@ fn main() {
 
     let window = AppWindow::new().expect("create window");
     let tray = RelayTray::new().expect("create tray");
-    window.set_theme_override(match std::env::var("RELAY_THEME").as_deref() {
-        Ok("light") => 1,
-        Ok("dark") => 2,
-        _ => 0,
-    });
+    let env_theme = match std::env::var("RELAY_THEME").as_deref() {
+        Ok("light") => Some(1),
+        Ok("dark") => Some(2),
+        _ => None,
+    };
+    window.set_theme_override(env_theme.unwrap_or(0));
     let devices = Rc::new(VecModel::<DeviceRow>::default());
     window.set_devices(ModelRc::from(devices.clone()));
 
@@ -82,6 +100,7 @@ fn main() {
     let tray_weak = tray.as_weak();
     let cmd = relay_service::spawn(
         Config {
+            dev: p.dev,
             port: p.port,
             data_dir: p.data_dir.clone(),
             use_keychain: std::env::var("RELAY_NO_KEYCHAIN").is_err(),
@@ -91,7 +110,7 @@ fn main() {
             let (w, t) = (weak.clone(), tray_weak.clone());
             let _ = slint::invoke_from_event_loop(move || {
                 if let (Some(w), Some(t)) = (w.upgrade(), t.upgrade()) {
-                    apply(&w, &t, ev);
+                    apply(&w, &t, ev, env_theme);
                 }
             });
         },
@@ -124,8 +143,26 @@ fn main() {
             let _ = c.send(UiCommand::Forget(id.to_string()));
         });
         let c = cmd.clone();
+        window.on_ping(move |id| {
+            let _ = c.send(UiCommand::Ping(id.to_string()));
+        });
+        let c = cmd.clone();
         window.on_set_enabled(move |on| {
             let _ = c.send(UiCommand::SetEnabled(on));
+        });
+        let c = cmd.clone();
+        window.on_set_autostart(move |on| {
+            let _ = c.send(UiCommand::SetAutostart(on));
+        });
+        let (c, w) = (cmd.clone(), window.as_weak());
+        window.on_set_theme(move |mode| {
+            if let Some(w) = w.upgrade() {
+                w.set_theme_choice(mode);
+                if env_theme.is_none() {
+                    w.set_theme_override(mode);
+                }
+            }
+            let _ = c.send(UiCommand::SetTheme(int_to_theme(mode).into()));
         });
     }
     {
@@ -135,6 +172,15 @@ fn main() {
         tray.on_pair(move || {
             show(&w);
             let _ = c.send(UiCommand::StartPairing);
+        });
+        let (c, t) = (cmd.clone(), tray.as_weak());
+        tray.on_ping(move || {
+            if let Some(t) = t.upgrade() {
+                let id = t.get_phone_id();
+                if !id.is_empty() {
+                    let _ = c.send(UiCommand::Ping(id.to_string()));
+                }
+            }
         });
         let c = cmd.clone();
         tray.on_set_enabled(move |on| {
@@ -199,9 +245,17 @@ fn show(w: &slint::Weak<AppWindow>) {
     }
 }
 
-fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent) {
+fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i32>) {
     match ev {
         ServiceEvent::Ready { port } => w.set_port(port as i32),
+        ServiceEvent::Settings { autostart, theme } => {
+            w.set_autostart(autostart);
+            let mode = theme_to_int(&theme);
+            w.set_theme_choice(mode);
+            if env_theme.is_none() {
+                w.set_theme_override(mode);
+            }
+        }
         ServiceEvent::State {
             snapshot: s,
             battery,
@@ -264,6 +318,13 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent) {
             tray.set_toggle_checked(s.enabled);
             tray.set_connected(s.enabled && !online.is_empty());
             tray.set_online_count(online.len() as i32);
+            tray.set_phone_id(
+                online
+                    .first()
+                    .map(|d| d.id.clone())
+                    .unwrap_or_default()
+                    .into(),
+            );
             tray.set_phone_name(
                 online
                     .first()
@@ -284,7 +345,34 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent) {
             w.invoke_snack("pair_failed".into(), name.into(), failures as i32)
         }
         ServiceEvent::LowBattery { name, level } => {
-            w.invoke_snack("low_battery".into(), name.into(), level as i32)
+            let n = level as i32;
+            let name_s: SharedString = name.into();
+            w.invoke_snack("low_battery".into(), name_s.clone(), n);
+            notify::send(
+                w.get_app_name().to_string(),
+                w.invoke_notify_title("low_battery".into(), name_s.clone(), n)
+                    .to_string(),
+                w.invoke_notify_body("low_battery".into(), name_s, n)
+                    .to_string(),
+                true,
+            );
+        }
+        ServiceEvent::Pinged { name } => {
+            let name_s: SharedString = name.into();
+            w.invoke_snack("pinged".into(), name_s.clone(), 0);
+            notify::send(
+                w.get_app_name().to_string(),
+                w.invoke_notify_title("pinged".into(), name_s.clone(), 0)
+                    .to_string(),
+                w.invoke_notify_body("pinged".into(), name_s, 0).to_string(),
+                false,
+            );
+        }
+        ServiceEvent::PingAck { name, rtt_ms } => {
+            w.invoke_snack("ping_ack".into(), name.into(), rtt_ms as i32);
+        }
+        ServiceEvent::PingFailed { name } => {
+            w.invoke_snack("ping_failed".into(), name.into(), 0);
         }
         ServiceEvent::Fatal { code, detail } => {
             tracing::error!("{code}: {detail}");

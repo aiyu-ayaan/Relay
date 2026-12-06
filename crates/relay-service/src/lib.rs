@@ -2,10 +2,13 @@
 //! link and the features. The UI sends [`UiCommand`]s and receives
 //! [`ServiceEvent`]s; no local control port exists (hard rule 7).
 
+pub mod autostart;
+mod sleep;
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use relay_feature::Feature;
@@ -15,14 +18,24 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 pub use relay_link::{DeviceView, PAIRING_TTL, PairingView};
 
+const PING_TIMEOUT: Duration = Duration::from_secs(6);
+const WAKE_REANNOUNCE_DELAY: Duration = Duration::from_secs(3);
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiCommand {
     StartPairing,
     CancelPairing,
     Forget(String),
+    /// Send a user-initiated `ping {"user": true}` to a paired phone.
+    Ping(String),
     SetEnabled(bool),
-    /// Network change or wake from sleep: re-announce mDNS.
+    SetAutostart(bool),
+    /// `"system"`, `"light"`, or `"dark"`.
+    SetTheme(String),
+    /// Network change: re-announce mDNS.
     Reannounce,
+    /// System resumed from sleep: re-announce mDNS and probe live links.
+    Wake,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +54,10 @@ pub enum ServiceEvent {
         snapshot: Snapshot,
         battery: HashMap<String, BatteryState>,
     },
+    Settings {
+        autostart: bool,
+        theme: String,
+    },
     Paired {
         name: String,
         fingerprint: String,
@@ -53,6 +70,19 @@ pub enum ServiceEvent {
         name: String,
         level: u8,
     },
+    /// A paired phone sent a user-initiated ping to this computer.
+    Pinged {
+        name: String,
+    },
+    /// A paired phone answered our user ping.
+    PingAck {
+        name: String,
+        rtt_ms: u32,
+    },
+    /// Our user ping could not be delivered or timed out.
+    PingFailed {
+        name: String,
+    },
     /// The service cannot run; `code` is one of `port_in_use`, `keychain`, `store`.
     Fatal {
         code: &'static str,
@@ -61,6 +91,7 @@ pub enum ServiceEvent {
 }
 
 pub struct Config {
+    pub dev: bool,
     pub port: u16,
     pub data_dir: PathBuf,
     pub use_keychain: bool,
@@ -79,6 +110,7 @@ pub fn spawn(
     emit: impl Fn(ServiceEvent) + Send + Sync + 'static,
 ) -> UnboundedSender<UiCommand> {
     let (tx, mut rx) = unbounded_channel::<UiCommand>();
+    let self_tx = tx.clone();
     std::thread::Builder::new()
         .name("relay-service".into())
         .spawn(move || {
@@ -89,7 +121,7 @@ pub fn spawn(
                 .build()
                 .expect("tokio runtime");
             rt.block_on(async move {
-                if let Err((code, e)) = run(cfg, &mut rx, &emit).await {
+                if let Err((code, e)) = run(cfg, self_tx, &mut rx, &emit).await {
                     emit(ServiceEvent::Fatal {
                         code,
                         detail: format!("{e:#}"),
@@ -105,6 +137,7 @@ type Fail = (&'static str, anyhow::Error);
 
 async fn run(
     cfg: Config,
+    self_tx: UnboundedSender<UiCommand>,
     rx: &mut UnboundedReceiver<UiCommand>,
     emit: &(impl Fn(ServiceEvent) + Send + Sync),
 ) -> std::result::Result<(), Fail> {
@@ -119,6 +152,39 @@ async fn run(
         .ok()
         .flatten()
         .unwrap_or(cfg.host_name.clone());
+
+    let autostart_ctl = autostart::Autostart::for_profile(cfg.dev);
+    let mut autostart_on = match (store.autostart().ok().flatten(), &autostart_ctl) {
+        (Some(saved), Some(ctl)) => {
+            if ctl.is_enabled() != saved
+                && let Err(e) = ctl.set_enabled(saved)
+            {
+                tracing::warn!("sync autostart failed: {e:#}");
+            }
+            ctl.is_enabled()
+        }
+        (None, Some(ctl)) if !cfg.dev => {
+            // On by default for release installs (doc 09 §2).
+            let ok = match ctl.set_enabled(true) {
+                Ok(()) => true,
+                Err(e) => {
+                    tracing::warn!("enable default autostart failed: {e:#}");
+                    false
+                }
+            };
+            let _ = store.set_autostart(ok);
+            ok
+        }
+        (None, Some(ctl)) => ctl.is_enabled(),
+        (_, None) => false,
+    };
+    let mut theme = store
+        .theme()
+        .ok()
+        .flatten()
+        .filter(|t| matches!(t.as_str(), "system" | "light" | "dark"))
+        .unwrap_or_else(|| "system".into());
+
     let (ev_tx, mut ev_rx) = unbounded_channel::<LinkEvent>();
     let link = Link::new(store, cfg.port, name, features(), ev_tx)
         .context("identity")
@@ -132,28 +198,95 @@ async fn run(
         cfg.data_dir.display()
     );
     tokio::spawn(link.clone().serve(listener));
+    sleep::spawn(self_tx.clone());
     emit(ServiceEvent::Ready { port: cfg.port });
 
     let mut battery: HashMap<String, BatteryState> = HashMap::new();
     let mut low: HashMap<String, bool> = HashMap::new();
+    let mut pending_pings: HashMap<u64, (String, Instant)> = HashMap::new();
+    emit(ServiceEvent::Settings {
+        autostart: autostart_on,
+        theme: theme.clone(),
+    });
     emit(ServiceEvent::State {
         snapshot: link.snapshot(),
         battery: battery.clone(),
     });
-    // Only ticks while a pairing code is showing, to notice expiry.
+    // Only ticks while a pairing code is showing or a ping is awaiting pong: zero idle CPU.
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     let mut pairing_shown = false;
 
     loop {
+        let need_tick = pairing_shown || !pending_pings.is_empty();
         tokio::select! {
             cmd = rx.recv() => {
                 let Some(cmd) = cmd else { return Ok(()) };
                 let r: Result<()> = match cmd {
                     UiCommand::StartPairing => { link.start_pairing(); Ok(()) }
                     UiCommand::CancelPairing => { link.cancel_pairing(); Ok(()) }
-                    UiCommand::Forget(id) => link.forget(&id),
+                    UiCommand::Forget(id) => {
+                        low.remove(&id);
+                        link.forget(&id)
+                    }
+                    UiCommand::Ping(id) => {
+                        let device_name = link
+                            .store
+                            .device(&id)
+                            .ok()
+                            .flatten()
+                            .map(|d| d.name)
+                            .unwrap_or_default();
+                        match link.ping(&id, true) {
+                            Some(req_id) => {
+                                pending_pings.insert(req_id, (device_name, Instant::now()));
+                            }
+                            None => emit(ServiceEvent::PingFailed { name: device_name }),
+                        }
+                        Ok(())
+                    }
                     UiCommand::SetEnabled(on) => link.set_enabled(on),
+                    UiCommand::SetAutostart(on) => {
+                        let res = if let Some(ctl) = &autostart_ctl {
+                            ctl.set_enabled(on).and_then(|()| {
+                                link.store.set_autostart(on)?;
+                                autostart_on = ctl.is_enabled();
+                                Ok(())
+                            })
+                        } else {
+                            autostart_on = false;
+                            Ok(())
+                        };
+                        emit(ServiceEvent::Settings {
+                            autostart: autostart_on,
+                            theme: theme.clone(),
+                        });
+                        res
+                    }
+                    UiCommand::SetTheme(mode) => {
+                        let normalized = match mode.as_str() {
+                            "light" => "light",
+                            "dark" => "dark",
+                            _ => "system",
+                        };
+                        theme = normalized.to_owned();
+                        let res = link.store.set_theme(&theme);
+                        emit(ServiceEvent::Settings {
+                            autostart: autostart_on,
+                            theme: theme.clone(),
+                        });
+                        res
+                    }
                     UiCommand::Reannounce => { link.reannounce(); Ok(()) }
+                    UiCommand::Wake => {
+                        link.on_wake();
+                        // Re-announce once more after Wi-Fi DHCP finishes resuming.
+                        let tx = self_tx.clone();
+                        tokio::spawn(async move {
+                            tokio::time::sleep(WAKE_REANNOUNCE_DELAY).await;
+                            let _ = tx.send(UiCommand::Reannounce);
+                        });
+                        Ok(())
+                    }
                 };
                 if let Err(e) = r {
                     tracing::warn!("command failed: {e:#}");
@@ -169,6 +302,13 @@ async fn run(
                 }
                 LinkEvent::Paired { name, fingerprint, .. } => emit(ServiceEvent::Paired { name, fingerprint }),
                 LinkEvent::PairFailed { name, failures } => emit(ServiceEvent::PairFailed { name, failures }),
+                LinkEvent::Pinged { name, .. } => emit(ServiceEvent::Pinged { name }),
+                LinkEvent::Pong { id, .. } => {
+                    if let Some((name, sent_at)) = pending_pings.remove(&id) {
+                        let rtt_ms = sent_at.elapsed().as_millis().min(u32::MAX as u128) as u32;
+                        emit(ServiceEvent::PingAck { name, rtt_ms });
+                    }
+                }
                 LinkEvent::Feature(fe) if fe.feature == "battery" => {
                     let level = fe.data["level"].as_u64().unwrap_or(0).min(100) as u8;
                     let charging = fe.data["charging"].as_bool().unwrap_or(false);
@@ -183,11 +323,21 @@ async fn run(
                 }
                 LinkEvent::Feature(_) => {}
             },
-            _ = tick.tick(), if pairing_shown => {
-                if link.snapshot().pairing.is_none() {
+            _ = tick.tick(), if need_tick => {
+                if pairing_shown && link.snapshot().pairing.is_none() {
                     pairing_shown = false;
                     link.cancel_pairing();
                     emit(ServiceEvent::State { snapshot: link.snapshot(), battery: battery.clone() });
+                }
+                let now = Instant::now();
+                let expired: Vec<u64> = pending_pings
+                    .iter()
+                    .filter_map(|(id, (_, at))| (now.duration_since(*at) >= PING_TIMEOUT).then_some(*id))
+                    .collect();
+                for id in expired {
+                    if let Some((name, _)) = pending_pings.remove(&id) {
+                        emit(ServiceEvent::PingFailed { name });
+                    }
                 }
             }
         }

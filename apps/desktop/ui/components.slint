@@ -43,7 +43,7 @@ export component Button inherits Rectangle {
         : kind == ButtonKind.tonal ? Scheme.on-secondary-container
         : kind == ButtonKind.danger ? Scheme.on-error-container
         : Scheme.primary;
-    property <color> bg: !enabled && (kind == ButtonKind.filled || kind == ButtonKind.tonal) ? Scheme.on-surface.with-alpha(0.12)
+    property <color> bg: !enabled && (kind == ButtonKind.filled || kind == ButtonKind.tonal || kind == ButtonKind.danger) ? Scheme.on-surface.with-alpha(0.12)
         : kind == ButtonKind.filled ? Scheme.primary
         : kind == ButtonKind.tonal ? Scheme.secondary-container
         : kind == ButtonKind.danger ? Scheme.error-container
@@ -54,7 +54,7 @@ export component Button inherits Rectangle {
     border-radius: Shape.full;
     background: bg;
     border-width: kind == ButtonKind.outlined ? 1px : 0;
-    border-color: Scheme.outline;
+    border-color: enabled ? Scheme.outline : Scheme.on-surface.with-alpha(0.12);
     accessible-role: button;
     accessible-label: text;
     accessible-action-default => { if enabled { clicked(); } }
@@ -98,7 +98,7 @@ export component Button inherits Rectangle {
 
     ta := TouchArea {
         enabled: enabled;
-        mouse-cursor: pointer;
+        mouse-cursor: enabled ? pointer : default;
         clicked => { fs.focus(); root.clicked(); }
     }
 
@@ -123,6 +123,8 @@ export component IconButton inherits Rectangle {
     accessible-role: button;
     accessible-label: label;
     accessible-action-default => { clicked(); }
+    forward-focus: fs;
+
     StateLayer {
         border-radius: parent.border-radius;
         on: tint;
@@ -130,9 +132,22 @@ export component IconButton inherits Rectangle {
         pressed: ta.pressed;
     }
     Icon { source: icon; tint: tint; }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" { root.clicked(); return accept; }
+            reject
+        }
+    }
     ta := TouchArea {
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        clicked => { fs.focus(); root.clicked(); }
+    }
+    if fs.has-focus && !ta.has-hover: Rectangle {
+        x: -3px; y: -3px;
+        width: parent.width + 6px; height: parent.height + 6px;
+        border-radius: Shape.full;
+        border-width: 2px;
+        border-color: Scheme.primary;
     }
 }
 
@@ -152,6 +167,7 @@ export component Switch inherits Rectangle {
     accessible-label: label;
     accessible-checked: checked;
     accessible-action-default => { checked = !checked; toggled(checked); }
+    forward-focus: fs;
     animate background { duration: Motion.medium; easing: Motion.standard; }
 
     thumb := Rectangle {
@@ -170,9 +186,99 @@ export component Switch inherits Rectangle {
             height: 16px;
         }
     }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" {
+                checked = !checked;
+                toggled(checked);
+                return accept;
+            }
+            reject
+        }
+    }
     ta := TouchArea {
         mouse-cursor: pointer;
-        clicked => { checked = !checked; toggled(checked); }
+        clicked => { fs.focus(); checked = !checked; toggled(checked); }
+    }
+    if fs.has-focus && !ta.has-hover: Rectangle {
+        x: -4px; y: -4px;
+        width: parent.width + 8px; height: parent.height + 8px;
+        border-radius: Shape.full;
+        border-width: 2px;
+        border-color: Scheme.primary;
+    }
+}
+
+// M3 single-select 3-option segmented button (e.g. System / Light / Dark).
+export component Segmented3 inherits Rectangle {
+    in property <int> selected: 0;
+    in property <string> label-0;
+    in property <string> label-1;
+    in property <string> label-2;
+    in property <image> check-icon;
+    callback choose(int);
+
+    height: 40px;
+    border-radius: Shape.full;
+    border-width: 1px;
+    border-color: Scheme.outline;
+    clip: true;
+
+    HorizontalLayout {
+        spacing: 0;
+        seg0 := Rectangle {
+            horizontal-stretch: 1;
+            min-width: 84px;
+            background: selected == 0 ? Scheme.secondary-container : transparent;
+            animate background { duration: Motion.fade; }
+            accessible-role: button;
+            accessible-label: label-0;
+            accessible-action-default => { choose(0); }
+            StateLayer { on: selected == 0 ? Scheme.on-secondary-container : Scheme.on-surface; hovered: ta0.has-hover; pressed: ta0.pressed; }
+            HorizontalLayout {
+                padding-left: Space.md; padding-right: Space.md;
+                spacing: Space.xs; alignment: center;
+                if selected == 0: Icon { source: check-icon; tint: Scheme.on-secondary-container; width: 16px; height: 16px; y: (parent.height - self.height) / 2; }
+                Label { text: label-0; font-size: Type.label-large; font-weight: selected == 0 ? Type.semibold : Type.medium; color: selected == 0 ? Scheme.on-secondary-container : Scheme.on-surface; }
+            }
+            ta0 := TouchArea { mouse-cursor: pointer; clicked => { choose(0); } }
+        }
+        Rectangle { width: 1px; background: Scheme.outline; }
+        seg1 := Rectangle {
+            horizontal-stretch: 1;
+            min-width: 84px;
+            background: selected == 1 ? Scheme.secondary-container : transparent;
+            animate background { duration: Motion.fade; }
+            accessible-role: button;
+            accessible-label: label-1;
+            accessible-action-default => { choose(1); }
+            StateLayer { on: selected == 1 ? Scheme.on-secondary-container : Scheme.on-surface; hovered: ta1.has-hover; pressed: ta1.pressed; }
+            HorizontalLayout {
+                padding-left: Space.md; padding-right: Space.md;
+                spacing: Space.xs; alignment: center;
+                if selected == 1: Icon { source: check-icon; tint: Scheme.on-secondary-container; width: 16px; height: 16px; y: (parent.height - self.height) / 2; }
+                Label { text: label-1; font-size: Type.label-large; font-weight: selected == 1 ? Type.semibold : Type.medium; color: selected == 1 ? Scheme.on-secondary-container : Scheme.on-surface; }
+            }
+            ta1 := TouchArea { mouse-cursor: pointer; clicked => { choose(1); } }
+        }
+        Rectangle { width: 1px; background: Scheme.outline; }
+        seg2 := Rectangle {
+            horizontal-stretch: 1;
+            min-width: 84px;
+            background: selected == 2 ? Scheme.secondary-container : transparent;
+            animate background { duration: Motion.fade; }
+            accessible-role: button;
+            accessible-label: label-2;
+            accessible-action-default => { choose(2); }
+            StateLayer { on: selected == 2 ? Scheme.on-secondary-container : Scheme.on-surface; hovered: ta2.has-hover; pressed: ta2.pressed; }
+            HorizontalLayout {
+                padding-left: Space.md; padding-right: Space.md;
+                spacing: Space.xs; alignment: center;
+                if selected == 2: Icon { source: check-icon; tint: Scheme.on-secondary-container; width: 16px; height: 16px; y: (parent.height - self.height) / 2; }
+                Label { text: label-2; font-size: Type.label-large; font-weight: selected == 2 ? Type.semibold : Type.medium; color: selected == 2 ? Scheme.on-secondary-container : Scheme.on-surface; }
+            }
+            ta2 := TouchArea { mouse-cursor: pointer; clicked => { choose(2); } }
+        }
     }
 }
 
@@ -211,17 +317,19 @@ export component Chip inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <bool> has-icon: true;
+    in property <color> container: Scheme.surface-container-high;
+    in property <color> tint: Scheme.on-surface-variant;
     height: 32px;
     width: row.preferred-width;
     border-radius: Shape.small;
-    background: Scheme.surface-container-high;
+    background: container;
     row := HorizontalLayout {
         padding-left: has-icon ? Space.sm : Space.md;
         padding-right: Space.md;
         spacing: Space.xs + Space.xxs;
         alignment: center;
-        if has-icon: Icon { source: icon; tint: Scheme.on-surface-variant; width: 18px; height: 18px; y: (parent.height - self.height) / 2; }
-        Label { text: text; font-size: Type.label-large; font-weight: Type.medium; color: Scheme.on-surface-variant; }
+        if has-icon: Icon { source: icon; tint: tint; width: 18px; height: 18px; y: (parent.height - self.height) / 2; }
+        Label { text: text; font-size: Type.label-large; font-weight: Type.medium; color: tint; }
     }
 }
 
@@ -252,44 +360,73 @@ export component NavItem inherits Rectangle {
     in property <image> icon;
     in property <string> text;
     in property <bool> selected;
+    in property <bool> show-label: true;
     callback clicked;
-    width: 80px;
-    height: 64px;
+    width: show-label ? 76px : 56px;
+    height: show-label ? 56px : 44px;
     accessible-role: tab;
     accessible-label: text;
     accessible-item-selected: selected;
     accessible-action-default => { clicked(); }
+    forward-focus: fs;
+
     VerticalLayout {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
         alignment: center;
         spacing: Space.xs;
         HorizontalLayout {
             alignment: center;
-            indicator := Rectangle {
-                width: selected ? 56px : 32px;
+            Rectangle {
+                width: 56px;
                 height: 32px;
                 border-radius: Shape.full;
-                background: selected ? Scheme.secondary-container : transparent;
-                animate width, background { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
+                // Animated active indicator pill centered inside the 56x32 slot.
+                Rectangle {
+                    width: selected ? 56px : 32px;
+                    height: 32px;
+                    x: (parent.width - self.width) / 2;
+                    border-radius: Shape.full;
+                    background: selected ? Scheme.secondary-container : transparent;
+                    animate width, background { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
+                }
                 StateLayer {
-                    width: 56px;
-                    border-radius: parent.border-radius;
-                    hovered: ta.has-hover && !selected;
+                    width: parent.width;
+                    height: parent.height;
+                    border-radius: Shape.full;
+                    on: selected ? Scheme.on-secondary-container : Scheme.on-surface;
+                    hovered: ta.has-hover;
                     pressed: ta.pressed;
                 }
                 Icon { source: icon; tint: selected ? Scheme.on-secondary-container : Scheme.on-surface-variant; }
+                if fs.has-focus && !ta.has-hover: Rectangle {
+                    x: -3px; y: -3px;
+                    width: parent.width + 6px; height: parent.height + 6px;
+                    border-radius: Shape.full;
+                    border-width: 2px;
+                    border-color: Scheme.primary;
+                }
             }
         }
-        Label {
+        if show-label: Label {
             text: text;
             horizontal-alignment: center;
             font-size: Type.label-medium;
-            font-weight: selected ? Type.bold : Type.medium;
+            font-weight: selected ? Type.semibold : Type.medium;
             color: selected ? Scheme.on-surface : Scheme.on-surface-variant;
+        }
+    }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" { root.clicked(); return accept; }
+            reject
         }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        clicked => { fs.focus(); root.clicked(); }
     }
 }
 
@@ -300,7 +437,7 @@ export component ListRow inherits Rectangle {
     in property <image> icon;
     in property <bool> first;
     in property <bool> last;
-    min-height: supporting == "" ? 56px : 72px;
+    min-height: supporting == "" ? 60px : 72px;
     background: Scheme.surface-container-low;
     border-top-left-radius: first ? Shape.large : Shape.extra-small;
     border-top-right-radius: first ? Shape.large : Shape.extra-small;
@@ -312,15 +449,19 @@ export component ListRow inherits Rectangle {
         padding-top: Space.md;
         padding-bottom: Space.md;
         spacing: Space.lg;
-        Rectangle {
-            width: 40px;
-            height: 40px;
-            y: (parent.height - self.height) / 2 - Space.md;
-            border-radius: Shape.medium;
-            background: Scheme.secondary-container;
-            Icon { source: icon; tint: Scheme.on-secondary-container; width: 20px; height: 20px; }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: Shape.medium;
+                background: Scheme.secondary-container;
+                Icon { source: icon; tint: Scheme.on-secondary-container; width: 20px; height: 20px; }
+            }
         }
         VerticalLayout {
+            horizontal-stretch: 1;
             alignment: center;
             spacing: Space.xxs;
             Label { text: title; font-size: Type.body-large; font-weight: Type.medium; }
@@ -334,11 +475,65 @@ export component ListRow inherits Rectangle {
     }
 }
 
+export component ConfirmDialog inherits Rectangle {
+    in property <bool> open;
+    in property <string> title;
+    in property <string> body;
+    in property <string> cancel-label;
+    in property <string> confirm-label;
+    callback cancel();
+    callback confirm();
+
+    visible: open || self.opacity > 0;
+    opacity: open ? 1 : 0;
+    animate opacity { duration: Motion.fade; }
+    changed open => {
+        if open { dialog-fs.focus(); }
+    }
+
+    Rectangle { background: Scheme.scrim.with-alpha(0.4); TouchArea { clicked => { cancel(); } } }
+
+    dialog-fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { cancel(); return accept; }
+            reject
+        }
+        Rectangle {
+            width: min(parent.width - 48px, 440px);
+            height: box.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2 + (open ? 0 : 16px);
+            animate y { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
+            border-radius: Shape.extra-large;
+            background: Scheme.surface-container-high;
+            drop-shadow-blur: 24px;
+            drop-shadow-offset-y: 8px;
+            drop-shadow-color: #00000038;
+            accessible-role: groupbox;
+            accessible-label: title;
+
+            box := VerticalLayout {
+                padding: Space.xl;
+                spacing: Space.lg;
+                Label { text: title; font-size: Type.headline-small; font-weight: Type.semibold; wrap: word-wrap; }
+                Label { text: body; color: Scheme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: Space.sm;
+                    Button { kind: ButtonKind.text; text: cancel-label; clicked => { cancel(); } }
+                    Button { kind: ButtonKind.danger; text: confirm-label; clicked => { confirm(); } }
+                }
+            }
+        }
+    }
+}
+
 export component Snackbar inherits Rectangle {
     in property <string> text;
     in property <bool> shown;
-    height: 48px;
-    width: min(row.preferred-width, 560px);
+    visible: shown || self.opacity > 0;
+    height: max(48px, row.preferred-height);
+    width: min(max(240px, row.preferred-width), 560px);
     border-radius: Shape.extra-small;
     background: Scheme.inverse-surface;
     opacity: shown ? 1 : 0;
@@ -351,6 +546,8 @@ export component Snackbar inherits Rectangle {
     row := HorizontalLayout {
         padding-left: Space.lg;
         padding-right: Space.lg;
-        Label { text: text; color: Scheme.inverse-on-surface; }
+        padding-top: Space.sm;
+        padding-bottom: Space.sm;
+        Label { text: text; color: Scheme.inverse-on-surface; wrap: word-wrap; }
     }
 }
