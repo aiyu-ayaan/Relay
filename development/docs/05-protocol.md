@@ -1,0 +1,106 @@
+# Relay: protocol
+
+Protocol version **1**. Lives in `crates/relay-core/src/protocol.rs`. The crypto and handshake are in
+[`06-security-pairing.md`](06-security-pairing.md); this file covers discovery, transport and messages.
+
+## 1. Discovery
+
+- The desktop advertises mDNS service **`_relay._tcp`** on port **9437** (dev profile: **9438**, as Switchboard
+  uses 9427/9428). TXT records: `v=1`, `id=<host id>`, `n=<display name>`, `k=<host public key, base64url>`.
+- Android browses with `NsdManager` while the service runs, and keeps a `WifiManager.MulticastLock` only during a
+  browse burst (10 s on start, on network change and every 5 minutes while disconnected) to save battery.
+- Fallback: the phone remembers the last addresses that worked per host and tries them directly. The QR code also
+  carries the desktop's LAN addresses.
+- IPv6 link-local addresses with a zone (`fe80::1%wlan0`) are dropped at discovery (a Switchboard crash lesson:
+  OkHttp rejects zoned hosts).
+
+## 2. Transport
+
+- The phone connects to `wss://<addr>:9437/ws`. TLS uses a self-signed certificate made at desktop start; it hides
+  metadata only. Authentication and confidentiality come from the inner handshake, which pins both static keys.
+- After the handshake every WebSocket message is one encrypted frame. Text and binary WebSocket messages both carry
+  ciphertext; the cleartext decides the meaning.
+- Keepalive: `ping` every 20 s while the screen is on, every 60 s otherwise; two missed pongs mark the link down.
+- Reconnect: exponential backoff 1, 2, 4, 8, 16, 30 s, capped at 30 s; reset immediately on network change, app
+  resume, desktop wake from sleep, or a fresh mDNS sighting (another Switchboard lesson).
+
+## 3. Frame cleartext
+
+```json
+{ "t": "share.offer", "id": 42, "re": null, "b": { ... } }
+```
+
+| Field | Meaning |
+|---|---|
+| `t` | Message type, `namespace.verb` |
+| `id` | Request id when an answer is expected, else absent |
+| `re` | Id of the request this answers, else absent |
+| `b` | Body (object), defined per type below |
+
+Answers are `{"t":"ok","re":42,"b":{...}}` or `{"t":"err","re":42,"b":{"code":"denied","msg":"..."}}`.
+
+**Binary payloads** (file chunks, artwork, vCards in bulk) use a binary cleartext: 1 byte kind, 8 bytes transfer
+id, 8 bytes offset, then raw bytes up to 256 KiB. No base64, unlike Switchboard (decision D6).
+
+## 4. Capabilities
+
+The first encrypted frame from each side is `hello`:
+
+```json
+{ "t": "hello", "b": { "proto": 1, "app": "0.1.0", "os": "android-16",
+  "caps": ["battery", "notif", "clip", "share", "media", "telephony", "call", "find", "cmd", "lock", "contacts"] } }
+```
+
+A side never sends a message whose namespace the peer did not list. The desktop lists `call` only when a working
+call backend was found (PipeWire Telephony on Linux).
+
+## 5. Message catalog (MVP)
+
+Direction: P = phone to desktop, D = desktop to phone.
+
+| Type | Dir | Body | Notes |
+|---|---|---|---|
+| `ping` / `pong` | both | `{}` | liveness; `ping` with `{"user":true}` shows a toast |
+| `battery.state` | P | `{level, charging, low}` | on change and every 10 min |
+| `notif.posted` | P | `{key, app, appName, title, text, time, icon?, actions:[{id,title,reply}]}` | icon as a binary payload id |
+| `notif.removed` | both | `{key}` | dismiss syncs both ways |
+| `notif.action` | D | `{key, action, reply?}` | runs the action, or replies via `RemoteInput` |
+| `notif.snapshot` | P | `{items:[...]}` | sent on reconnect |
+| `clip.set` | both | `{text}` or `{mime, xfer}` | text up to 256 KiB, images as a transfer |
+| `share.offer` | both | `{xfer, kind:"file"|"url"|"text", name?, size?, url?, text?}` | URLs and text are inline |
+| `share.accept` / `share.decline` | both | `{xfer, from?}` | `from` is the resume offset |
+| `share.done` / `share.cancel` | both | `{xfer}` | |
+| `share.progress` | both | `{xfer, bytes}` | at most 4 per second |
+| `handoff.open` | both | `{url}` | "Continue on computer/phone": opens in the default browser |
+| `media.players` | both | `{players:[{id, name, playing, title, artist, album, pos, len, art?}]}` | pushed on change |
+| `media.cmd` | both | `{player, cmd:"play"|"pause"|"next"|"prev"|"seek"|"volume", value?}` | |
+| `telephony.state` | P | `{state:"ringing"|"offhook"|"idle", number?, name?, dir:"in"|"out"}` | drives media pause and the call toast |
+| `call.handoff` | P | `{to:"desktop"|"phone"}` | phone-side "Continue on computer" button, see [`07-calls-and-media.md`](07-calls-and-media.md) |
+| `call.bt` | D | `{mac, name}` | desktop Bluetooth address, for guided bonding |
+| `call.bt_status` | both | `{bonded, hfp}` | |
+| `contacts.sync` | P | `{rev, xfer}` | vCard bundle as a transfer, sent when the revision changes |
+| `find.ring` / `find.stop` | both | `{}` | |
+| `cmd.list` | D | `{cmds:[{id, name}]}` | commands are defined on the desktop |
+| `cmd.run` | P | `{id}` | never a command string |
+| `lock.now` | P | `{}` | |
+| `unpair` / `revoked` | P / D | `{}` | see [`06-security-pairing.md`](06-security-pairing.md) |
+
+1.0 and later messages (`sms.*`, `input.*`, `volume.*`, `fs.*`, `presenter.*`) are added with their feature and
+recorded here in the same commit.
+
+## 6. Transfers
+
+- Sender sends `share.offer`. Receiver answers `share.accept {from}` with the byte it already has (resume) or
+  `share.decline`.
+- Sender streams binary chunks in order; the receiver writes to a hidden `.part` file, checks the final size and
+  renames it to a free name (`a (1).jpg`). Nothing is overwritten.
+- Names are reduced to a base name, control and reserved characters removed; folders keep their structure with
+  every component cleaned and `..` refused (copied from Switchboard).
+- Partial uploads are kept 24 h keyed by (device, xfer, name, size).
+- Integrity: frames are authenticated, so a matching size is enough.
+
+## 7. Versioning
+
+`proto` in `hello` is the major version. A peer with a different major version gets
+`err {code:"proto"}` and the UI asks to update. Minor additions are new message types gated by `caps`, never
+changed bodies.

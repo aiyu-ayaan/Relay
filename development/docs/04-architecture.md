@@ -1,0 +1,105 @@
+# Relay: architecture
+
+## 1. Overview
+
+```
+ Android phone                                         Desktop (Linux / Windows)
+ ┌──────────────────────────────────┐                 ┌───────────────────────────────────────┐
+ │ :app  MainActivity, manifest     │                 │ apps/desktop  (binary `relay`)        │
+ │ :ui   Compose M3 Expressive      │                 │   Slint UI (Material 3 components)    │
+ │       screens, tile, ViewModels  │                 │   SystemTrayIcon, notifications        │
+ │ :core RelayService (FGS),        │   Wi-Fi / LAN   │        │ channels                      │
+ │       NSD, OkHttp WebSocket,     │ ◄─────────────► │ crates/relay-service                  │
+ │       feature handlers, Room     │  wss + Noise-   │   tokio, axum WebSocket server,       │
+ │  └ librelay_core.so (JNI)        │  style E2E      │   mDNS, SQLite, feature handlers,     │
+ │      handshake + frame cipher    │  frames         │   platform/{linux,windows}            │
+ └──────────────┬───────────────────┘                 │ crates/relay-core (rlib)              │
+                │                                     │   protocol types, crypto              │
+                │      Bluetooth Classic (HFP)        └───────────────┬───────────────────────┘
+                └──────────── phone = Audio Gateway ──────────────────┘ desktop = Hands-Free
+                              call audio + call control                (PipeWire / Windows PhoneLine)
+```
+
+Two links exist between a phone and a computer:
+
+1. **The Relay link** (Wi-Fi/LAN): everything except call audio. The phone is the client, the desktop is the
+   server. All frames are end-to-end encrypted by `relay-core`.
+2. **The Bluetooth HFP link**: only for calls. The OS Bluetooth stacks carry audio and call control; Relay just
+   drives them and keeps the UI in sync over the Relay link ([`07-calls-and-media.md`](07-calls-and-media.md)).
+
+## 2. Repository layout
+
+```
+Relay/
+├── Cargo.toml              workspace
+├── crates/
+│   ├── relay-core/         protocol types, handshake, frame cipher; rlib + cdylib for Android (JNI)
+│   └── relay-service/      networking, store, pairing, discovery, feature handlers, platform backends
+├── apps/
+│   ├── desktop/            Slint app: UI, tray, autostart, single-instance; links relay-service
+│   └── android/            Gradle project: :app, :ui, :core (Worth module layout)
+├── design-system/          seed colour, generated M3 tokens (JSON), brand mark source
+├── development/            agent docs (this folder) and TODO.md
+└── CLAUDE.md
+```
+
+`relay-core` starts as a copy of Switchboard's `core/` (crypto and handshake), renamed and given its own protocol
+version (decision D4 in [`12-decisions.md`](12-decisions.md)).
+
+## 3. Desktop process model
+
+One process, two worlds:
+
+- **Main thread**: the Slint event loop (required by Slint and the tray). It owns windows, the tray icon and
+  desktop notifications.
+- **tokio runtime** on worker threads: `relay-service` (server, discovery, store, features, platform calls).
+
+They talk through two channels: `UiCommand` (UI to service: pair, forget, toggle service, send file, answer call)
+and `ServiceEvent` (service to UI: device list, call state, transfer progress, errors). UI updates are posted
+with `slint::invoke_from_event_loop`. No local TCP port is opened for control, so no other local process can drive
+Relay (same rule as Switchboard).
+
+The window is created on demand and destroyed when closed; the tray stays. `--hidden` starts with no window
+(used by autostart). A second launch focuses the running instance (single-instance lock on a Unix socket or
+named pipe in the user's runtime dir).
+
+## 4. Android process model
+
+- `RelayService`: a foreground service of type `connectedDevice` that owns one `DeviceLink` per paired computer
+  (OkHttp WebSocket plus the JNI cipher), discovery (`NsdManager`) and the feature handlers.
+- Feature handlers are plain classes registered in a map by message namespace (`battery`, `notif`, `clip`, ...).
+  Each declares the Android permission it needs and is skipped, with a "needs permission" chip in the UI, until
+  granted.
+- System entry points feed the service: `NotificationListenerService`, `TileService`, the share target activity,
+  `TelephonyCallback`, `CompanionDeviceService` (presence), boot and package-replaced receivers.
+- UI (`:ui`) observes `StateFlow`s exposed by repositories in `:core`; it never talks to sockets directly.
+
+Details: [`08-android.md`](08-android.md).
+
+## 5. Data flow examples
+
+**Incoming call (Linux):**
+
+```
+Phone rings ─► TelephonyCallback (RINGING) ─► telephony.ringing{number,name} ─► desktop
+                                                          │
+             HFP AG sends RING/+CLIP ─► PipeWire ─► org.pipewire.Telephony Call1 (state "incoming")
+                                                          │
+desktop: merge both signals by number ─► pause MPRIS players ─► show call toast [Answer] [Decline]
+[Answer] ─► Call1.Answer() over D-Bus ─► SCO audio opens ─► PipeWire HFP nodes become default for the call
+hang-up ─► Call1 removed / telephony.idle ─► resume players Relay paused
+```
+
+**Share a file phone to desktop:** share sheet ─► `ShareActivity` ─► `RelayService` ─► `share.offer` ─► desktop
+accepts per settings ─► binary chunks ─► `Downloads/Relay` ─► desktop notification with "Open" and "Show in
+folder".
+
+## 6. Threading and failure rules
+
+- Every feature handler runs off the socket read loop; a slow handler never blocks pings.
+- A platform backend that is missing (for example no PipeWire Telephony service) reports the feature as
+  unavailable in the capability list instead of failing at use time.
+- A device link drop never loses data: transfers resume ([`05-protocol.md`](05-protocol.md) §6), notifications
+  are re-sent as a snapshot on reconnect.
+
+Diagrams are ASCII so they stay diffable; keep them in sync with the code in the same commit as any change.
