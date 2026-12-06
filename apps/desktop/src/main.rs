@@ -6,6 +6,8 @@
 //! `RELAY_PROFILE=dev` (port 9438, separate data dir), `RELAY_PORT`,
 //! `RELAY_DATA_DIR`, `RELAY_NO_KEYCHAIN=1`, `RELAY_THEME=light|dark`.
 
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod instance;
 mod notify;
 mod qr;
@@ -38,12 +40,22 @@ fn profile() -> Profile {
         .unwrap_or_else(|| {
             dirs::data_dir()
                 .unwrap_or_else(|| PathBuf::from("."))
-                .join(if dev { "relay-dev" } else { "relay" })
+                .join(data_dir_name(dev))
         });
     Profile {
         dev,
         port,
         data_dir,
+    }
+}
+
+fn data_dir_name(dev: bool) -> &'static str {
+    if cfg!(windows) {
+        if dev { "Relay-dev" } else { "Relay" }
+    } else if dev {
+        "relay-dev"
+    } else {
+        "relay"
     }
 }
 
@@ -387,5 +399,21 @@ fn pretty_os(os: &str) -> String {
     match os.split_once('-') {
         Some(("android", v)) => format!("Android {v}"),
         _ => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::data_dir_name;
+
+    #[test]
+    fn data_dir_name_matches_platform() {
+        if cfg!(windows) {
+            assert_eq!(data_dir_name(false), "Relay");
+            assert_eq!(data_dir_name(true), "Relay-dev");
+        } else {
+            assert_eq!(data_dir_name(false), "relay");
+            assert_eq!(data_dir_name(true), "relay-dev");
+        }
     }
 }
