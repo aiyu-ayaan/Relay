@@ -15,6 +15,7 @@ relay-link.workspace = true
 relay-feature-battery.workspace = true
 relay-feature-calls.workspace = true
 relay-feature-notifications.workspace = true
+relay-feature-media.workspace = true
 anyhow.workspace = true
 dirs = "6"
 serde_json.workspace = true

@@ -1,0 +1,241 @@
+// Media page: the phone's players, live, with play, pause, skip and seek
+// (development/docs/09-desktop.md §4). The bar moves between updates from the
+// last position and rate; the timer runs only while this page shows something playing.
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space, Motion } from "tokens.slint";
+import { Icon, IconButton, Label, ShapeIcon, StateLayer } from "components.slint";
+import { Icons } from "pages.slint";
+
+export struct PlayerRow {
+    id: string,
+    name: string,
+    title: string,
+    artist: string,
+    album: string,
+    playing: bool,
+    // Milliseconds when the update arrived; `rate` is the playback speed.
+    pos: int,
+    len: int,
+    rate: float,
+    can-next: bool,
+    can-prev: bool,
+    can-seek: bool,
+    has-art: bool,
+    art: image,
+}
+
+export global MediaIcons {
+    out property <image> play: @image-url("icons/play_arrow.svg");
+    out property <image> pause: @image-url("icons/pause.svg");
+    out property <image> next: @image-url("icons/skip_next.svg");
+    out property <image> prev: @image-url("icons/skip_previous.svg");
+}
+
+component Clock inherits Label {
+    in property <int> ms;
+    property <int> s: Math.floor(ms / 1000);
+    text: Math.floor(s / 60) + ":" + (Math.mod(s, 60) < 10 ? "0" : "") + Math.mod(s, 60);
+    color: Scheme.on-surface-variant;
+    font-size: Type.label-medium;
+}
+
+component Seek inherits Rectangle {
+    in property <int> pos;
+    in property <int> len;
+    in property <bool> enabled;
+    callback seek(int);
+    height: 20px;
+    accessible-role: slider;
+    accessible-value: Math.round(len > 0 ? pos * 100 / len : 0);
+    accessible-label: @tr("Position");
+    property <float> f: len > 0 ? Math.clamp(pos / len, 0, 1) : 0;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: Scheme.surface-container-highest;
+    }
+    Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: parent.width * f;
+        height: 4px;
+        border-radius: 2px;
+        background: Scheme.primary;
+    }
+    Rectangle {
+        x: parent.width * f - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        width: ta.has-hover && enabled ? 14px : 10px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Scheme.primary;
+        animate width { duration: Motion.short; }
+    }
+    ta := TouchArea {
+        enabled: enabled;
+        mouse-cursor: enabled ? pointer : default;
+        clicked => { seek(Math.round(Math.clamp(self.mouse-x / parent.width, 0, 1) * len)); }
+    }
+}
+
+component PlayerCard inherits Rectangle {
+    in property <PlayerRow> p;
+    // Milliseconds since the update arrived.
+    in property <int> elapsed;
+    callback cmd(string, int);
+    property <int> now: p.playing ? Math.min(p.len > 0 ? p.len : 2147483647, p.pos + Math.round(elapsed * p.rate)) : p.pos;
+    border-radius: Shape.extra-large;
+    background: Scheme.surface-container-low;
+    height: row.preferred-height;
+    row := HorizontalLayout {
+        padding: Space.lg;
+        spacing: Space.lg;
+        Rectangle {
+            width: 144px;
+            height: 144px;
+            border-radius: Shape.large;
+            background: Scheme.secondary-container;
+            clip: true;
+            if p.has-art: Image { source: p.art; width: parent.width; height: parent.height; image-fit: cover; }
+            if !p.has-art: Icon { source: Icons.media; tint: Scheme.on-secondary-container; width: 56px; height: 56px; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: Space.xs;
+            alignment: center;
+            Label {
+                // The status is in words as well as on the button.
+                text: p.name + " · " + (p.playing ? @tr("Playing") : @tr("Paused"));
+                color: Scheme.on-surface-variant;
+                font-size: Type.label-medium;
+                overflow: elide;
+            }
+            Label {
+                text: p.title != "" ? p.title : @tr("Nothing playing");
+                font-size: Type.title-large;
+                font-weight: Type.bold;
+                overflow: elide;
+            }
+            Label {
+                text: p.artist + (p.artist != "" && p.album != "" ? " · " : "") + p.album;
+                color: Scheme.on-surface-variant;
+                overflow: elide;
+            }
+            if p.len > 0: HorizontalLayout {
+                spacing: Space.sm;
+                padding-top: Space.xs;
+                Clock { ms: now; vertical-alignment: center; }
+                Seek {
+                    horizontal-stretch: 1;
+                    pos: now;
+                    len: p.len;
+                    enabled: p.can-seek;
+                    seek(ms) => { cmd("seek", ms); }
+                }
+                Clock { ms: p.len; vertical-alignment: center; }
+            }
+            HorizontalLayout {
+                spacing: Space.sm;
+                alignment: start;
+                IconButton {
+                    icon: MediaIcons.prev;
+                    label: @tr("Previous");
+                    tint: p.can-prev ? Scheme.on-surface : Scheme.on-surface.with-alpha(0.38);
+                    clicked => { if p.can-prev { cmd("prev", 0); } }
+                }
+                Rectangle {
+                    width: 48px;
+                    height: 48px;
+                    border-radius: Shape.large;
+                    background: Scheme.primary;
+                    accessible-role: button;
+                    accessible-label: p.playing ? @tr("Pause") : @tr("Play");
+                    accessible-action-default => { cmd(p.playing ? "pause" : "play", 0); }
+                    pt := TouchArea { mouse-cursor: pointer; clicked => { cmd(p.playing ? "pause" : "play", 0); } }
+                    StateLayer { border-radius: parent.border-radius; on: Scheme.on-primary; hovered: pt.has-hover; pressed: pt.pressed; }
+                    Icon { source: p.playing ? MediaIcons.pause : MediaIcons.play; tint: Scheme.on-primary; width: 28px; height: 28px; }
+                }
+                IconButton {
+                    icon: MediaIcons.next;
+                    label: @tr("Next");
+                    tint: p.can-next ? Scheme.on-surface : Scheme.on-surface.with-alpha(0.38);
+                    clicked => { if p.can-next { cmd("next", 0); } }
+                }
+            }
+        }
+    }
+}
+
+component Empty inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> body;
+    alignment: center;
+    spacing: Space.md;
+    padding: Space.xl;
+    HorizontalLayout { alignment: center; ShapeIcon { size: 88px; icon: icon; container: Scheme.secondary-container; tint: Scheme.on-secondary-container; } }
+    Label { text: title; horizontal-alignment: center; font-size: Type.title-large; font-weight: Type.bold; wrap: word-wrap; }
+    Label { text: body; horizontal-alignment: center; color: Scheme.on-surface-variant; wrap: word-wrap; }
+}
+
+export component MediaPage inherits Rectangle {
+    in property <string> phone-name;
+    in property <bool> phone-online;
+    in property <bool> known;
+    in property <bool> denied;
+    in property <[PlayerRow]> players;
+    in property <int> elapsed;
+    callback cmd(string, string, int);
+
+    VerticalLayout {
+        padding: Space.xl;
+        padding-top: Space.lg;
+        spacing: Space.lg;
+        VerticalLayout {
+            spacing: Space.xs;
+            Label { text: @tr("Media"); font-size: Type.headline-medium; font-weight: Type.bold; }
+            Label {
+                text: phone-online ? @tr("What's playing on {}. Control it from here.", phone-name)
+                    : @tr("Connect your phone to control its music and videos from here.");
+                color: Scheme.on-surface-variant;
+                font-size: Type.body-large;
+                wrap: word-wrap;
+            }
+        }
+        if !phone-online: Empty {
+            vertical-stretch: 1;
+            icon: Icons.phone;
+            title: @tr("No phone connected");
+            body: @tr("Open Relay on your phone, or pair one from Devices.");
+        }
+        if phone-online && denied: Empty {
+            vertical-stretch: 1;
+            icon: Icons.shield;
+            title: @tr("Media control is off");
+            body: @tr("On {}, open Relay and turn on notification access: it also lets Relay see what's playing.", phone-name);
+        }
+        if phone-online && !denied && known && players.length == 0: Empty {
+            vertical-stretch: 1;
+            icon: Icons.media;
+            title: @tr("Nothing playing");
+            body: @tr("Start music or a video on {}; it shows up here.", phone-name);
+        }
+        if phone-online && !denied && !known: Empty {
+            vertical-stretch: 1;
+            icon: Icons.sync;
+            title: @tr("Looking for players");
+            body: @tr("{} is sending what's playing.", phone-name);
+        }
+        if phone-online && !denied && players.length > 0: VerticalLayout {
+            spacing: Space.md;
+            alignment: start;
+            vertical-stretch: 1;
+            for p in players: PlayerCard {
+                p: p;
+                elapsed: elapsed;
+                cmd(c, v) => { root.cmd(p.id, c, v); }
+            }
+        }
+    }
+}

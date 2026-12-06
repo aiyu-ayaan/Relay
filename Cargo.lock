@@ -4391,9 +4391,11 @@ dependencies = [
  "chrono",
  "dirs",
  "gethostname",
+ "image",
  "qrcode",
  "relay-core",
  "relay-feature-calls",
+ "relay-feature-media",
  "relay-feature-notifications",
  "relay-service",
  "serde_json",
@@ -4427,6 +4429,17 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-calls"
+version = "0.1.0"
+dependencies = [
+ "relay-core",
+ "relay-feature",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "relay-feature-media"
 version = "0.1.0"
 dependencies = [
  "relay-core",
@@ -4484,6 +4497,7 @@ dependencies = [
  "relay-feature",
  "relay-feature-battery",
  "relay-feature-calls",
+ "relay-feature-media",
  "relay-feature-notifications",
  "relay-link",
  "relay-store",

@@ -68,7 +68,8 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 
 ## M4: Media and contacts
 - [ ] Desktop MPRIS / GSMTC backends (port Switchboard `system/`), `media.*` both ways, artwork
-- [ ] Android media sessions through the listener, Media remote screen
+- [x] Android media sessions through the listener (`:feature:media`), desktop Media page with live position, artwork and controls (emulator-verified with YouTube: live, pause, play, seek)
+- [ ] Android Media remote screen for desktop players
 - [ ] Contacts sync (vCard bundle, revision, normalized numbers)
 
 ## M5: Calls (Linux)

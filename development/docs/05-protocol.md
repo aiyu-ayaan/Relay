@@ -72,8 +72,8 @@ Direction: P = phone to desktop, D = desktop to phone.
 | `share.done` / `share.cancel` | both | `{xfer}` | |
 | `share.progress` | both | `{xfer, bytes}` | at most 4 per second |
 | `handoff.open` | both | `{url}` | "Continue on computer/phone": opens in the default browser |
-| `media.players` | both | `{players:[{id, name, playing, title, artist, album, pos, len, art?}]}` | pushed on change |
-| `media.cmd` | both | `{player, cmd:"play"|"pause"|"next"|"prev"|"seek"|"volume", value?}` | |
+| `media.players` | both | `{players:[{id, name, playing, title, artist, album, pos, len, rate, canNext, canPrev, canSeek, artId, art?}], denied}` | pushed on every playback or metadata change (debounced 200 ms), never polled. `pos` is the position when sent, so no shared clock is needed; the receiver moves the bar by `rate` until the next update. `art` (base64 JPEG, at most 256 px, 256 KiB) is sent once per connection per `artId`. Stopped players are left out. Phone to desktop landed; desktop players to the phone later |
+| `media.cmd` | both | `{player, cmd:"play"|"pause"|"next"|"prev"|"seek", value?}` | `seek` takes `value` in ms. Volume later |
 | `telephony.state` | P | `{state:"ringing"|"offhook"|"idle", number?, name?, dir:"in"|"out"}` | drives media pause and the call toast |
 | `calls.recent` | P | `{calls:[{number, name, kind:"in"|"out"|"missed"|"rejected", time, dur}], denied}` | last 50, on connect, on app resume and on every call-log change (debounced 500 ms); `denied` when the call-log permission is off. Desktop keeps 100, text cleaned and capped at 64 chars |
 | `calls.dial` | D | `{number}` | digits with an optional leading `+`, 1 to 20 digits; never `*` or `#` (no MMI/USSD codes from a computer). Both sides validate. The call rings and is talked on the phone (hard rule 1) |

@@ -11,8 +11,9 @@ import { DevicesPage, DeviceRow, SettingsPage, SoonPage, Icons } from "pages.sli
 import { PairingDialog } from "pairing.slint";
 import { PhonePage, CallRow } from "phone.slint";
 import { AlertsBell, AlertsPanel, NotifRow, NotifAction } from "alerts.slint";
+import { MediaPage, PlayerRow } from "media.slint";
 
-export { DeviceRow, CallRow, NotifRow, NotifAction, Scheme }
+export { DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, Scheme }
 
 export enum Page { devices, phone, files, media, settings }
 
@@ -101,6 +102,20 @@ export component AppWindow inherits Window {
     callback notif-dismiss(string);
     callback notif-act(string, int, string);
     callback notif-dismiss-all();
+
+    in property <bool> media-known;
+    in property <bool> media-denied;
+    in property <[PlayerRow]> players;
+    in property <bool> media-playing;
+    // Milliseconds since the last players update; Rust resets it.
+    in-out property <int> media-elapsed;
+    callback media-cmd(string, string, int);
+    // Ticks only while the Media page shows something playing (idle CPU stays near zero).
+    Timer {
+        interval: 500ms;
+        running: page == Page.media && media-playing && phone-online;
+        triggered => { media-elapsed += 500; }
+    }
 
     // Desktop notification text (all visible words stay inside ui/*.slint via @tr()).
     public pure function notify-title(kind: string, name: string, n: int) -> string {
@@ -366,10 +381,14 @@ export component AppWindow inherits Window {
                 title: @tr("Send files both ways");
                 body: @tr("Drop files here to send them to your phone; files from your phone land in Downloads/Relay.");
             }
-            if page == Page.media: SoonPage {
-                icon: Icons.media;
-                title: @tr("Control music on either device");
-                body: @tr("Play, pause and skip your phone's player from here, and this computer's player from your phone.");
+            if page == Page.media: MediaPage {
+                phone-name: phone-name;
+                phone-online: phone-online;
+                known: media-known;
+                denied: media-denied;
+                players: players;
+                elapsed: media-elapsed;
+                cmd(id, c, v) => { root.media-cmd(id, c, v); }
             }
             if page == Page.settings: SettingsPage {
                 host-name: host-name;

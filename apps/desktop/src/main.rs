@@ -204,6 +204,14 @@ fn main() {
                 reply,
             ));
         });
+        let send = send_current.clone();
+        window.on_media_cmd(move |player, cmd, value| {
+            send(relay_feature_media::cmd_frame(
+                &player,
+                &cmd,
+                Some(value as i64),
+            ));
+        });
         let send = send_current;
         window.on_notif_dismiss_all(move || {
             for key in features::notif_keys() {

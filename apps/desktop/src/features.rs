@@ -9,7 +9,7 @@ use chrono::{Local, TimeZone};
 use serde_json::Value;
 use slint::{ModelRc, SharedString, VecModel};
 
-use crate::{AppWindow, CallRow, NotifAction, NotifRow};
+use crate::{AppWindow, CallRow, NotifAction, NotifRow, PlayerRow};
 
 #[derive(Default)]
 struct Phone {
@@ -18,6 +18,8 @@ struct Phone {
     /// Newest first, with the phone's post time for ordering.
     notifs: Option<Vec<(i64, NotifRow)>>,
     notifs_denied: bool,
+    players: Option<Vec<PlayerRow>>,
+    media_denied: bool,
 }
 
 #[derive(Default)]
@@ -25,6 +27,8 @@ struct State {
     phones: HashMap<String, Phone>,
     /// The online phone the pages show, and its name.
     current: Option<(String, String)>,
+    /// Decoded artwork by the phone's art id; the phone sends the bytes once per connection.
+    art: HashMap<String, slint::Image>,
 }
 
 thread_local! {
@@ -55,6 +59,19 @@ pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Pop
         let phone = s.phones.entry(device_id.to_string()).or_default();
         if feature == "notif" {
             return notif(phone, data);
+        }
+        if feature == "media" {
+            let s = &mut *s;
+            let phone = s.phones.entry(device_id.to_string()).or_default();
+            phone.media_denied = data["denied"].as_bool().unwrap_or(false);
+            phone.players = Some(
+                data["players"]
+                    .as_array()
+                    .map(|a| a.iter().map(|p| player_row(p, &mut s.art)).collect())
+                    .unwrap_or_default(),
+            );
+            w.set_media_elapsed(0);
+            return None;
         }
         if feature == "calls" {
             phone.calls_denied = data["denied"].as_bool().unwrap_or(false);
@@ -136,6 +153,57 @@ fn notif_row(n: &Value, now: chrono::DateTime<Local>) -> (i64, NotifRow) {
     (time, row)
 }
 
+fn player_row(p: &Value, art: &mut HashMap<String, slint::Image>) -> PlayerRow {
+    let art_id = p["artId"].as_str().unwrap_or_default();
+    if !art_id.is_empty()
+        && !art.contains_key(art_id)
+        && let Some(img) = p["art"].as_str().and_then(decode_art)
+    {
+        // shortcut: drop the whole cache when full; an LRU is not worth it for a handful of players.
+        if art.len() >= 32 {
+            art.clear();
+        }
+        art.insert(art_id.to_string(), img);
+    }
+    let image = art.get(art_id).cloned();
+    let ms = |v: &Value| v.as_i64().unwrap_or(0).clamp(0, i32::MAX as i64) as i32;
+    PlayerRow {
+        id: s(&p["id"]),
+        name: s(&p["name"]),
+        title: s(&p["title"]),
+        artist: s(&p["artist"]),
+        album: s(&p["album"]),
+        playing: p["playing"].as_bool().unwrap_or(false),
+        pos: ms(&p["pos"]),
+        len: ms(&p["len"]),
+        rate: p["rate"].as_f64().unwrap_or(1.0) as f32,
+        can_next: p["canNext"].as_bool().unwrap_or(false),
+        can_prev: p["canPrev"].as_bool().unwrap_or(false),
+        can_seek: p["canSeek"].as_bool().unwrap_or(false),
+        has_art: image.is_some(),
+        art: image.unwrap_or_default(),
+    }
+}
+
+/// Phone artwork: a small JPEG. Peer bytes, so the decoder gets hard size limits.
+fn decode_art(b64: &str) -> Option<slint::Image> {
+    use image::{ImageFormat, ImageReader, Limits};
+    let bytes = relay_core::unb64(b64)?;
+    let mut r = ImageReader::with_format(std::io::Cursor::new(bytes), ImageFormat::Jpeg);
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(1024);
+    limits.max_image_height = Some(1024);
+    limits.max_alloc = Some(16 << 20);
+    r.limits(limits);
+    let rgba = r.decode().ok()?.to_rgba8();
+    let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+        rgba.as_raw(),
+        rgba.width(),
+        rgba.height(),
+    );
+    Some(slint::Image::from_rgba8(buf))
+}
+
 /// Days before today and the local `HH:MM` of a Unix-millisecond time.
 fn when(ms: i64, now: chrono::DateTime<Local>) -> (i32, String) {
     Local
@@ -197,5 +265,10 @@ fn refresh(w: &AppWindow) {
             .map(|l| l.iter().map(|(_, r)| r.clone()).collect())
             .unwrap_or_default();
         w.set_notifs(ModelRc::from(Rc::new(VecModel::from(notifs))));
+        w.set_media_known(phone.is_some_and(|p| p.players.is_some()));
+        w.set_media_denied(phone.is_some_and(|p| p.media_denied));
+        let players = phone.and_then(|p| p.players.clone()).unwrap_or_default();
+        w.set_media_playing(players.iter().any(|p| p.playing));
+        w.set_players(ModelRc::from(Rc::new(VecModel::from(players))));
     });
 }
