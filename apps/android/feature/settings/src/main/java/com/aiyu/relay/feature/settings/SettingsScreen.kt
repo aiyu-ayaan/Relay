@@ -50,6 +50,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -117,7 +118,12 @@ fun SettingsScreen(version: String, onBack: () -> Unit, vm: SettingsViewModel = 
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(S.string.settings_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(S.string.action_back)) } },
+                navigationIcon = {
+                    val backDesc = stringResource(S.string.action_back)
+                    IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = backDesc }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+                    }
+                },
                 scrollBehavior = behavior,
             )
         },

@@ -65,9 +65,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.relay.core.designsystem.component.ShapeIcon
@@ -112,13 +115,24 @@ fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, vm: DevicesViewMode
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(S.string.devices_title)) },
-                actions = { IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, stringResource(S.string.action_settings)) } },
+                actions = {
+                    val settingsDesc = stringResource(S.string.action_settings)
+                    IconButton(onClick = onSettings, modifier = Modifier.semantics { contentDescription = settingsDesc }) {
+                        Icon(Icons.Rounded.Settings, contentDescription = null)
+                    }
+                },
                 scrollBehavior = behavior,
             )
         },
         floatingActionButton = {
             if (list.isNotEmpty()) {
-                ExtendedFloatingActionButton(onClick = onAdd, icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(stringResource(S.string.devices_add)) })
+                val addDesc = stringResource(S.string.devices_add)
+                ExtendedFloatingActionButton(
+                    onClick = onAdd,
+                    modifier = Modifier.semantics { contentDescription = addDesc },
+                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                    text = { Text(addDesc) },
+                )
             }
         },
     ) { pad ->
@@ -193,6 +207,7 @@ private fun ServiceRow(on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ComputerCard(
     c: ComputerView,
@@ -236,10 +251,14 @@ private fun ComputerCard(
                         Text(sub, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                     }
                 }
-                StatusPill(stateWord(c.state, serviceOn), tone = stateTone(c.state, serviceOn))
             }
-            if (online) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.sm), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Dimens.sm),
+                verticalArrangement = Arrangement.spacedBy(Dimens.sm),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusPill(stateWord(c.state, serviceOn), tone = stateTone(c.state, serviceOn))
+                if (online) {
                     FilledTonalButton(onClick = onPing, enabled = !isPinging) {
                         Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(Dimens.lg))
                         Spacer(Modifier.width(Dimens.sm))
@@ -326,7 +345,13 @@ private fun Empty(modifier: Modifier, onAdd: () -> Unit) {
             Spacer(Modifier.height(Dimens.md))
             Text(stringResource(S.string.devices_empty_body), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
             Spacer(Modifier.height(Dimens.xxl))
-            ExtendedFloatingActionButton(onClick = onAdd, icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(stringResource(S.string.devices_add)) })
+            val addDesc = stringResource(S.string.devices_add)
+            ExtendedFloatingActionButton(
+                onClick = onAdd,
+                modifier = Modifier.semantics { contentDescription = addDesc },
+                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                text = { Text(addDesc) },
+            )
         }
     }
 }
@@ -384,10 +409,12 @@ private fun DetailSheet(
                     }
                 }
             }
-            SelectionContainer {
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.xs)) {
-                    Text(stringResource(S.string.device_fingerprint, computerKey), style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
-                    Text(stringResource(S.string.device_this_phone, phoneKey), style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
+            Surface(shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                SelectionContainer {
+                    Column(Modifier.padding(Dimens.lg), verticalArrangement = Arrangement.spacedBy(Dimens.md)) {
+                        FingerprintRow(stringResource(S.string.device_fingerprint_label), computerKey)
+                        FingerprintRow(stringResource(S.string.device_this_phone_label), phoneKey)
+                    }
                 }
             }
             FlowRow(
@@ -417,6 +444,17 @@ private fun DetailSheet(
             text = { Text(stringResource(S.string.device_forget_confirm_body)) },
             confirmButton = { TextButton(onClick = onForget) { Text(stringResource(S.string.device_forget_action), color = cs.error) } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(S.string.action_cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun FingerprintRow(label: String, key: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.xxs)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            key,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.sp),
         )
     }
 }

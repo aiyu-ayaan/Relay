@@ -37,7 +37,9 @@
     <string name="devices_empty_body">Open Relay on your computer and choose Pair a phone. Calls, files and your clipboard then follow you between them.</string>
     <string name="devices_battery_sent">Sharing this phone\'s battery</string>
     <string name="device_fingerprint">Computer key %1$s</string>
+    <string name="device_fingerprint_label">Computer key</string>
     <string name="device_this_phone">This phone\'s key %1$s</string>
+    <string name="device_this_phone_label">This phone\'s key</string>
     <string name="device_forget">Forget this computer</string>
     <string name="device_forget_confirm_title">Forget %1$s?</string>
     <string name="device_forget_confirm_body">It will stop reaching this phone. To connect again you\'ll need to pair it again.</string>

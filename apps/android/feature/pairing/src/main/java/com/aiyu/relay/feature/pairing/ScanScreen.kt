@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
@@ -110,7 +111,10 @@ internal fun ScanScreen(onBack: () -> Unit, onCode: () -> Unit, onFound: (PairOf
             }
         }
         Row(Modifier.statusBarsPadding().padding(Dimens.md)) {
-            FilledTonalIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(S.string.action_back)) }
+            val backDesc = stringResource(S.string.action_back)
+            FilledTonalIconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = backDesc }) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+            }
         }
         Surface(
             shape = MaterialTheme.shapes.extraLargeIncreased,

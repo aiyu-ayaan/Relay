@@ -44,7 +44,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -52,7 +51,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +63,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -184,7 +183,12 @@ private fun AddScreen(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(S.string.pair_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(S.string.action_back)) } },
+                navigationIcon = {
+                    val backDesc = stringResource(S.string.action_back)
+                    IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = backDesc }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+                    }
+                },
                 scrollBehavior = behavior,
             )
         },
@@ -283,7 +287,12 @@ private fun CodeScreen(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(S.string.pair_code_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(S.string.action_back)) } },
+                navigationIcon = {
+                    val backDesc = stringResource(S.string.action_back)
+                    IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = backDesc }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+                    }
+                },
             )
         },
     ) { pad ->
@@ -419,10 +428,11 @@ private fun Result(
                 Text(body, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
                 if (fingerprint != null) {
                     Spacer(Modifier.height(Dimens.xl))
-                    Surface(shape = MaterialShapes.Pill.toShape(), color = cs.surfaceContainerHigh) {
+                    Surface(shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) {
                         Text(
                             fingerprint,
                             style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.sp),
+                            textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = Dimens.xl, vertical = Dimens.md),
                         )
                     }
