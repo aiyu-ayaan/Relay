@@ -1,0 +1,103 @@
+# Relay: design system
+
+Material 3 on both apps, matching the owner's other apps. **Android**: Material 3 Expressive on Jetpack Compose,
+same rules as Worth (`../Worth/development/docs/04-DESIGN-SYSTEM.md`) and Switchboard (`../Switchboard/design-system/MASTER.md`).
+**Desktop**: Slint Material 3 components, themed from the same generated tokens. Where this file is silent, Worth's
+design system applies on Android.
+
+## 1. Colour
+
+- **Seed**: Relay Violet **`#7B4FD6`**, tertiary from **`#E5654B`** (coral) for call and attention states. Switchboard
+  and Worth use indigo and Findex uses teal, so violet tells Relay apart on the launcher and in the tray. Open
+  sign-off O1 in [`12-decisions.md`](12-decisions.md).
+- **Android**: dynamic colour on Android 12+ by default (Settings toggle); the seed scheme is the fallback.
+- **Generation**: `design-system/gen.mjs` (copied from Switchboard's `gen2.mjs`) uses material-color-utilities to
+  write `design-system/scheme.json` with light and dark schemes and the full surface container ladder. It also emits:
+  - `apps/android/ui/.../theme/Color.kt`
+  - `apps/desktop/ui/theme.slint` (globals the Material library reads; *verify* the token-override API of Slint
+    Material 1.x, S4)
+- **Status colour**: connected green `#1B6D3A` / `#8BD8A0` (Switchboard value) is the only colour outside the
+  scheme. Status is never colour alone: always an icon and a word ("Connected", "Searching", "Off").
+
+| Role | Use in Relay |
+|---|---|
+| `surface` | Screen and window background |
+| `surfaceContainerLow` | Device cards at rest, list rows |
+| `surfaceContainer` | Section cards, navigation rail (desktop) |
+| `surfaceContainerHigh` | Bottom sheets, call bar, pairing dialog |
+| `primaryContainer` | Connected device card highlight, active tile, selected nav item |
+| `secondaryContainer` | Action pills (Send file, Clipboard, Ring), chips |
+| `tertiaryContainer` | Incoming call toast, Ring my phone in progress |
+| `errorContainer` | Forget, failed transfer, pairing failed |
+
+## 2. Typography
+
+Android: Roboto Flex (system default), emphasized roles for headlines as in Worth. Desktop: Slint Material's type
+scale with Roboto Flex bundled (Linux desktops may lack it; Inter is the fallback). Body text never below 14 sp/px.
+Battery levels, timers and transfer sizes use tabular figures.
+
+| Role | Use |
+|---|---|
+| `displaySmall` (emphasized) | Call timer on the call bar, pairing code |
+| `headlineMedium` (emphasized) | Screen titles (Your devices) |
+| `titleMedium` | Card titles (device names) |
+| `bodyLarge` / `bodyMedium` | Rows, notification text |
+| `labelLarge` | Buttons, pills, tile subtitle |
+
+The typed pairing code uses a monospace face at `displaySmall`, grouped `XXXX-XXXX-XXXX`.
+
+## 3. Shape
+
+Worth's shape scale applies. Relay-specific:
+
+- Device icon containers use `MaterialShapes`: laptop `Cookie9Sided`, desktop tower `Clover4Leaf`, phone
+  (on desktop) `Pill`. Press morphs to a circle (Android).
+- Device cards: `largeIncreased` (20 dp). Grouped lists: 16 dp outer, 4 dp inner corners, 2 dp gaps (Findex rule).
+- Call toast and pairing dialog: `extraLarge` (28 dp).
+- Desktop: Slint Material defaults; the window uses 12 px corner radius where the platform allows.
+
+## 4. Motion
+
+Android: `MaterialExpressiveTheme(motionScheme = MotionScheme.expressive())`; specs from `MaterialTheme.motionScheme`
+only, never ad-hoc tweens (Worth rule).
+
+| Interaction | Spec |
+|---|---|
+| Device connects | Status pill morphs (outline to filled) with `fastSpatialSpec`; icon container shape morphs once |
+| Searching | `LoadingIndicator` (expressive) inside the device icon container |
+| Card to device detail | Container transform with `sharedBounds` (Worth `SharedKeys` helpers) |
+| Transfer progress | `LinearWavyProgressIndicator` |
+| Pairing success | Fingerprint chips stagger in, 30 ms apart |
+| Incoming call (desktop toast) | Slides up 24 px and fades in over 200 ms; ring pulse on the avatar |
+| Predictive back | Worth / Clavis `PredictiveBackContainer` |
+
+**Reduced motion**: Android `ANIMATOR_DURATION_SCALE == 0` and the desktop OS "reduce animations" setting turn
+shape morphs and pulses into plain fades.
+
+## 5. Spacing and layout
+
+8 dp grid, Worth's `Dimens` (`xxs 2 · xs 4 · sm 8 · md 12 · lg 16 · xl 24 · xxl 32 · xxxl 48`). Touch targets
+≥ 48 dp. Android layouts hold at 320 dp wide and 1.5 font scale. Desktop window minimum 720 × 520, navigation
+rail collapses labels under 900 px.
+
+## 6. Components (Android)
+
+- Bottom sheets: Worth §7 rules (forms skip partial expansion, every sheet scrolls).
+- Home uses a large top app bar plus an extended FAB (**Add a computer**). No bottom navigation: Relay has one main
+  screen, unlike Worth's five tabs.
+- Feature rows: `ListItem` with leading `MaterialShapes` icon, trailing `Switch` or chevron.
+- Permission chips: `AssistChip` with a warning icon, tapping opens the system grant.
+
+## 7. Brand mark
+
+Working idea: two rounded rectangles (phone and laptop) joined by a single arc, drawn as a continuous stroke, in
+primary on primaryContainer. Source geometry in `design-system/brand/` as a script, like Worth's `keep.py`. To be
+designed in M1 with the `logo-design` skill; monochrome variants for the Android themed icon and the tray (16, 22,
+24, 32 px).
+
+## 8. Accessibility
+
+- Every icon-only button has a content description / Slint `accessible-label`.
+- Status always has text, not colour alone.
+- Call toast buttons are reachable by keyboard (Enter answers, Esc declines is **not** used: Esc dismisses only).
+- Contrast: scheme roles only, checked at generation time (≥ 4.5:1 for text).
