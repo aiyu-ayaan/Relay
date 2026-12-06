@@ -106,7 +106,9 @@ const MIGRATIONS: &[&str] = &[
 impl Store {
     /// `use_keychain: false` keeps the host key in the 0600 database (headless boxes, `RELAY_NO_KEYCHAIN=1`).
     pub fn open(path: &Path, use_keychain: bool) -> Result<Self> {
-        if let Some(dir) = path.parent() {
+        if let Some(dir) = path.parent()
+            && !dir.as_os_str().is_empty()
+        {
             std::fs::create_dir_all(dir)?;
         }
         #[cfg(any(target_os = "linux", windows))]
@@ -381,5 +383,31 @@ mod tests {
         assert_eq!(s.theme().unwrap(), None);
         s.set_theme("dark").unwrap();
         assert_eq!(s.theme().unwrap().as_deref(), Some("dark"));
+    }
+
+    #[test]
+    fn file_store_round_trip_and_cleanup() {
+        let dir = std::env::temp_dir().join(format!("relay-store-file-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db_path = dir.join("relay.db");
+
+        let (id, pk) = {
+            let s = Store::open(&db_path, false).unwrap();
+            let (id, kp) = s.identity().unwrap();
+            s.set_host_name("Workstation").unwrap();
+            s.add_device("p1", "Pixel", &[7; 32]).unwrap();
+            (id, kp.public)
+        }; // Drop Store / SQLite connection before reopening or removing files (required on Windows).
+
+        {
+            let s = Store::open(&db_path, false).unwrap();
+            let (id2, kp2) = s.identity().unwrap();
+            assert_eq!(id, id2);
+            assert_eq!(pk, kp2.public);
+            assert_eq!(s.host_name().unwrap().as_deref(), Some("Workstation"));
+            assert_eq!(s.device("p1").unwrap().unwrap().static_pk, [7; 32]);
+        } // Drop Store before remove_dir_all so Windows releases open SQLite/WAL handles.
+
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
