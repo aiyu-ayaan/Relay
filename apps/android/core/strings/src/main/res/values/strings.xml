@@ -159,4 +159,21 @@
     <string name="perm_not_allowed">Not allowed</string>
     <string name="perm_allow_all">Allow all</string>
     <string name="action_not_now">Not now</string>
+    <string name="share_to_computer">Send to computer</string>
+    <string name="share_open_on_computer">Open on computer</string>
+    <string name="share_pick_computer">Send to which computer?</string>
+    <string name="share_offline">No computer is connected. Open Relay on your computer and try again.</string>
+    <string name="share_nothing">Nothing to send</string>
+    <string name="share_sending">Sending to %1$s</string>
+    <string name="share_link_sent">Opening the link on %1$s</string>
+    <string name="share_text_sent">Text sent to %1$s</string>
+    <string name="channel_share">Files</string>
+    <string name="channel_share_detail">Progress and results of files sent between your phone and computers</string>
+    <string name="share_progress_send">Sending %1$s to %2$s</string>
+    <string name="share_progress_receive">Receiving %1$s from %2$s</string>
+    <string name="share_sent">Sent %1$s to %2$s</string>
+    <string name="share_received">%1$s from %2$s</string>
+    <string name="share_received_detail">Saved in Downloads. Tap to open.</string>
+    <string name="share_failed">%1$s didn\'t finish</string>
+    <string name="share_failed_detail">The connection to %1$s dropped or the transfer was cancelled.</string>
 </resources>

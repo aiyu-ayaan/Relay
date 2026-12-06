@@ -19,6 +19,7 @@ responsibility (D10), extending Worth's three-module layout:
 | `:feature:onboarding` | `com.aiyu.relay.feature.onboarding` | First-run pages, permissions |
 | `:feature:settings` | `com.aiyu.relay.feature.settings` | Settings, about |
 | `:feature:battery` | `com.aiyu.relay.feature.battery` | `battery.state` handler; each later feature gets its own `:feature:<name>` |
+| `:feature:share` | `com.aiyu.relay.feature.share` | `share.*`: `ShareActivity` (Send to computer, Open on computer alias, direct share), files out as sealed chunks, files in as pending `Downloads/<app name>` entries published when complete, progress and result notifications (channel Files) |
 
 Features depend on `core` modules only, never on each other. Performance first: R8 on release, a baseline profile
 in `:app`, no main-thread I/O, crypto in Rust.
@@ -131,7 +132,11 @@ Screen specs follow [`10-design-system.md`](10-design-system.md).
 ## 6. Entry points
 
 - `ShareActivity`: `ACTION_SEND` / `ACTION_SEND_MULTIPLE` for any MIME type; a **direct share** shortcut per
-  connected computer; "Open on computer" for URLs.
+  connected computer (dynamic shortcuts, `share-target` merged onto `MainActivity`); "Open on computer"
+  (`activity-alias`, `text/plain`): an `http`/`https` link opens in the computer's browser, other text goes to its
+  clipboard. With several computers online it asks which one. The file is opened while the share grant is alive and
+  kept open until sent, so a resume after a drop reads the same descriptor (a non-seekable stream cannot resume).
+  Received files resume only while the app process lives (the pending entry is remembered in memory).
 - `RelayNotificationListener`: posts, removals, `RemoteInput` replies, `MediaSessionManager` sessions.
 - `TelephonyCallback.CallStateListener` registered by `RelayService` (state only).
 - `RelayCallScreeningService`: reads the incoming number and always allows the call unchanged.

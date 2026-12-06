@@ -220,6 +220,12 @@ internal class DeviceLink(
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
                 val pt = synchronized(lock) { if (session == 0L) null else NativeCore.open(session, bytes.toByteArray()) }
+                // Authenticated cleartext that is not JSON is a binary chunk for the feature owning its kind.
+                val chunk = if (online) pt?.let(Chunk::decode) else null
+                if (chunk != null) {
+                    active.firstOrNull { it.chunkKind == chunk.kind }?.let { runCatching { it.onChunk(this@DeviceLink, chunk) } }
+                    return
+                }
                 val f = pt?.let(Frame::decode)
                 if (f == null) {
                     webSocket.close(1002, null)
@@ -348,10 +354,20 @@ internal class DeviceLink(
     }
 
     /** Seal and send under one lock so frames leave in counter order. */
-    private fun sendFrame(socket: WebSocket, f: Frame): Boolean = synchronized(lock) {
+    private fun sendFrame(socket: WebSocket, f: Frame): Boolean = sendSealed(socket, f.encode())
+
+    private fun sendSealed(socket: WebSocket, pt: ByteArray): Boolean = synchronized(lock) {
         if (session == 0L) return false
-        val ct = NativeCore.seal(session, f.encode()) ?: return false
+        val ct = NativeCore.seal(session, pt) ?: return false
         socket.send(ct.toByteString())
+    }
+
+    override val computerName: String get() = target.name
+
+    override fun sendChunk(kind: Int, xfer: ByteArray, offset: Long, data: ByteArray, len: Int): Boolean {
+        val socket = ws ?: return false
+        if (_state.value !is LinkState.Online || xfer.size != 16 || len !in 0..Chunk.MAX_CHUNK) return false
+        return sendSealed(socket, Chunk(kind, xfer, offset, data).encode(len))
     }
 
     override val queuedBytes: Long get() = ws?.queueSize() ?: 0

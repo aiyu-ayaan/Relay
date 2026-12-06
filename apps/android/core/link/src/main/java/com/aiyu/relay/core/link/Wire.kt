@@ -64,6 +64,35 @@ data class Frame(val t: String, val b: JsonObject = JsonObject(emptyMap()), val 
     }
 }
 
+/**
+ * Binary chunk cleartext (doc 05 §3): kind, 16-byte transfer id, little-endian
+ * offset, then at most [MAX_CHUNK] bytes. Sealed like any frame.
+ */
+class Chunk(val kind: Int, val xfer: ByteArray, val offset: Long, val data: ByteArray) {
+    internal fun encode(len: Int = data.size): ByteArray {
+        val out = ByteArray(HEADER + len)
+        out[0] = kind.toByte()
+        xfer.copyInto(out, 1)
+        for (i in 0 until 8) out[17 + i] = (offset ushr (8 * i)).toByte()
+        data.copyInto(out, HEADER, 0, len)
+        return out
+    }
+
+    companion object {
+        const val HEADER = 25
+        const val MAX_CHUNK = 256 * 1024
+
+        /** A chunk, or null when too short, too long or not a chunk (a frame starts with `{`). */
+        internal fun decode(b: ByteArray): Chunk? {
+            if (b.size < HEADER || b.size - HEADER > MAX_CHUNK || b[0] == '{'.code.toByte()) return null
+            var off = 0L
+            for (i in 0 until 8) off = off or ((b[17 + i].toLong() and 0xFF) shl (8 * i))
+            if (off < 0) return null
+            return Chunk(b[0].toInt() and 0xFF, b.copyOfRange(1, 17), off, b.copyOfRange(HEADER, b.size))
+        }
+    }
+}
+
 /** `namespace.verb` → `namespace`. */
 internal fun namespace(t: String) = t.substringBefore('.')
 
