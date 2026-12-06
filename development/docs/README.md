@@ -4,7 +4,7 @@ Relay is an Android and desktop ecosystem app: every KDE Connect feature, plus A
 continuing a phone call on the computer. Rust desktop app (Slint, Material 3), native Android app (Compose,
 Material 3 Expressive), pairing by QR or code.
 
-Status: M1 and M2 implemented and verified on emulator; real-hardware checks open. Tasks: [`../TODO.md`](../TODO.md).
+Status: `v0.1.0-alpha.1` — core link, notifications, clipboard, share/handoff, photos, two-way media, call state/dialer, find/commands/lock, Linux & Windows desktop packaging, and release CI implemented; real-phone Wi-Fi/HFP and Windows hardware checks open. Tasks: [`../TODO.md`](../TODO.md).
 
 | # | Doc | What it answers |
 |---|---|---|

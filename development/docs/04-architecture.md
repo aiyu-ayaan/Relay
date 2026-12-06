@@ -41,28 +41,42 @@ Relay/
 │   ├── relay-link/             TLS, axum WebSocket server, handshake, pairing secret, mDNS, sessions
 │   ├── features/
 │   │   ├── battery/            relay-feature-battery: battery.state from the phone
+│   │   ├── calls/              relay-feature-calls: calls.state, calls.recent, calls.dial, calls.cmd
+│   │   ├── notifications/      relay-feature-notifications: notif.* mirroring, icons, actions, reply
+│   │   ├── media/              relay-feature-media: bidirectional media.* player state & control
+│   │   ├── photos/             relay-feature-photos: recent photos thumbnails & original fetch
+│   │   ├── clipboard/          relay-feature-clipboard: bidirectional clip.set text sync
+│   │   ├── share/              relay-feature-share: chunked resumable file transfers & link/text handoff
 │   │   ├── find/               relay-feature-find: find.ring / find.stop both ways (the desktop owns the sound)
-│   │   ├── commands/           relay-feature-commands: cmd.list / cmd.run and lock.now (caps cmd and lock)
-│   │   └── ...                 one crate per feature (notif, clip, share, media, call)
+│   │   └── commands/           relay-feature-commands: cmd.list / cmd.run and lock.now (caps cmd and lock)
 │   └── relay-service/          orchestrator: wires store, link and features; UiCommand / ServiceEvent
 ├── apps/
 │   ├── desktop/                Slint app (binary `relay`): window, tray, autostart, single instance
+│   │   ├── packaging/          Windows Inno Setup script (`relay.iss`) and app icons (`relay.ico`, `relay.svg`, `relay-512.png`)
 │   │   └── ui/                 every user-visible desktop string, through @tr() (one place for i18n)
 │   └── android/
-│       ├── app/                Application, MainActivity, navigation graph, manifest, icons
+│       ├── app/                Application, MainActivity, navigation graph, manifest, icons, RelayTile, BootReceiver
 │       ├── core/strings/       every strings.xml / plurals.xml (one place for i18n; build check enforces it)
 │       ├── core/designsystem/  RelayTheme, generated Color.kt, Dimens, shapes, shared components
 │       ├── core/model/         plain Kotlin types shared by every module
 │       ├── core/native/        NativeCore (JNI) and the cargo-ndk build of librelay_core.so
 │       ├── core/data/          vault, DataStore settings, Room, repositories
 │       ├── core/link/          RelayService, DeviceLink (OkHttp + cipher), discovery, FeatureHandler registry
+│       ├── core/listener/      NotificationListenerService bridge for notifications & media sessions
 │       ├── feature/devices/    Your devices, device detail
 │       ├── feature/pairing/    Add a computer, Enter code, Scan QR
 │       ├── feature/onboarding/ first-run pages and permissions
-│       ├── feature/settings/   settings, about
-│       ├── feature/remote/     Control screen: find (both ways), cmd and lock handlers
-│       └── feature/battery/    battery.state handler; later feature/<name> for every feature
+│       ├── feature/settings/   settings, per-app notification allow list, about
+│       ├── feature/battery/    battery.state handler
+│       ├── feature/calls/      live call state, recent calls, dialer & call actions
+│       ├── feature/notifications/ notification mirroring, per-app filter, icons & inline reply
+│       ├── feature/media/      phone media sessions & desktop Media remote screen
+│       ├── feature/photos/     recent photos thumbnails & original fetch
+│       ├── feature/clipboard/  clipboard sync & Send clipboard tile/action
+│       ├── feature/share/      ShareActivity ("Send to computer", "Open on computer") & chunked transfers
+│       └── feature/remote/     Control screen: find (both ways), cmd and lock handlers
 ├── design-system/              seed colour, gen.mjs, generated tokens, brand mark
+├── scripts/                    Linux user installer (`install-linux.sh`), release version scripts
 ├── development/                agent docs (this folder) and TODO.md
 └── CLAUDE.md
 ```

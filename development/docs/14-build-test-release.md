@@ -80,6 +80,16 @@ while real Windows hardware/UI manual smoke testing remains open (not run on a W
 
 ## 4. Release
 
-Same marker flow as Switchboard (`!alpha`, `!beta`, `!stable` at the start of a commit subject on `master` opens a
-release PR; merging builds and publishes). Artifacts: signed APK, AppImage, `.deb`, MSI. Changelog in
-`CHANGELOG.md`. Versions follow SemVer, starting at `0.1.0-alpha.1`. The workflow files are written in M8.
+Automated in `.github/workflows/release.yml` using commit-subject markers at the start of a commit on `master`
+(`!alpha`, `!beta`, `!stable`, `!fix`, `!feat`, `!major`, or `!patch` to rebuild the current release in place; an
+optional scope such as `!alpha(android)` or `!fix(desktop)` limits which targets are built). Version calculation
+lives in `scripts/release-version.mjs` and version bumping in `scripts/set-version.mjs`.
+
+1. Pushing a release marker opens (or updates) a release PR that bumps `version` and `build` in `package.json`,
+   updates `Cargo.toml`, records targets in `.github/release-targets`, and prepends a `CHANGELOG.md` entry.
+2. Merging that PR builds and publishes all artifacts to a GitHub Release once every job succeeds:
+   - **Linux desktop**: `Relay-<version>-linux-x86_64.tar.gz` (installed per-user via `scripts/install-linux.sh`)
+   - **Windows desktop**: `Relay-<version>-Setup.exe` (per-user Inno Setup installer built from `apps/desktop/packaging/relay.iss`)
+   - **Android**: `Relay-<version>.apk` (signed `:app:assembleProdRelease` APK using repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`)
+
+Versions follow SemVer, starting at `0.1.0-alpha.1`.
