@@ -66,7 +66,7 @@ Direction: P = phone to desktop, D = desktop to phone.
 | `notif.removed` | both | `{key}` | phone to desktop: gone on the phone; desktop to phone: dismiss (`cancelNotification`), and the phone's own `notif.removed` then clears the desktop |
 | `notif.action` | D | `{key, action, reply?}` | `action` is the index from `actions`; `reply` fills every free-form `RemoteInput` (max 1024 chars) |
 | `notif.snapshot` | P | `{items:[...], denied}` | on connect, on app resume and when notification access is granted; `denied` while access is off |
-| `clip.set` | both | `{text}` or `{mime, xfer}` | text up to 256 KiB, images as a transfer |
+| `clip.set` | both | `{text}` or `{mime, xfer}` | text up to 256 KiB (empty or larger is dropped); desktop sends on every change, phone on request (service notification action, Send clipboard tile). Images as a transfer, once share lands |
 | `share.offer` | both | `{xfer, kind:"file"|"url"|"text", name?, size?, url?, text?}` | URLs and text are inline |
 | `share.accept` / `share.decline` | both | `{xfer, from?}` | `from` is the resume offset |
 | `share.done` / `share.cancel` | both | `{xfer}` | |

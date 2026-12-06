@@ -80,6 +80,7 @@ dependencies {
     implementation(project(":feature:notifications"))
     implementation(project(":feature:media"))
     implementation(project(":feature:photos"))
+    implementation(project(":feature:clipboard"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

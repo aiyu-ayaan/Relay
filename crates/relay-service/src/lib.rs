@@ -121,6 +121,7 @@ fn features(received_dir: PathBuf) -> Vec<Arc<dyn Feature>> {
         Arc::new(relay_feature_notifications::Notifications),
         Arc::new(relay_feature_media::Media),
         Arc::new(relay_feature_photos::Photos::new(received_dir)),
+        Arc::new(relay_feature_clipboard::Clipboard),
     ]
 }
 

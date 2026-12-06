@@ -165,6 +165,7 @@ export component AppWindow inherits Window {
             : kind == "forgot" ? @tr("Forgot {}", name)
             : kind == "dialing" ? @tr("Calling on {}…", name)
             : kind == "bad_number" ? @tr("That number can't be dialled. Use digits and an optional leading +.")
+            : kind == "clip_received" ? @tr("Copied text from {}", name)
             : kind == "photo_saved" ? @tr("Saved {} to the Relay folder", name)
             : kind == "call_here_failed" ? @tr("Couldn't move the call to this computer. Check the Bluetooth connection.")
             : kind == "photo_failed" ? @tr("Couldn't get that photo from your phone. Try again.")
@@ -543,6 +544,7 @@ export component RelayTray inherits SystemTrayIcon {
     callback open-window();
     callback pair();
     callback ping();
+    callback send-clipboard();
     callback set-enabled(bool);
     callback quit();
 
@@ -566,6 +568,11 @@ export component RelayTray inherits SystemTrayIcon {
             title: phone-name == "" ? @tr("Send ping") : @tr("Ping {}", phone-name);
             enabled: connected;
             activated => { ping(); }
+        }
+        MenuItem {
+            title: @tr("Send clipboard to phone");
+            enabled: connected;
+            activated => { send-clipboard(); }
         }
         MenuItem { title: @tr("Pair a phone…"); activated => { pair(); } }
         MenuSeparator { }

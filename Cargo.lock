@@ -4388,6 +4388,7 @@ dependencies = [
 name = "relay-desktop"
 version = "0.1.0"
 dependencies = [
+ "arboard",
  "chrono",
  "dirs",
  "gethostname",
@@ -4395,6 +4396,7 @@ dependencies = [
  "qrcode",
  "relay-core",
  "relay-feature-calls",
+ "relay-feature-clipboard",
  "relay-feature-media",
  "relay-feature-notifications",
  "relay-feature-photos",
@@ -4406,6 +4408,7 @@ dependencies = [
  "tracing-subscriber",
  "windows",
  "windows-sys 0.61.2",
+ "x11rb",
  "zbus 5.19.0",
 ]
 
@@ -4430,6 +4433,17 @@ dependencies = [
 
 [[package]]
 name = "relay-feature-calls"
+version = "0.1.0"
+dependencies = [
+ "relay-core",
+ "relay-feature",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "relay-feature-clipboard"
 version = "0.1.0"
 dependencies = [
  "relay-core",
@@ -4510,6 +4524,7 @@ dependencies = [
  "relay-feature",
  "relay-feature-battery",
  "relay-feature-calls",
+ "relay-feature-clipboard",
  "relay-feature-media",
  "relay-feature-notifications",
  "relay-feature-photos",

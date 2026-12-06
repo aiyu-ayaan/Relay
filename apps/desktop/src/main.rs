@@ -8,6 +8,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod clipboard;
 mod features;
 mod instance;
 mod mpris;
@@ -213,6 +214,19 @@ fn main() {
     let cmd = service.sender();
 
     {
+        // Desktop to phone is automatic (doc 02): every new copy goes to the phone on show.
+        let c = cmd.clone();
+        clipboard::watch(move |text| {
+            let c = c.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(m) = clip_cmd(&text) {
+                    let _ = c.send(m);
+                }
+            });
+        });
+    }
+
+    {
         let c = cmd.clone();
         window.on_pair(move || {
             let _ = c.send(UiCommand::StartPairing);
@@ -366,6 +380,19 @@ fn main() {
             }
         });
         let c = cmd.clone();
+        tray.on_send_clipboard(move || {
+            let c = c.clone();
+            std::thread::spawn(move || {
+                if let Some(text) = clipboard::read() {
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(m) = clip_cmd(&text) {
+                            let _ = c.send(m);
+                        }
+                    });
+                }
+            });
+        });
+        let c = cmd.clone();
         tray.on_set_enabled(move |on| {
             let _ = c.send(UiCommand::SetEnabled(on));
         });
@@ -431,6 +458,15 @@ fn show(w: &slint::Weak<AppWindow>) {
         let _ = w.show();
         w.window().set_minimized(false);
     }
+}
+
+/// Clipboard text for the phone the pages show; `None` when no phone is online.
+fn clip_cmd(text: &str) -> Option<UiCommand> {
+    let (id, _) = features::current_phone()?;
+    Some(UiCommand::Send(
+        id,
+        relay_feature_clipboard::set_frame(text)?,
+    ))
 }
 
 fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i32>) {
@@ -576,6 +612,16 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
         }
         ServiceEvent::PingFailed { name } => {
             w.invoke_snack("ping_failed".into(), name.into(), 0);
+        }
+        ServiceEvent::Feature {
+            feature: "clip",
+            data,
+            ..
+        } => {
+            if let Some(text) = data["text"].as_str().map(str::to_owned) {
+                std::thread::spawn(move || clipboard::set(&text));
+                w.invoke_snack("clip_received".into(), w.get_phone_name(), 0);
+            }
         }
         ServiceEvent::Feature {
             device_id,

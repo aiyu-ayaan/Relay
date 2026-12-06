@@ -99,6 +99,8 @@ class RelayService : Service() {
             PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
         }
         val off = PendingIntent.getService(this, 1, Intent(this, RelayService::class.java).setAction(ACTION_TURN_OFF), PendingIntent.FLAG_IMMUTABLE)
+        // In :feature:clipboard, named by class so features stay out of :core:link (Android 14+ drops implicit intents to unexported activities).
+        val clip = PendingIntent.getActivity(this, 3, Intent().setClassName(packageName, SEND_CLIPBOARD_ACTIVITY), PendingIntent.FLAG_IMMUTABLE)
         val title = when (online.size) {
             0 -> getString(S.string.notif_searching)
             1 -> getString(S.string.notif_connected, online[0])
@@ -113,6 +115,7 @@ class RelayService : Service() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(0, getString(S.string.notif_pause), off)
+            .apply { if (online.isNotEmpty()) addAction(0, getString(S.string.notif_send_clipboard), clip) }
             .build()
     }
 
@@ -122,6 +125,7 @@ class RelayService : Service() {
         private const val ID = 1
         private const val PING_ID = 2
         private const val ACTION_TURN_OFF = "com.aiyu.relay.TURN_OFF"
+        private const val SEND_CLIPBOARD_ACTIVITY = "com.aiyu.relay.feature.clipboard.SendClipboardActivity"
 
         fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, RelayService::class.java))
 

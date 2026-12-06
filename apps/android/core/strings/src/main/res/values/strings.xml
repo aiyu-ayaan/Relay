@@ -133,6 +133,12 @@
     <string name="notif_connected">Connected to %1$s</string>
     <string name="notif_searching">Searching for your computers</string>
     <string name="notif_pause">Turn off</string>
+    <string name="notif_send_clipboard">Send clipboard</string>
+    <string name="tile_clipboard">Send clipboard</string>
+    <string name="clip_sent">Clipboard sent to your computer</string>
+    <string name="clip_empty">Nothing to send. Copy some text first.</string>
+    <string name="clip_too_large">That text is too large to send</string>
+    <string name="clip_offline">No computer is connected</string>
     <string name="notif_ping_title">Ping from %1$s</string>
     <string name="notif_ping_body">Your computer reached this phone</string>
     <string name="tile_searching">Searching…</string>

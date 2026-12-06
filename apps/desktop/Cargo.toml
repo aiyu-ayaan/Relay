@@ -17,6 +17,7 @@ relay-feature-calls.workspace = true
 relay-feature-notifications.workspace = true
 relay-feature-media.workspace = true
 relay-feature-photos.workspace = true
+relay-feature-clipboard.workspace = true
 # Phone artwork (small JPEGs) into Slint images.
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 relay-core.workspace = true
@@ -24,6 +25,8 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 serde_json.workspace = true
 slint = { version = "1.19", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "system-tray"] }
 qrcode = { version = "0.14", default-features = false }
+# Already built for Slint's copy and paste; one long-lived handle owns what Relay copies.
+arboard = { version = "3", default-features = false }
 gethostname = "1"
 dirs = "6"
 tracing.workspace = true
@@ -32,9 +35,11 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 # Already built for Slint's accessibility; used to detect a tray host.
 zbus = { version = "5", default-features = false, features = ["async-io"] }
+# Already built by arboard; XFixes tells us when the clipboard changes, so the watcher sleeps until then.
+x11rb = { version = "0.13", features = ["xfixes"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_DataExchange", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_Threading"] }
 windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications"] }
 
 [build-dependencies]
