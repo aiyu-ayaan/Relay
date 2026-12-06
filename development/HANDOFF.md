@@ -93,6 +93,29 @@ adb shell am start -a android.intent.action.VIEW -d "relay://pair?v=1&id=..&n=..
 5. **Sign-offs & push**: owner answers open sign-offs O1–O4 (`12-decisions.md`), and push `feat/m1-m2-foundation`
    only when the owner asks. Keep GitHub issues `#2` and `#3` **In Progress** until real-hardware checks and push land.
 
+## M3 clipboard sync: landed (`63457d1`)
+
+`clip.set` text both ways (`relay-feature-clipboard`, desktop XFixes watcher and tray item, Android
+`:feature:clipboard` notification action and Send clipboard tile). Emulator-verified with the emulator's host
+clipboard sharing **off** (`clipboardSharing=false` in `~/.config/Android Open Source Project/Emulator.conf`, then
+restart the emulator; set it back to `true` afterwards): desktop to phone (pasted into a phone text field), phone to
+desktop through the Quick Settings tile, and the desktop snack "Copied text from {phone}".
+
+Open follow-up: honour password-manager hints (`x-kde-passwordManagerHint` on X11,
+`ExcludeClipboardContentFromMonitorProcessing` on Windows). The watcher sends every copy, secrets included, and any
+desktop app that writes the clipboard (a terminal status line did during testing) reaches the phone.
+
+## Regression pass, 2026-12-06 (API 37 emulator + Linux desktop, `63457d1`)
+
+All green: link back after an emulator reboot without opening the app; Ping both ways; clipboard both ways and the
+tile; notification mirror, bell count, panel and dismiss from the desktop; incoming call banner and Decline from the
+desktop; live recent calls; dial from a recent call, call bar and Hang up; Photos grid and save of a 7 MB original;
+Media page live with YouTube, pause and play from the desktop; low battery (12 %) chip.
+
+Testing tips: the desktop screenshot must use `xwininfo` absolute coordinates of the client window (with
+`xdotool getwindowgeometry` the 56 px toolbar is cut off). Quick Settings tiles move between the collapsed and the
+expanded shade: tap by label through `uiautomator dump`, not by fixed coordinates.
+
 ## Notes for the owner
 
 - The logo concept checkpoint was skipped (Baton chosen). The owner can still swap it.
