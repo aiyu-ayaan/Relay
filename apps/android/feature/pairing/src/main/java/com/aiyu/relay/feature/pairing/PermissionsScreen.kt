@@ -56,8 +56,12 @@ import com.aiyu.relay.core.designsystem.theme.Dimens
 import com.aiyu.relay.core.designsystem.theme.LocalStatusColors
 import com.aiyu.relay.core.strings.R as S
 
-internal fun missingPermissions(ctx: Context, permissions: List<String>) =
-    permissions.filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED }
+internal fun missingPermissions(ctx: Context, permissions: List<String>): List<String> {
+    val granted = { p: String -> ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED }
+    // "Select photos" (partial access) is a valid answer: don't keep asking for all photos.
+    val partialPhotos = granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+    return permissions.filter { !granted(it) && !(partialPhotos && it == Manifest.permission.READ_MEDIA_IMAGES) && !(it == Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED && granted(Manifest.permission.READ_MEDIA_IMAGES)) }
+}
 
 /** Anything left to ask: runtime permissions, or notification access (a settings toggle, not a runtime permission). */
 internal fun anythingMissing(ctx: Context, permissions: List<String>) =

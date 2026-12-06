@@ -26,6 +26,22 @@ struct Profile {
     dev: bool,
     port: u16,
     data_dir: PathBuf,
+    received_dir: PathBuf,
+}
+
+/// Opens a file or folder with the system's default app, off the UI thread.
+fn open_path(path: PathBuf) {
+    std::thread::spawn(move || {
+        #[cfg(target_os = "linux")]
+        let r = std::process::Command::new("xdg-open").arg(&path).status();
+        #[cfg(windows)]
+        let r = std::process::Command::new("explorer").arg(&path).status();
+        #[cfg(not(any(target_os = "linux", windows)))]
+        let r = std::process::Command::new("open").arg(&path).status();
+        if let Err(e) = r {
+            tracing::warn!("could not open a saved file: {e}");
+        }
+    });
 }
 
 fn profile() -> Profile {
@@ -42,10 +58,15 @@ fn profile() -> Profile {
                 .unwrap_or_else(|| PathBuf::from("."))
                 .join(data_dir_name(dev))
         });
+    // Downloads/Relay (doc 09); the dev build keeps its own folder.
+    let received_dir = dirs::download_dir()
+        .unwrap_or_else(|| data_dir.clone())
+        .join(if dev { "Relay Dev" } else { "Relay" });
     Profile {
         dev,
         port,
         data_dir,
+        received_dir,
     }
 }
 
@@ -123,6 +144,7 @@ fn main() {
             data_dir: p.data_dir.clone(),
             use_keychain: std::env::var("RELAY_NO_KEYCHAIN").is_err(),
             host_name: host,
+            received_dir: p.received_dir.clone(),
         },
         move |ev| {
             let (w, t) = (weak.clone(), tray_weak.clone());
@@ -211,6 +233,21 @@ fn main() {
                 &cmd,
                 Some(value as i64),
             ));
+        });
+        let (send, w) = (send_current.clone(), window.as_weak());
+        window.on_photo_open(move |id| {
+            if let Some(path) = features::saved_photo(&id) {
+                return open_path(path);
+            }
+            if let Some(w) = w.upgrade() {
+                features::photo_saving(&w, &id);
+            }
+            send(relay_feature_photos::get_frame(&id));
+        });
+        let received = p.received_dir.clone();
+        window.on_photos_open_folder(move || {
+            let _ = std::fs::create_dir_all(&received);
+            open_path(received.clone());
         });
         let send = send_current;
         window.on_notif_dismiss_all(move || {
@@ -473,8 +510,8 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             device_id,
             feature,
             data,
-        } => {
-            if let Some((title, text)) = features::apply(w, &device_id, feature, &data) {
+        } => match features::apply(w, &device_id, feature, &data) {
+            features::Effect::Popup(title, text) => {
                 let summary = if title.is_empty() {
                     w.get_phone_name().to_string()
                 } else {
@@ -482,7 +519,15 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
                 };
                 notify::send(w.get_app_name().to_string(), summary, text, false);
             }
-        }
+            features::Effect::Saved(path, name) => {
+                w.invoke_snack("photo_saved".into(), name.into(), 0);
+                open_path(path);
+            }
+            features::Effect::Failed => {
+                w.invoke_snack("photo_failed".into(), SharedString::new(), 0)
+            }
+            features::Effect::None => {}
+        },
         ServiceEvent::Fatal { code, port, detail } => {
             tracing::error!("{code} (port {port}): {detail}");
             w.set_port(port as i32);

@@ -16,6 +16,7 @@ relay-service.workspace = true
 relay-feature-calls.workspace = true
 relay-feature-notifications.workspace = true
 relay-feature-media.workspace = true
+relay-feature-photos.workspace = true
 # Phone artwork (small JPEGs) into Slint images.
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 relay-core.workspace = true

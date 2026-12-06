@@ -67,6 +67,7 @@ battery exemption. Whether a Wi-Fi-only association is possible is *verify* (S3)
 | `READ_CALL_LOG`, `READ_CONTACTS`, `CALL_PHONE` | right after pairing (all at once), or later from the desktop's "Call history is off" card | recent calls on the desktop, caller names, dialing from the desktop (`placeCall`, *verify* S8) |
 | `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (12+) | Set up calls | bonding, HFP state |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | onboarding (and Settings → Background & permissions) | always-on |
+| `READ_MEDIA_IMAGES`, `READ_MEDIA_VISUAL_USER_SELECTED` (14+) | right after pairing (all at once) | recent photos on the desktop; "Select photos" (partial access) is honoured and not asked again |
 | `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS` | 1.0, turning on SMS | SMS |
 | `REQUEST_INSTALL_PACKAGES` | About, update | GitHub Releases self-update (as Worth and Switchboard) |
 

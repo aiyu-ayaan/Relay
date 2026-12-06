@@ -354,6 +354,8 @@ internal class DeviceLink(
         socket.send(ct.toByteString())
     }
 
+    override val queuedBytes: Long get() = ws?.queueSize() ?: 0
+
     override fun send(frame: Frame): Boolean {
         val socket = ws ?: return false
         if (_state.value !is LinkState.Online) return false

@@ -109,15 +109,18 @@ pub struct Config {
     pub data_dir: PathBuf,
     pub use_keychain: bool,
     pub host_name: String,
+    /// Where files from a phone land (photos now, shares later); nothing from a peer is written elsewhere.
+    pub received_dir: PathBuf,
 }
 
 /// Every feature the desktop ships. A new feature adds one crate and one line here.
-fn features() -> Vec<Arc<dyn Feature>> {
+fn features(received_dir: PathBuf) -> Vec<Arc<dyn Feature>> {
     vec![
         Arc::new(relay_feature_battery::Battery),
         Arc::new(relay_feature_calls::Calls),
         Arc::new(relay_feature_notifications::Notifications),
         Arc::new(relay_feature_media::Media),
+        Arc::new(relay_feature_photos::Photos::new(received_dir)),
     ]
 }
 
@@ -362,9 +365,16 @@ async fn run(
     } else {
         relay_link::MDNS_SERVICE
     };
-    let link = Link::new(store, cfg.port, name, mdns, features(), ev_tx)
-        .context("identity")
-        .map_err(|e| ("keychain", e))?;
+    let link = Link::new(
+        store,
+        cfg.port,
+        name,
+        mdns,
+        features(cfg.received_dir.clone()),
+        ev_tx,
+    )
+    .context("identity")
+    .map_err(|e| ("keychain", e))?;
     let tls = relay_link::tls_acceptor().map_err(|e| ("tls", e))?;
     let listener = bind_dual_stack(cfg.port)
         .await
@@ -619,6 +629,7 @@ mod tests {
                 data_dir: dir.path().to_path_buf(),
                 use_keychain: false,
                 host_name: "TestPC".into(),
+                received_dir: dir.path().join("received"),
             },
             move |ev| {
                 let _ = ev_tx.send(ev);
@@ -675,6 +686,7 @@ mod tests {
                 data_dir: dir.path().to_path_buf(),
                 use_keychain: false,
                 host_name: "TestPC".into(),
+                received_dir: dir.path().join("received"),
             },
             move |ev| {
                 let _ = ev_tx.send(ev);

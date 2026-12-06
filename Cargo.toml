@@ -9,6 +9,7 @@ members = [
     "crates/features/calls",
     "crates/features/notifications",
     "crates/features/media",
+    "crates/features/photos",
     "crates/relay-service",
     "apps/desktop",
 ]
@@ -22,6 +23,7 @@ relay-feature-battery = { path = "crates/features/battery" }
 relay-feature-calls = { path = "crates/features/calls" }
 relay-feature-notifications = { path = "crates/features/notifications" }
 relay-feature-media = { path = "crates/features/media" }
+relay-feature-photos = { path = "crates/features/photos" }
 relay-service = { path = "crates/relay-service" }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }

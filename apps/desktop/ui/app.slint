@@ -12,10 +12,11 @@ import { PairingDialog } from "pairing.slint";
 import { PhonePage, CallRow } from "phone.slint";
 import { AlertsBell, AlertsPanel, NotifRow, NotifAction } from "alerts.slint";
 import { MediaPage, PlayerRow } from "media.slint";
+import { PhotosPage, PhotoRow, PhotoIcons } from "photos.slint";
 
-export { DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, Scheme }
+export { DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, Scheme }
 
-export enum Page { devices, phone, files, media, settings }
+export enum Page { devices, phone, photos, files, media, settings }
 
 export component AppWindow inherits Window {
     in property <bool> dev: false;
@@ -110,6 +111,13 @@ export component AppWindow inherits Window {
     // Milliseconds since the last players update; Rust resets it.
     in-out property <int> media-elapsed;
     callback media-cmd(string, string, int);
+
+    in property <bool> photos-known;
+    in property <bool> photos-denied;
+    in property <bool> photos-partial;
+    in property <[PhotoRow]> photos;
+    callback photo-open(string);
+    callback photos-open-folder();
     // Ticks only while the Media page shows something playing (idle CPU stays near zero).
     Timer {
         interval: 500ms;
@@ -141,6 +149,8 @@ export component AppWindow inherits Window {
             : kind == "forgot" ? @tr("Forgot {}", name)
             : kind == "dialing" ? @tr("Calling on {}…", name)
             : kind == "bad_number" ? @tr("That number can't be dialled. Use digits and an optional leading +.")
+            : kind == "photo_saved" ? @tr("Saved {} to the Relay folder", name)
+            : kind == "photo_failed" ? @tr("Couldn't get that photo from your phone. Try again.")
             : kind == "port_in_use" ? @tr("Port {} is in use. Is Relay already running?", n)
             : kind == "keychain" ? @tr("Relay can't read its key from the system keychain. Unlock it and restart Relay.")
             : kind == "store" ? @tr("Relay can't open its data folder.")
@@ -270,6 +280,7 @@ export component AppWindow inherits Window {
                 Rectangle { height: Space.xs; }
                 HorizontalLayout { alignment: center; NavItem { icon: Icons.devices; text: @tr("Devices"); show-label: !compact-rail; expanded: rail-open; badge: online-count > 0 ? @tr("{}", online-count) : ""; selected: page == Page.devices; clicked => { page = Page.devices; } } }
                 HorizontalLayout { alignment: center; NavItem { icon: Icons.call; text: @tr("Phone"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.phone; clicked => { page = Page.phone; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: PhotoIcons.library; text: @tr("Photos"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.photos; clicked => { page = Page.photos; } } }
                 HorizontalLayout { alignment: center; NavItem { icon: Icons.files; text: @tr("Files"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.files; clicked => { page = Page.files; } } }
                 HorizontalLayout { alignment: center; NavItem { icon: Icons.media; text: @tr("Media"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.media; clicked => { page = Page.media; } } }
                 Rectangle { vertical-stretch: 1; }
@@ -380,6 +391,16 @@ export component AppWindow inherits Window {
                 icon: Icons.files;
                 title: @tr("Send files both ways");
                 body: @tr("Drop files here to send them to your phone; files from your phone land in Downloads/Relay.");
+            }
+            if page == Page.photos: PhotosPage {
+                phone-name: phone-name;
+                phone-online: phone-online;
+                known: photos-known;
+                denied: photos-denied;
+                partial: photos-partial;
+                photos: photos;
+                open(id) => { root.photo-open(id); }
+                open-folder => { root.photos-open-folder(); }
             }
             if page == Page.media: MediaPage {
                 phone-name: phone-name;

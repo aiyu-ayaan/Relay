@@ -71,6 +71,11 @@ Direction: P = phone to desktop, D = desktop to phone.
 | `share.accept` / `share.decline` | both | `{xfer, from?}` | `from` is the resume offset |
 | `share.done` / `share.cancel` | both | `{xfer}` | |
 | `share.progress` | both | `{xfer, bytes}` | at most 4 per second |
+| `photos.recent` | P | `{photos:[{id, name, time}], denied, partial}` | latest 30, on connect, app resume and MediaStore change (debounced 1 s). `id` is the MediaStore id (digits only); `partial` under Android 14+ "Select photos" |
+| `photos.thumb` | P | `{id, data}` | one per frame after the list, base64 JPEG at most 256 px (q70, 128 KiB), once per connection per photo |
+| `photos.get` | D | `{id}` | the desktop asks for the original |
+| `photos.part` | P | `{id, seq, data, last, name?}` | the original in 256 KiB base64 chunks, in order, paced by the socket queue (2 MiB), at most 100 MiB. `name` on `seq` 0, cleaned on the desktop; written only into the received-files folder (temp file, renamed when `last`). Interim until binary `share` transfers land |
+| `photos.failed` | P | `{id}` | not readable (deleted, no access) or the send failed |
 | `handoff.open` | both | `{url}` | "Continue on computer/phone": opens in the default browser |
 | `media.players` | both | `{players:[{id, name, playing, title, artist, album, pos, len, rate, canNext, canPrev, canSeek, artId, art?}], denied}` | pushed on every playback or metadata change (debounced 200 ms), never polled. `pos` is the position when sent, so no shared clock is needed; the receiver moves the bar by `rate` until the next update. `art` (base64 JPEG, at most 256 px, 256 KiB) is sent once per connection per `artId`. Stopped players are left out. Phone to desktop landed; desktop players to the phone later |
 | `media.cmd` | both | `{player, cmd:"play"|"pause"|"next"|"prev"|"seek", value?}` | `seek` takes `value` in ms. Volume later |

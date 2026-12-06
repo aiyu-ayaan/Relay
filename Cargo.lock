@@ -4397,6 +4397,7 @@ dependencies = [
  "relay-feature-calls",
  "relay-feature-media",
  "relay-feature-notifications",
+ "relay-feature-photos",
  "relay-service",
  "serde_json",
  "slint",
@@ -4461,6 +4462,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "relay-feature-photos"
+version = "0.1.0"
+dependencies = [
+ "relay-core",
+ "relay-feature",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "relay-link"
 version = "0.1.0"
 dependencies = [
@@ -4499,6 +4512,7 @@ dependencies = [
  "relay-feature-calls",
  "relay-feature-media",
  "relay-feature-notifications",
+ "relay-feature-photos",
  "relay-link",
  "relay-store",
  "serde_json",

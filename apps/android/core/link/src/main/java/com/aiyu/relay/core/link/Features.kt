@@ -6,6 +6,8 @@ import kotlinx.serialization.json.JsonObject
 interface FeatureLink {
     val computerId: String
     fun send(frame: Frame): Boolean
+    /** Bytes waiting in the socket's send queue: large senders wait while it is high (OkHttp closes past 16 MiB). */
+    val queuedBytes: Long get() = 0
 }
 
 /**

@@ -1,0 +1,144 @@
+// Photos page: the phone's recent photos as thumbnails; click one to save it
+// into the received-files folder and open it (development/docs/09-desktop.md §4).
+import { Spinner } from "std-widgets.slint";
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space, Motion } from "tokens.slint";
+import { Button, ButtonKind, Icon, Label, ShapeIcon, StateLayer } from "components.slint";
+import { Icons } from "pages.slint";
+
+export struct PhotoRow {
+    id: string,
+    name: string,
+    has-thumb: bool,
+    thumb: image,
+    // 0 on the phone, 1 saving, 2 saved on this computer
+    state: int,
+}
+
+export global PhotoIcons {
+    out property <image> library: @image-url("icons/photo_library.svg");
+    out property <image> image: @image-url("icons/image.svg");
+    out property <image> open: @image-url("icons/open_in_new.svg");
+}
+
+component Tile inherits Rectangle {
+    in property <PhotoRow> photo;
+    callback open();
+    border-radius: Shape.medium;
+    background: Scheme.surface-container-high;
+    clip: true;
+    accessible-role: button;
+    accessible-label: photo.name;
+    accessible-description: photo.state == 1 ? @tr("Saving") : photo.state == 2 ? @tr("Saved on this computer") : @tr("Open on this computer");
+    accessible-action-default => { open(); }
+    if photo.has-thumb: Image { source: photo.thumb; width: parent.width; height: parent.height; image-fit: cover; }
+    if !photo.has-thumb: Icon { source: PhotoIcons.image; tint: Scheme.on-surface-variant; width: 32px; height: 32px; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { open(); } }
+    StateLayer { border-radius: parent.border-radius; on: Scheme.on-surface; hovered: ta.has-hover; pressed: ta.pressed; }
+    if photo.state == 1: Rectangle {
+        background: #00000080;
+        Spinner { width: 32px; height: 32px; indeterminate: true; }
+    }
+    if photo.state == 2: Rectangle {
+        x: parent.width - self.width - Space.xs;
+        y: Space.xs;
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: Scheme.primary;
+        Icon { source: Icons.check; tint: Scheme.on-primary; width: 16px; height: 16px; }
+    }
+}
+
+component Empty inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> body;
+    alignment: center;
+    spacing: Space.md;
+    padding: Space.xl;
+    HorizontalLayout { alignment: center; ShapeIcon { size: 88px; icon: icon; container: Scheme.secondary-container; tint: Scheme.on-secondary-container; } }
+    Label { text: title; horizontal-alignment: center; font-size: Type.title-large; font-weight: Type.bold; wrap: word-wrap; }
+    Label { text: body; horizontal-alignment: center; color: Scheme.on-surface-variant; wrap: word-wrap; }
+}
+
+export component PhotosPage inherits Rectangle {
+    in property <string> phone-name;
+    in property <bool> phone-online;
+    in property <bool> known;
+    in property <bool> denied;
+    in property <bool> partial;
+    in property <[PhotoRow]> photos;
+    callback open(string);
+    callback open-folder();
+
+    VerticalLayout {
+        padding: Space.xl;
+        padding-top: Space.lg;
+        spacing: Space.lg;
+        HorizontalLayout {
+            spacing: Space.md;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Space.xs;
+                Label { text: @tr("Photos"); font-size: Type.headline-medium; font-weight: Type.bold; }
+                Label {
+                    text: !phone-online ? @tr("Connect your phone to see its recent photos here.")
+                        : partial ? @tr("Photos you chose to share from {}. Click one to open it here.", phone-name)
+                        : @tr("Recent photos from {}. Click one to open it here.", phone-name);
+                    color: Scheme.on-surface-variant;
+                    font-size: Type.body-large;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Button {
+                    kind: ButtonKind.outlined;
+                    text: @tr("Open folder");
+                    icon: Icons.files;
+                    has-icon: true;
+                    clicked => { open-folder(); }
+                }
+            }
+        }
+        if !phone-online: Empty {
+            vertical-stretch: 1;
+            icon: Icons.phone;
+            title: @tr("No phone connected");
+            body: @tr("Open Relay on your phone, or pair one from Devices.");
+        }
+        if phone-online && denied: Empty {
+            vertical-stretch: 1;
+            icon: Icons.shield;
+            title: @tr("Photos are off");
+            body: @tr("Allow Photos for Relay on {}, then your recent photos show up here.", phone-name);
+        }
+        if phone-online && !denied && !known: Empty {
+            vertical-stretch: 1;
+            icon: Icons.sync;
+            title: @tr("Getting your photos");
+            body: @tr("{} is sending its recent photos.", phone-name);
+        }
+        if phone-online && !denied && known && photos.length == 0: Empty {
+            vertical-stretch: 1;
+            icon: PhotoIcons.library;
+            title: @tr("No photos yet");
+            body: @tr("Photos you take on {} appear here.", phone-name);
+        }
+        if phone-online && !denied && photos.length > 0: grid := Flickable {
+            vertical-stretch: 1;
+            property <int> cols: Math.max(2, Math.floor((self.width + Space.sm) / (152px + Space.sm)));
+            property <length> cell: (self.width - (cols - 1) * Space.sm) / cols;
+            content-height: Math.ceil(photos.length / cols) * (cell + Space.sm);
+            for p[i] in photos: Tile {
+                x: Math.mod(i, cols) * (cell + Space.sm);
+                y: Math.floor(i / cols) * (cell + Space.sm);
+                width: cell;
+                height: cell;
+                photo: p;
+                open => { root.open(p.id); }
+            }
+        }
+    }
+}

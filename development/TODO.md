@@ -65,6 +65,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Clipboard sync (desktop watcher, phone tile and notification action)
 - [ ] Share: binary chunks, resume, name cleaning, Files pages on both sides, Android share target and direct share
 - [ ] Handoff: "Open on computer", tray "Send current link"
+- [x] Photos: recent photos grid with live thumbnails, click to save into the received-files folder and open (`photos.*`, chunked and paced; emulator-verified with a 5 MB photo, byte-identical)
 
 ## M4: Media and contacts
 - [ ] Desktop MPRIS / GSMTC backends (port Switchboard `system/`), `media.*` both ways, artwork
