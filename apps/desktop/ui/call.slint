@@ -20,7 +20,10 @@ export component CallBanner inherits Rectangle {
     in property <string> phone-name;
     // Seconds since the call was picked up.
     in property <int> seconds;
+    // A phone is connected to this computer over Bluetooth hands-free.
+    in property <bool> bt-ready;
     callback cmd(string);
+    callback continue-here();
 
     property <bool> ringing: state == "ringing";
     border-radius: Shape.extra-large;
@@ -68,6 +71,16 @@ export component CallBanner inherits Rectangle {
                 color: ringing ? Scheme.on-primary-container : Scheme.on-secondary-container;
                 overflow: elide;
             }
+            if !bt-ready: Label {
+                text: @tr("To talk on this computer, connect it to {} over Bluetooth.", phone-name);
+                color: ringing ? Scheme.on-primary-container : Scheme.on-secondary-container;
+                font-size: Type.label-medium;
+                wrap: word-wrap;
+            }
+        }
+        if bt-ready: VerticalLayout {
+            alignment: center;
+            Button { kind: ButtonKind.filled; text: ringing ? @tr("Answer here") : @tr("Continue here"); icon: Icons.computer; has-icon: true; clicked => { continue-here(); } }
         }
         if ringing: VerticalLayout {
             alignment: center;

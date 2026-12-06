@@ -61,6 +61,13 @@ connection, so a call answered on the phone stays on the phone even while HFP is
 "Answer" or "Continue on computer". Without this, Android routes every call to the laptop as soon as HFP connects,
 the usual annoyance of pairing a laptop with a phone.
 
+**Landed, untested (*verify*, S1):** `apps/desktop/src/telephony.rs`. When a call starts, the desktop looks for an
+`AudioGateway1` under `org.pipewire.Telephony` and sets `RejectSCO = true` on every transport. If one is there, the
+call banner offers **Answer here** / **Continue here**: `RejectSCO = false`, `Activate()`, then `Answer()` on an
+`incoming` `Call1`. Otherwise the banner says to connect the computer over Bluetooth. Not yet run: the dev machine
+has PipeWire 1.0.5 and the emulator has no Bluetooth. Move to phone, guided bonding and default-device switching
+are still to do.
+
 ## 3. Windows backend (spike S2)
 
 Windows exposes HFP HF through `Windows.ApplicationModel.Calls`: enumerate HFP-capable phones, call

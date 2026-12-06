@@ -127,6 +127,8 @@ export component AppWindow inherits Window {
     in property <string> call-dir;
     in-out property <int> call-seconds;
     callback call-cmd(string);
+    in property <bool> call-bt-ready;
+    callback call-continue-here();
     Timer {
         interval: 1s;
         running: call-state == "offhook";
@@ -164,6 +166,7 @@ export component AppWindow inherits Window {
             : kind == "dialing" ? @tr("Calling on {}…", name)
             : kind == "bad_number" ? @tr("That number can't be dialled. Use digits and an optional leading +.")
             : kind == "photo_saved" ? @tr("Saved {} to the Relay folder", name)
+            : kind == "call_here_failed" ? @tr("Couldn't move the call to this computer. Check the Bluetooth connection.")
             : kind == "photo_failed" ? @tr("Couldn't get that photo from your phone. Try again.")
             : kind == "port_in_use" ? @tr("Port {} is in use. Is Relay already running?", n)
             : kind == "keychain" ? @tr("Relay can't read its key from the system keychain. Unlock it and restart Relay.")
@@ -464,7 +467,9 @@ export component AppWindow inherits Window {
                 dir: call-dir;
                 phone-name: phone-name;
                 seconds: call-seconds;
+                bt-ready: call-bt-ready;
                 cmd(c) => { root.call-cmd(c); }
+                continue-here => { root.call-continue-here(); }
             }
             if alerts-open: AlertsPanel {
                 width: min(400px, parent.width - 2 * Space.md);

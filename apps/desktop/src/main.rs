@@ -13,6 +13,7 @@ mod instance;
 mod mpris;
 mod notify;
 mod qr;
+mod telephony;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -52,6 +53,14 @@ fn on_call_state(w: &AppWindow, state: &str) {
             });
         }
     });
+    // Check Bluetooth hands-free off the UI thread whenever a call starts.
+    if state != "idle" {
+        let w = w.as_weak();
+        std::thread::spawn(move || {
+            let ready = telephony::ready();
+            let _ = w.upgrade_in_event_loop(move |w| w.set_call_bt_ready(ready));
+        });
+    }
     if state == "ringing" {
         let who = if w.get_call_name().is_empty() {
             w.get_call_number()
@@ -298,6 +307,18 @@ fn main() {
         let send = send_current.clone();
         window.on_call_cmd(move |cmd| {
             send(relay_feature_calls::cmd_frame(&cmd));
+        });
+        let w = window.as_weak();
+        window.on_call_continue_here(move || {
+            let w = w.clone();
+            std::thread::spawn(move || {
+                if let Err(e) = telephony::continue_here() {
+                    tracing::warn!("continue call here: {e}");
+                    let _ = w.upgrade_in_event_loop(|w| {
+                        w.invoke_snack("call_here_failed".into(), SharedString::new(), 0)
+                    });
+                }
+            });
         });
         let send = send_current;
         window.on_notif_dismiss_all(move || {

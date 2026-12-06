@@ -77,7 +77,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Spike S1: `call_probe` example proves Answer, Dial, Activate and move to phone on real hardware
 - [ ] Guided Bluetooth bonding (`call.bt`, discoverable, `createBond`, passkey shown in both apps)
 - [ ] Companion Device association on the bonded computer; presence wakes the service
-- [ ] PipeWire Telephony backend (`zbus`): AGs, calls, `RejectSCO` management, fix-it card when missing
+- [ ] PipeWire Telephony backend (`zbus`): AGs, calls, `RejectSCO` management, fix-it card when missing. Started: `telephony.rs` (`ready`, `continue_here`), banner Answer here / Continue here and a Bluetooth hint; untested, needs PipeWire 1.4+ and a real phone (S1)
 - [x] Live call state to the desktop (`calls.state`, `PhoneStateListener` with number and contact name); emulator-verified
 - [ ] Merge `calls.state` with D-Bus `Call1` objects
 - [ ] Call toast, call bar, Phone page (dialer, contacts search), default device switching and restore
