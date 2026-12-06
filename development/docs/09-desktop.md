@@ -1,13 +1,14 @@
 # Relay: desktop app
 
-One Rust binary, `relay`, built from `apps/desktop` (UI) on top of `crates/relay-service`. Linux first (X11 and
+One Rust binary, `relay`, built from `apps/desktop` (UI) on top of `crates/relay-service`, which wires the
+`relay-link`, `relay-store` and per-feature crates (`crates/features/*`, decision D10). Linux first (X11 and
 Wayland), Windows second. macOS is "Later".
 
 ## 1. Stack
 
 | Concern | Choice |
 |---|---|
-| UI | Slint (latest 1.x) with the **Slint Material 3 components** library (1.0, Sept 2025) |
+| UI | Slint 1.19 with Relay's own Material 3 components in `apps/desktop/ui/` themed by the generated `theme.slint` (D11) |
 | Tray | Slint `SystemTrayIcon` (added in Slint 1.17, June 2026); fallback `ksni` (StatusNotifierItem) on Linux if the built-in tray misbehaves on a compositor (*verify* Wayland SNI support, S4) |
 | Async runtime | tokio |
 | Server | axum WebSocket over rustls (copied from Switchboard `backend/src/tls.rs`) |
@@ -89,7 +90,12 @@ success) and the **call toast** (always-on-top, bottom-right; see [`07-calls-and
 Switchboard's `backend/src/system/` already implements media, volume, lock and stats for both OSes; port those
 modules rather than rewriting them.
 
-## 6. Profiles and paths
+## 6. Strings
+
+Every user-visible desktop string lives in `apps/desktop/ui/*.slint` inside `@tr()`. The service and features send
+codes and data in `ServiceEvent`, never sentences, so translation happens in one place.
+
+## 7. Profiles and paths
 
 | | Release | Dev (`RELAY_PROFILE=dev`) |
 |---|---|---|

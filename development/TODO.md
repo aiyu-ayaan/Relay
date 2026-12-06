@@ -29,12 +29,12 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Owner answers open sign-offs O1–O4
 
 ## M1: Scaffold and design tokens
-- [x] Cargo workspace: `crates/relay-core`, `crates/relay-service`, `apps/desktop`; `rust-toolchain.toml`
+- [x] Cargo workspace: `crates/relay-core`; `rust-toolchain.toml`
 - [x] Copy Switchboard `core/` into `relay-core`; rename labels to `relay/code`, `relay/v1`; port its tests
 - [x] `design-system/gen.mjs` from Switchboard's `gen2.mjs`; seed `#7B4FD6`; emit `scheme.json`, `Color.kt`, `theme.slint`
 - [x] Brand mark (logo-design skill), launcher, monochrome, tray icons
-- [ ] Desktop skeleton: Slint Material window with navigation rail, `SystemTrayIcon`, `--hidden`, single instance (spike S4)
-- [ ] Android skeleton: `:app`, `:ui`, `:core` (Worth layout), `RelayTheme` (MaterialExpressiveTheme, dynamic colour), strings only in `:ui`
+- [ ] Desktop skeleton: Slint window (own M3 components, D11) with navigation rail, `SystemTrayIcon`, `--hidden`, single instance (spike S4)
+- [ ] Android skeleton: modules by responsibility (D10), `RelayTheme` (MaterialExpressiveTheme, dynamic colour), strings only in `:core:strings`
 - [ ] `cargo-ndk` Gradle task builds `librelay_core.so`; JNI smoke test
 - [ ] `run.sh` (build, install, launch), debug APK builds, desktop runs on Linux and Windows
 

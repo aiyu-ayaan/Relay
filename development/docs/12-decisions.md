@@ -78,6 +78,27 @@ restrict SMS, call log and broad storage permissions to narrow app categories.
 Supporting API 29–30 would mean a second code path (`PhoneStateListener`, no presence wake-ups) for a shrinking
 share of devices. Relay targets the latest stable SDK.
 
+## D10. Modules by responsibility, one per feature
+
+**Decision.** Both apps are split into many modules by responsibility instead of Worth's three (`:app`, `:ui`,
+`:core`): Android `:app`, `:core:{strings,designsystem,model,native,data,link}`, `:feature:<name>`; desktop crates
+`relay-core`, `relay-store`, `relay-feature`, `relay-link`, `features/<name>`, `relay-service`, `apps/desktop`.
+All Android strings live in `:core:strings`; all desktop strings in `apps/desktop/ui` through `@tr()`.
+
+**Why.** The owner asked for responsibility-wise modules and one place for strings so i18n stays easy. Feature
+modules keep each capability isolated, build in parallel and can be gated by `caps` cleanly.
+
+**Cost.** More Gradle and Cargo boilerplate; a little more build configuration time.
+
+## D11 (amending D1). Relay's own Material 3 components in Slint
+
+**Decision.** The desktop draws its Material 3 components in `apps/desktop/ui/` (navigation rail, cards, buttons,
+chips, switches) from the generated `theme.slint` tokens, with Slint's built-in `material` style for the few std
+widgets used (text input, scroll view). The separate Slint Material library is not used.
+
+**Why.** It is not vendored in the toolchain, its token-override API is unverified (S4), and own components give
+exact control over Relay's tokens, shapes and motion so the desktop matches Android.
+
 ## Open sign-offs (owner)
 
 | Id | Question | Default if not answered |

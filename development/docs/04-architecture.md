@@ -29,19 +29,44 @@ Two links exist between a phone and a computer:
 
 ## 2. Repository layout
 
+Modules are split by responsibility (decision D10): one module per concern and one per feature, on both apps.
+
 ```
 Relay/
-├── Cargo.toml              workspace
+├── Cargo.toml                  workspace
 ├── crates/
-│   ├── relay-core/         protocol types, handshake, frame cipher; rlib + cdylib for Android (JNI)
-│   └── relay-service/      networking, store, pairing, discovery, feature handlers, platform backends
+│   ├── relay-core/             protocol types, handshake, frame cipher; rlib + cdylib for Android (JNI)
+│   ├── relay-store/            SQLite store, migrations, desktop identity (keychain or 0600 file)
+│   ├── relay-feature/          the Feature trait and FeatureCtx every feature crate implements
+│   ├── relay-link/             TLS, axum WebSocket server, handshake, pairing secret, mDNS, sessions
+│   ├── features/
+│   │   ├── battery/            relay-feature-battery: battery.state from the phone
+│   │   └── ...                 one crate per feature (notif, clip, share, media, call, find, cmd, lock)
+│   └── relay-service/          orchestrator: wires store, link and features; UiCommand / ServiceEvent
 ├── apps/
-│   ├── desktop/            Slint app: UI, tray, autostart, single-instance; links relay-service
-│   └── android/            Gradle project: :app, :ui, :core (Worth module layout)
-├── design-system/          seed colour, generated M3 tokens (JSON), brand mark source
-├── development/            agent docs (this folder) and TODO.md
+│   ├── desktop/                Slint app (binary `relay`): window, tray, autostart, single instance
+│   │   └── ui/                 every user-visible desktop string, through @tr() (one place for i18n)
+│   └── android/
+│       ├── app/                Application, MainActivity, navigation graph, manifest, icons
+│       ├── core/strings/       every strings.xml / plurals.xml (one place for i18n; build check enforces it)
+│       ├── core/designsystem/  RelayTheme, generated Color.kt, Dimens, shapes, shared components
+│       ├── core/model/         plain Kotlin types shared by every module
+│       ├── core/native/        NativeCore (JNI) and the cargo-ndk build of librelay_core.so
+│       ├── core/data/          vault, DataStore settings, Room, repositories
+│       ├── core/link/          RelayService, DeviceLink (OkHttp + cipher), discovery, FeatureHandler registry
+│       ├── feature/devices/    Your devices, device detail
+│       ├── feature/pairing/    Add a computer, Enter code, Scan QR
+│       ├── feature/onboarding/ first-run pages and permissions
+│       ├── feature/settings/   settings, about
+│       └── feature/battery/    battery.state handler; later feature/<name> for every feature
+├── design-system/              seed colour, gen.mjs, generated tokens, brand mark
+├── development/                agent docs (this folder) and TODO.md
 └── CLAUDE.md
 ```
+
+Dependency direction: `app → feature/* → core/*`; features never depend on each other. On the desktop
+`apps/desktop → relay-service → {relay-link, relay-store, features/*} → relay-feature → relay-core`. A feature
+crate or module only sees `relay-feature` / `core:link`'s handler interface, never the socket.
 
 `relay-core` starts as a copy of Switchboard's `core/` (crypto and handshake), renamed and given its own protocol
 version (decision D4 in [`12-decisions.md`](12-decisions.md)).

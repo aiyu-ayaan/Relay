@@ -7,7 +7,7 @@ tray, always running), native Android app (Kotlin, Compose, Material 3 Expressiv
 Settings tile, "Your devices" screen). Pairing by QR scan or typed code, copied from Switchboard (`../Switchboard`).
 UI matches the owner's apps Worth (`../Worth`) and Switchboard.
 
-Status: research and design docs done (M0); no code yet. Tasks: `development/TODO.md`.
+Status: M1/M2 in progress (workspace, relay-core, tokens, brand mark landed). Tasks: `development/TODO.md`.
 
 ## Read first
 
@@ -31,15 +31,16 @@ Status: research and design docs done (M0); no code yet. Tasks: `development/TOD
 Update the matching doc and `TODO.md` in the same commit as any change that alters them. Architecture changes
 update the diagrams in `04-architecture.md`; new messages go into the catalog in `05-protocol.md`.
 
-## Layout (planned, see `04-architecture.md`)
+## Layout (see `04-architecture.md`, decision D10: modules by responsibility)
 
 - `crates/relay-core`: protocol types and crypto; rlib for the desktop, cdylib for Android (JNI). Copied from
   Switchboard `core/` (D4).
-- `crates/relay-service`: server, discovery, store, pairing, feature handlers, `platform/{linux,windows}`.
-- `apps/desktop`: Slint UI and tray, binary `relay`.
-- `apps/android`: `:app` (`com.aiyu.relay`), `:ui` (theme, screens, **all `strings.xml`**), `:core` (service,
-  handlers, Room, JNI). Worth's module rules apply.
-- `design-system/`: seed, generated `scheme.json`, `Color.kt`, `theme.slint`, brand mark source.
+- `crates/relay-store` (SQLite, identity), `crates/relay-feature` (Feature trait), `crates/relay-link` (TLS, server,
+  handshake, pairing, mDNS), `crates/features/<name>` (one crate per feature), `crates/relay-service` (wires them).
+- `apps/desktop`: Slint UI and tray, binary `relay`; every user-visible string in `ui/*.slint` via `@tr()`.
+- `apps/android`: `:app` (`com.aiyu.relay`), `:core:strings` (**all `strings.xml`**), `:core:designsystem`,
+  `:core:model`, `:core:native` (JNI), `:core:data`, `:core:link` (service), `:feature:<name>` per feature.
+- `design-system/`: seed, `gen.mjs`, generated `scheme.json`, `Color.kt`, `theme.slint`, brand mark.
 - `development/`: agent docs and `TODO.md`.
 
 ## Hard rules
@@ -52,12 +53,17 @@ update the diagrams in `04-architecture.md`; new messages go into the catalog in
 4. Run commands are defined on the desktop; a phone sends an id, never a command string. Remote input is off by
    default.
 5. Resume only the media players Relay paused.
-6. Android: strings only in `:ui`; colours only through `MaterialTheme.colorScheme`; spacing through `Dimens`;
+6. Android: strings only in `:core:strings`; features never depend on each other; colours only through `MaterialTheme.colorScheme`; spacing through `Dimens`;
    motion through `MaterialTheme.motionScheme`; status never by colour alone.
-7. Desktop: Slint UI on the main thread, service on tokio; communicate through the `UiCommand` / `ServiceEvent`
+7. Desktop: strings only in `apps/desktop/ui` via `@tr()`; Slint UI on the main thread, service on tokio; communicate through the `UiCommand` / `ServiceEvent`
    channels. No local control port.
 8. A security fix in `relay-core` or Switchboard's `core` is ported to the other (D4).
 9. Unverified platform claims carry a *verify* marker that points to a spike in doc 13.
+
+## Priorities
+
+Performance first on both apps (always-on service and tray): no main-thread I/O, R8 and baseline profile on
+Android, idle desktop near zero CPU. UI must look deliberate, tested on the emulator before commit.
 
 ## Conventions
 

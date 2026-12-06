@@ -1,15 +1,26 @@
 # Relay: Android app
 
 Package `com.aiyu.relay` (debug: `com.aiyu.relay.dev`, dials port 9438). Kotlin, Jetpack Compose, Material 3
-Expressive, Hilt, Room, DataStore, OkHttp, CameraX plus ML Kit barcode scanning. Module layout copied from Worth:
+Expressive, Hilt, Room, DataStore, OkHttp, CameraX plus ML Kit barcode scanning. Modules are split by
+responsibility (D10), extending Worth's three-module layout:
 
 | Module | Package | Holds |
 |---|---|---|
-| `:app` | `com.aiyu.relay` | Application, `MainActivity`, manifest, icons, splash |
-| `:ui` | `com.aiyu.relay.ui` | Theme, components, navigation, screens, ViewModels, **all `strings.xml`** |
-| `:core` | `com.aiyu.relay.core` | `RelayService`, links, discovery, feature handlers, Room, DataStore, JNI bridge to `librelay_core.so` |
+| `:app` | `com.aiyu.relay` | Application, `MainActivity`, navigation graph, manifest, icons, splash |
+| `:core:strings` | `com.aiyu.relay.core.strings` | **All** `strings.xml` and `plurals.xml`; nothing else. A build check fails if a string resource appears elsewhere |
+| `:core:designsystem` | `com.aiyu.relay.core.designsystem` | `RelayTheme`, generated `Color.kt`, `Dimens`, shapes, shared components |
+| `:core:model` | `com.aiyu.relay.core.model` | Plain Kotlin types (devices, link state) |
+| `:core:native` | `com.aiyu.relay.core.nativelib` | `NativeCore` JNI bridge; builds `crates/relay-core` per ABI with `cargo-ndk` |
+| `:core:data` | `com.aiyu.relay.core.data` | Vault (Keystore AES-GCM), DataStore settings, repositories |
+| `:core:link` | `com.aiyu.relay.core.link` | `RelayService`, `DeviceLink`, discovery, `FeatureHandler` registry |
+| `:feature:devices` | `com.aiyu.relay.feature.devices` | Your devices, device detail |
+| `:feature:pairing` | `com.aiyu.relay.feature.pairing` | Add a computer, Enter code, Scan QR |
+| `:feature:onboarding` | `com.aiyu.relay.feature.onboarding` | First-run pages, permissions |
+| `:feature:settings` | `com.aiyu.relay.feature.settings` | Settings, about |
+| `:feature:battery` | `com.aiyu.relay.feature.battery` | `battery.state` handler; each later feature gets its own `:feature:<name>` |
 
-`:core` builds `crates/relay-core` for each ABI with `cargo-ndk` (Switchboard's Gradle task, renamed).
+Features depend on `core` modules only, never on each other. Performance first: R8 on release, a baseline profile
+in `:app`, no main-thread I/O, crypto in Rust.
 
 ## 1. Always on: the service
 
