@@ -256,6 +256,8 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ubuntu-24.04
 
       - name: Build relay-desktop (release)
         run: cargo build -p relay-desktop --release --locked
