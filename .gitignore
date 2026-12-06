@@ -1,0 +1,30 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Android / Gradle
+.gradle/
+.kotlin/
+build/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+captures/
+
+# IDE and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Local tooling
+.codegraph/
+.ruff_cache/
+node_modules/
+
+# Secrets
+.env
+.env.*
