@@ -1,5 +1,7 @@
 package com.aiyu.relay.feature.settings
 
+import com.aiyu.relay.core.designsystem.motion.SharedKeys
+import com.aiyu.relay.core.designsystem.motion.relaySharedBounds
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -114,7 +116,7 @@ fun SettingsScreen(version: String, onBack: () -> Unit, vm: SettingsViewModel = 
 
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
+        modifier = Modifier.relaySharedBounds(SharedKeys.SETTINGS).nestedScroll(behavior.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(S.string.settings_title)) },

@@ -83,7 +83,7 @@ import com.aiyu.relay.core.strings.R as S
 
 /** QR scanner (CameraX + ML Kit, from Switchboard's ScanScreen). Only `relay://pair` codes are accepted. */
 @Composable
-internal fun ScanScreen(onBack: () -> Unit, onCode: () -> Unit, onFound: (PairOffer) -> Unit) {
+internal fun ScanScreen(onBack: () -> Unit, onCode: () -> Unit, onFound: (PairOffer) -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
@@ -91,7 +91,7 @@ internal fun ScanScreen(onBack: () -> Unit, onCode: () -> Unit, onFound: (PairOf
     var cameraFailed by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier.fillMaxSize().background(Color.Black)) {
         if (granted && !cameraFailed) {
             Camera(onFailed = { cameraFailed = true }, onCode = { raw ->
                 val offer = parsePairUri(raw)

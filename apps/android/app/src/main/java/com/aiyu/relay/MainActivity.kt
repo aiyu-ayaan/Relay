@@ -1,5 +1,11 @@
 package com.aiyu.relay
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.navigation.NavGraphBuilder
+import com.aiyu.relay.core.designsystem.motion.LocalNavAnimatedVisibilityScope
+import com.aiyu.relay.core.designsystem.motion.LocalSharedTransitionScope
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -79,6 +85,7 @@ class MainActivity : ComponentActivity() {
 
     private fun Intent.pairOffer(): PairOffer? = data?.toString()?.let(::parsePairUri)
 
+    @OptIn(ExperimentalSharedTransitionApi::class)
     @Composable
     private fun App(onboarded: Boolean) {
         val nav = rememberNavController()
@@ -86,31 +93,40 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(offer) { if (offer != null && onboarded) nav.navigate("pair") { launchSingleTop = true } }
         val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-        NavHost(
-            nav,
-            startDestination = start,
-            enterTransition = { fadeIn(enter) },
-            exitTransition = { fadeOut(exit) },
-        ) {
-            composable("onboarding") {
-                OnboardingScreen(onDone = {
-                    vault.update { it.copy(onboarded = true) }
-                    nav.navigate("devices") { popUpTo("onboarding") { inclusive = true } }
-                })
-            }
-            composable("devices") {
-                DevicesScreen(onAdd = { nav.navigate("pair") }, onSettings = { nav.navigate("settings") })
-            }
-            composable("pair") {
-                PairingRoute(offer, onClose = { paired ->
-                    offer = null
-                    if (paired) RelayService.start(this@MainActivity)
-                    nav.popBackStack()
-                })
-            }
-            composable("settings") {
-                SettingsScreen(version = BuildConfig.VERSION_NAME, onBack = { nav.popBackStack() })
+        SharedTransitionLayout {
+            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                NavHost(
+                    nav,
+                    startDestination = start,
+                    enterTransition = { fadeIn(enter) },
+                    exitTransition = { fadeOut(exit) },
+                ) {
+                    screen("onboarding") {
+                        OnboardingScreen(onDone = {
+                            vault.update { it.copy(onboarded = true) }
+                            nav.navigate("devices") { popUpTo("onboarding") { inclusive = true } }
+                        })
+                    }
+                    screen("devices") {
+                        DevicesScreen(onAdd = { nav.navigate("pair") }, onSettings = { nav.navigate("settings") })
+                    }
+                    screen("pair") {
+                        PairingRoute(offer, onClose = { paired ->
+                            offer = null
+                            if (paired) RelayService.start(this@MainActivity)
+                            nav.popBackStack()
+                        })
+                    }
+                    screen("settings") {
+                        SettingsScreen(version = BuildConfig.VERSION_NAME, onBack = { nav.popBackStack() })
+                    }
+                }
             }
         }
+    }
+
+    /** A destination that hands its own visibility scope to shared-element modifiers in features. */
+    private fun NavGraphBuilder.screen(route: String, content: @Composable () -> Unit) = composable(route) {
+        CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) { content() }
     }
 }

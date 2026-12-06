@@ -1,5 +1,8 @@
 package com.aiyu.relay.feature.onboarding
 
+import com.aiyu.relay.core.designsystem.motion.SharedKeys
+import com.aiyu.relay.core.designsystem.motion.relaySharedBounds
+import com.aiyu.relay.core.designsystem.motion.relaySharedElement
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -100,6 +103,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                     Button(
                         onClick = { if (permissions.isEmpty()) onDone() else ask.launch(permissions.toTypedArray()) },
                         modifier = Modifier
+                            .relaySharedBounds(SharedKeys.ADD, MaterialTheme.shapes.extraLarge, scaleContent = true)
                             .widthIn(max = Dimens.maxContent)
                             .fillMaxWidth()
                             .height(Dimens.buttonHeight),
@@ -119,7 +123,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(Dimens.lg))
-                ShapeIcon(painter = relayMark(), size = Dimens.hero, container = cs.primaryContainer, tint = cs.primary)
+                ShapeIcon(painter = relayMark(), modifier = Modifier.relaySharedElement(SharedKeys.BRAND), size = Dimens.hero, container = cs.primaryContainer, tint = cs.primary)
                 Spacer(Modifier.height(Dimens.xl))
                 Text(
                     stringResource(S.string.onboarding_title),

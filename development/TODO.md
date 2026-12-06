@@ -86,6 +86,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Commands page on desktop, `cmd.list` / `cmd.run`, Run commands screen on Android, Lock
 
 ## M7: MVP polish and checks
+- [x] Android shared-element transitions: onboarding to Your devices, FAB and gear container transforms, pairing option cards (emulator-recorded at 1x and 3x)
 - [ ] Permission chips and fix-it cards everywhere
 - [ ] Reduced motion, accessibility, narrow screen and large font passes
 - [ ] Manual MVP checklist (`14-build-test-release.md` §3) on a real phone and a Linux laptop

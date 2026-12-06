@@ -1,5 +1,8 @@
 package com.aiyu.relay.feature.pairing
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import com.aiyu.relay.core.designsystem.motion.SharedKeys
+import com.aiyu.relay.core.designsystem.motion.relaySharedBounds
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -111,6 +114,8 @@ fun PairingRoute(offer: PairOffer?, onClose: (paired: Boolean) -> Unit, vm: Pair
     val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     BackHandler { if (!vm.back()) onClose(vm.step is Step.Done) }
     AnimatedContent(vm.step, transitionSpec = { fadeIn(enter) togetherWith fadeOut(exit) }, contentKey = { it::class }, label = "pairing") { s ->
+        // Steps morph from the option that opened them; the nav scope still drives the FAB-to-screen morph.
+        val step: AnimatedVisibilityScope = this
         when (s) {
             Step.Add -> AddScreen(
                 nearby = nearby,
@@ -119,9 +124,16 @@ fun PairingRoute(offer: PairOffer?, onClose: (paired: Boolean) -> Unit, vm: Pair
                 onBack = { onClose(false) },
                 onScan = { vm.go(Step.Scan) },
                 onCode = { vm.go(Step.Code(it)) },
+                step = step,
             )
-            Step.Scan -> ScanScreen(onBack = { vm.back() }, onCode = { vm.go(Step.Code(null)) }, onFound = vm::pair)
+            Step.Scan -> ScanScreen(
+                onBack = { vm.back() },
+                onCode = { vm.go(Step.Code(null)) },
+                onFound = vm::pair,
+                modifier = Modifier.relaySharedBounds(SharedKeys.SCAN, visibility = step),
+            )
             is Step.Code -> CodeScreen(
+                modifier = Modifier.relaySharedBounds(SharedKeys.CODE, visibility = step),
                 chosen = s.target,
                 nearby = nearby,
                 defaultAddress = vm.defaultManualAddress,
@@ -175,11 +187,12 @@ private fun AddScreen(
     onBack: () -> Unit,
     onScan: () -> Unit,
     onCode: (PairTarget?) -> Unit,
+    step: AnimatedVisibilityScope,
 ) {
     val cs = MaterialTheme.colorScheme
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
+        modifier = Modifier.relaySharedBounds(SharedKeys.ADD).nestedScroll(behavior.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(S.string.pair_title)) },
@@ -199,8 +212,8 @@ private fun AddScreen(
         ) {
             Text(stringResource(S.string.pair_intro), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
             Spacer(Modifier.height(Dimens.xs))
-            Option(Icons.Rounded.QrCodeScanner, cs.primaryContainer, cs.onPrimaryContainer, stringResource(S.string.pair_scan), stringResource(S.string.pair_scan_detail), big = true, onClick = onScan)
-            Option(Icons.Rounded.Keyboard, cs.tertiaryContainer, cs.onTertiaryContainer, stringResource(S.string.pair_enter), stringResource(S.string.pair_enter_detail), big = false) { onCode(null) }
+            Option(Icons.Rounded.QrCodeScanner, cs.primaryContainer, cs.onPrimaryContainer, stringResource(S.string.pair_scan), stringResource(S.string.pair_scan_detail), big = true, modifier = Modifier.relaySharedBounds(SharedKeys.SCAN, MaterialTheme.shapes.extraLarge, step, scaleContent = true), onClick = onScan)
+            Option(Icons.Rounded.Keyboard, cs.tertiaryContainer, cs.onTertiaryContainer, stringResource(S.string.pair_enter), stringResource(S.string.pair_enter_detail), big = false, modifier = Modifier.relaySharedBounds(SharedKeys.CODE, MaterialTheme.shapes.extraLarge, step, scaleContent = true)) { onCode(null) }
             Row(Modifier.padding(top = Dimens.lg, start = Dimens.xs), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(S.string.pair_nearby), style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
                 if (localNetworkPermitted) LoadingIndicator(Modifier.size(Dimens.xxl))
@@ -252,12 +265,12 @@ private fun LocalNetworkFixItRow(onAllow: () -> Unit) {
 }
 
 @Composable
-private fun Option(icon: ImageVector, container: androidx.compose.ui.graphics.Color, tint: androidx.compose.ui.graphics.Color, title: String, detail: String, big: Boolean, onClick: () -> Unit) {
+private fun Option(icon: ImageVector, container: androidx.compose.ui.graphics.Color, tint: androidx.compose.ui.graphics.Color, title: String, detail: String, big: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.extraLarge,
         color = if (big) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(if (big) Dimens.xl else Dimens.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.lg)) {
             ShapeIcon(icon, size = if (big) Dimens.iconContainerLarge else Dimens.iconContainer - Dimens.sm, container = container, tint = tint)
@@ -272,6 +285,7 @@ private fun Option(icon: ImageVector, container: androidx.compose.ui.graphics.Co
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CodeScreen(
+    modifier: Modifier,
     chosen: PairTarget?,
     nearby: List<PairTarget>,
     defaultAddress: String,
@@ -284,6 +298,7 @@ private fun CodeScreen(
     var address by rememberSaveable { mutableStateOf(defaultAddress) }
     val ready = normaliseCode(code).length == CODE_LENGTH && (target != null || address.isNotBlank())
     Scaffold(
+        modifier = modifier,
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(S.string.pair_code_title)) },

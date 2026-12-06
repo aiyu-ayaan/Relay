@@ -59,13 +59,18 @@ Worth's shape scale applies. Relay-specific:
 ## 4. Motion
 
 Android: `MaterialExpressiveTheme(motionScheme = MotionScheme.expressive())`; specs from `MaterialTheme.motionScheme`
-only, never ad-hoc tweens (Worth rule).
+only, never ad-hoc tweens (Worth rule). Shared elements go through `:core:designsystem` `motion/Shared.kt`
+(`relaySharedBounds`, `relaySharedElement`, `SharedKeys`); `:app` owns the `SharedTransitionLayout`. Bounds use
+`slowSpatialSpec` for screen-sized containers, cross-fades `defaultEffectsSpec`.
 
 | Interaction | Spec |
 |---|---|
 | Device connects | Status pill morphs (outline to filled) with `fastSpatialSpec`; icon container shape morphs once |
 | Searching | `LoadingIndicator` (expressive) inside the device icon container |
-| Card to device detail | Container transform with `sharedBounds` (Worth `SharedKeys` helpers) |
+| Onboarding to Your devices | Brand mark `sharedElement` (`SharedKeys.BRAND`); Get started morphs into the Add a computer FAB (`ADD`) |
+| FAB to Add a computer, gear to Settings | Container transform, `sharedBounds` (`ADD`, `SETTINGS`); screens remeasure, controls scale |
+| Scan QR / Enter code card to its step | Container transform inside the pairing `AnimatedContent` (`SCAN`, `CODE`) |
+| Card to device detail | Plain bottom sheet: `ModalBottomSheet` draws in its own window, shared bounds cannot reach it |
 | Transfer progress | `LinearWavyProgressIndicator` |
 | Pairing success | Fingerprint chips stagger in, 30 ms apart |
 | Incoming call (desktop toast) | Slides up 24 px and fades in over 200 ms; ring pulse on the avatar |

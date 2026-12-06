@@ -1,5 +1,9 @@
 package com.aiyu.relay.feature.devices
 
+import androidx.compose.foundation.shape.CircleShape
+import com.aiyu.relay.core.designsystem.motion.SharedKeys
+import com.aiyu.relay.core.designsystem.motion.relaySharedBounds
+import com.aiyu.relay.core.designsystem.motion.relaySharedElement
 import android.os.Build
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -117,7 +121,7 @@ fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, vm: DevicesViewMode
                 title = { Text(stringResource(S.string.devices_title)) },
                 actions = {
                     val settingsDesc = stringResource(S.string.action_settings)
-                    IconButton(onClick = onSettings, modifier = Modifier.semantics { contentDescription = settingsDesc }) {
+                    IconButton(onClick = onSettings, modifier = Modifier.relaySharedBounds(SharedKeys.SETTINGS, CircleShape, scaleContent = true).semantics { contentDescription = settingsDesc }) {
                         Icon(Icons.Rounded.Settings, contentDescription = null)
                     }
                 },
@@ -129,7 +133,7 @@ fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, vm: DevicesViewMode
                 val addDesc = stringResource(S.string.devices_add)
                 ExtendedFloatingActionButton(
                     onClick = onAdd,
-                    modifier = Modifier.semantics { contentDescription = addDesc },
+                    modifier = Modifier.relaySharedBounds(SharedKeys.ADD, MaterialTheme.shapes.large, scaleContent = true).semantics { contentDescription = addDesc },
                     icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                     text = { Text(addDesc) },
                 )
@@ -339,7 +343,7 @@ private fun Empty(modifier: Modifier, onAdd: () -> Unit) {
                 .padding(Dimens.xxl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ShapeIcon(painter = relayMark(), size = Dimens.hero, container = cs.primaryContainer, tint = cs.primary)
+            ShapeIcon(painter = relayMark(), modifier = Modifier.relaySharedElement(SharedKeys.BRAND), size = Dimens.hero, container = cs.primaryContainer, tint = cs.primary)
             Spacer(Modifier.height(Dimens.xxl))
             Text(stringResource(S.string.devices_empty_title), style = MaterialTheme.typography.headlineMediumEmphasized, textAlign = TextAlign.Center)
             Spacer(Modifier.height(Dimens.md))
@@ -348,7 +352,7 @@ private fun Empty(modifier: Modifier, onAdd: () -> Unit) {
             val addDesc = stringResource(S.string.devices_add)
             ExtendedFloatingActionButton(
                 onClick = onAdd,
-                modifier = Modifier.semantics { contentDescription = addDesc },
+                modifier = Modifier.relaySharedBounds(SharedKeys.ADD, MaterialTheme.shapes.large, scaleContent = true).semantics { contentDescription = addDesc },
                 icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                 text = { Text(addDesc) },
             )
