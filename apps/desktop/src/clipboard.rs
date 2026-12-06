@@ -50,7 +50,11 @@ pub fn watch(on_change: impl Fn(String) + Send + 'static) {
             }
             if let Err(e) = wait_loop(&|secret| {
                 // A password manager marked this copy as secret: it stays on this computer.
+                // Remember it, so a clipboard manager re-owning the same text unhinted is not sent either.
                 if secret {
+                    if let Some(t) = read() {
+                        *LAST.lock().unwrap() = t;
+                    }
                     return;
                 }
                 if let Some(t) = changed() {
@@ -101,18 +105,29 @@ fn wait_loop(tick: &dyn Fn(bool)) -> Result<(), Box<dyn std::error::Error>> {
     )?;
     conn.xfixes_select_selection_input(root, clipboard, SelectionEventMask::SET_SELECTION_OWNER)?;
     conn.flush()?;
+    // A newer copy seen while waiting on the owner: check that one instead.
+    let mut next: Option<u32> = None;
     loop {
-        let Event::XfixesSelectionNotify(e) = conn.wait_for_event()? else {
-            continue;
+        let time = match next.take() {
+            Some(t) => t,
+            None => match conn.wait_for_event()? {
+                Event::XfixesSelectionNotify(e) => e.selection_timestamp,
+                _ => continue,
+            },
         };
-        conn.convert_selection(win, clipboard, targets, prop, e.selection_timestamp)?;
+        conn.convert_selection(win, clipboard, targets, prop, time)?;
         conn.flush()?;
         // The owner answers with SelectionNotify; give up on a silent owner after 300 ms.
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(300);
         let mut secret = false;
         while std::time::Instant::now() < deadline {
             match conn.poll_for_event()? {
-                Some(Event::SelectionNotify(n)) if n.requestor == win => {
+                Some(Event::XfixesSelectionNotify(e)) => {
+                    next = Some(e.selection_timestamp);
+                    break;
+                }
+                // `time` tells this answer from a late one to an earlier request.
+                Some(Event::SelectionNotify(n)) if n.requestor == win && n.time == time => {
                     if n.property == prop {
                         let r = conn
                             .get_property(true, win, prop, AtomEnum::ATOM, 0, 1024)?
@@ -124,6 +139,9 @@ fn wait_loop(tick: &dyn Fn(bool)) -> Result<(), Box<dyn std::error::Error>> {
                 Some(_) => {}
                 None => std::thread::sleep(std::time::Duration::from_millis(5)),
             }
+        }
+        if next.is_some() {
+            continue;
         }
         tick(secret);
     }

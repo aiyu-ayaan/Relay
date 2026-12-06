@@ -103,7 +103,9 @@ desktop through the Quick Settings tile, and the desktop snack "Copied text from
 
 Password-manager hints are honoured: a copy whose owner offers `x-kde-passwordManagerHint` (X11, KeePassXC and
 KWallet) or `ExcludeClipboardContentFromMonitorProcessing` (Windows) stays on the computer. Verified on X11 with a
-test owner that offers the hint (hinted copies did not reach the phone, plain ones did); Windows untested. Any other
+test owner that offers the hint (hinted copies did not reach the phone, plain ones did; the same text re-owned
+without the hint, as a clipboard manager does, is not sent; a secret copy landing while an earlier owner is still
+being asked is checked instead of the earlier one); Windows untested. Any other
 desktop app that writes the clipboard (a terminal status line did during testing) still reaches the phone.
 
 ## Regression pass, 2026-12-06 (API 37 emulator + Linux desktop, `63457d1`)
@@ -126,3 +128,7 @@ expanded shade: tap by label through `uiautomator dump`, not by fixed coordinate
 - Release builds are signed with the debug key until M7 (marked `shortcut:` in `app/build.gradle.kts`).
 - Minor UI note: on fresh Android onboarding (`1080x2400`), the battery-exemption card's "Allow" button sits right at
   the bottom scroll fold (reachable by scrolling).
+
+Swarm worktree note: the notification allow list came from the Gemini worktree `swarm-notif-allowlist-dbd34feb`.
+Exporting its patch ran `git add -N . && git reset -q` there, which unstaged anything the swarm had staged; its
+working tree is unchanged. Next time read it with `git diff` and `git ls-files --others` only.
