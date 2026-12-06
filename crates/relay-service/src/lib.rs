@@ -6,6 +6,7 @@ pub mod autostart;
 mod sleep;
 
 use std::collections::HashMap;
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4, SocketAddrV6};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -14,6 +15,7 @@ use anyhow::{Context, Result};
 use relay_feature::Feature;
 use relay_link::{Link, LinkEvent, Snapshot};
 use relay_store::Store;
+use socket2::{Domain, Protocol, SockAddr, Socket, Type};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 pub use relay_link::{DeviceView, PAIRING_TTL, PairingView};
@@ -36,6 +38,8 @@ pub enum UiCommand {
     Reannounce,
     /// System resumed from sleep: re-announce mDNS and probe live links.
     Wake,
+    /// Retry starting the service after a fatal error; no-op when running.
+    Retry,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,9 +87,10 @@ pub enum ServiceEvent {
     PingFailed {
         name: String,
     },
-    /// The service cannot run; `code` is one of `port_in_use`, `keychain`, `store`.
+    /// The service cannot run; `code` is one of `port_in_use`, `keychain`, `store`, `tls`, `server`.
     Fatal {
         code: &'static str,
+        port: u16,
         detail: String,
     },
 }
@@ -103,15 +108,56 @@ fn features() -> Vec<Arc<dyn Feature>> {
     vec![Arc::new(relay_feature_battery::Battery)]
 }
 
+/// Handle to the running service thread; shuts down the listener and mDNS cleanly.
+pub struct ServiceHandle {
+    tx: Option<UnboundedSender<UiCommand>>,
+    shutdown_tx: tokio::sync::watch::Sender<bool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl ServiceHandle {
+    pub fn sender(&self) -> UnboundedSender<UiCommand> {
+        self.tx
+            .as_ref()
+            .expect("service sender requested after shutdown")
+            .clone()
+    }
+
+    pub fn shutdown(mut self) {
+        self.shutdown_inner();
+    }
+
+    fn shutdown_inner(&mut self) {
+        let _ = self.shutdown_tx.send(true);
+        self.tx.take();
+        if let Some(thread) = self.thread.take() {
+            let (done_tx, done_rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = thread.join();
+                let _ = done_tx.send(());
+            });
+            if done_rx.recv_timeout(Duration::from_secs(2)).is_err() {
+                tracing::warn!("relay-service thread did not exit within 2s");
+            }
+        }
+    }
+}
+
+impl Drop for ServiceHandle {
+    fn drop(&mut self) {
+        if self.thread.is_some() {
+            self.shutdown_inner();
+        }
+    }
+}
+
 /// Starts the service on its own thread and runtime. `emit` runs on the
 /// service thread; the UI hops to its own thread itself.
-pub fn spawn(
-    cfg: Config,
-    emit: impl Fn(ServiceEvent) + Send + Sync + 'static,
-) -> UnboundedSender<UiCommand> {
+pub fn spawn(cfg: Config, emit: impl Fn(ServiceEvent) + Send + Sync + 'static) -> ServiceHandle {
     let (tx, mut rx) = unbounded_channel::<UiCommand>();
+    let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
     let self_tx = tx.clone();
-    std::thread::Builder::new()
+    let thread = std::thread::Builder::new()
         .name("relay-service".into())
         .spawn(move || {
             // Two workers are plenty for a handful of phones and keep idle cost low.
@@ -121,24 +167,136 @@ pub fn spawn(
                 .build()
                 .expect("tokio runtime");
             rt.block_on(async move {
-                if let Err((code, e)) = run(cfg, self_tx, &mut rx, &emit).await {
-                    emit(ServiceEvent::Fatal {
-                        code,
-                        detail: format!("{e:#}"),
-                    });
+                sleep::spawn(self_tx.clone());
+                loop {
+                    if *shutdown_rx.borrow() {
+                        break;
+                    }
+                    match run(&cfg, self_tx.clone(), &mut rx, &mut shutdown_rx, &emit).await {
+                        Ok(()) => break,
+                        Err((code, e)) => {
+                            emit(ServiceEvent::Fatal {
+                                code,
+                                port: cfg.port,
+                                detail: format!("{e:#}"),
+                            });
+                            if !wait_for_retry(&mut rx, &mut shutdown_rx).await {
+                                break;
+                            }
+                        }
+                    }
                 }
             });
         })
         .expect("spawn service thread");
-    tx
+    ServiceHandle {
+        tx: Some(tx),
+        shutdown_tx,
+        thread: Some(thread),
+    }
 }
 
 type Fail = (&'static str, anyhow::Error);
 
+async fn wait_for_retry(
+    rx: &mut UnboundedReceiver<UiCommand>,
+    shutdown_rx: &mut tokio::sync::watch::Receiver<bool>,
+) -> bool {
+    loop {
+        if *shutdown_rx.borrow() {
+            return false;
+        }
+        tokio::select! {
+            cmd = rx.recv() => match cmd {
+                Some(UiCommand::Retry) => return true,
+                Some(_) => continue,
+                None => return false,
+            },
+            res = shutdown_rx.changed() => {
+                if res.is_err() || *shutdown_rx.borrow() {
+                    return false;
+                }
+            }
+        }
+    }
+}
+
+fn is_addr_family_unsupported(err: &std::io::Error) -> bool {
+    if err.kind() == std::io::ErrorKind::Unsupported {
+        return true;
+    }
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    let unsupported_codes: &[i32] = &[97, 93]; // EAFNOSUPPORT, EPROTONOSUPPORT
+    #[cfg(target_os = "macos")]
+    let unsupported_codes: &[i32] = &[47, 43]; // EAFNOSUPPORT, EPROTONOSUPPORT
+    #[cfg(windows)]
+    let unsupported_codes: &[i32] = &[10047, 10043]; // WSAEAFNOSUPPORT, WSAEPROTONOSUPPORT
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        windows
+    )))]
+    let unsupported_codes: &[i32] = &[];
+
+    err.raw_os_error()
+        .is_some_and(|code| unsupported_codes.contains(&code))
+}
+
+fn bind_v6_dual_stack(port: u16) -> std::io::Result<std::net::TcpListener> {
+    let socket = Socket::new(Domain::IPV6, Type::STREAM, Some(Protocol::TCP))?;
+    socket.set_only_v6(false)?;
+    #[cfg(unix)]
+    socket.set_reuse_address(true)?;
+    let addr = SocketAddr::V6(SocketAddrV6::new(Ipv6Addr::UNSPECIFIED, port, 0, 0));
+    socket.bind(&SockAddr::from(addr))?;
+    socket.listen(128)?;
+    socket.set_nonblocking(true)?;
+    Ok(socket.into())
+}
+
+fn bind_v4_only(port: u16) -> std::io::Result<std::net::TcpListener> {
+    let socket = Socket::new(Domain::IPV4, Type::STREAM, Some(Protocol::TCP))?;
+    #[cfg(unix)]
+    socket.set_reuse_address(true)?;
+    let addr = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, port));
+    socket.bind(&SockAddr::from(addr))?;
+    socket.listen(128)?;
+    socket.set_nonblocking(true)?;
+    Ok(socket.into())
+}
+
+fn bind_dual_stack_once(port: u16) -> std::io::Result<tokio::net::TcpListener> {
+    let std_listener = match bind_v6_dual_stack(port) {
+        Ok(l) => l,
+        Err(e) if is_addr_family_unsupported(&e) => {
+            tracing::debug!("IPv6 unavailable ({e}); falling back to IPv4");
+            bind_v4_only(port)?
+        }
+        Err(e) => return Err(e),
+    };
+    tokio::net::TcpListener::from_std(std_listener)
+}
+
+async fn bind_dual_stack(port: u16) -> std::io::Result<tokio::net::TcpListener> {
+    const MAX_ATTEMPTS: usize = 6;
+    for attempt in 1..=MAX_ATTEMPTS {
+        match bind_dual_stack_once(port) {
+            Ok(listener) => return Ok(listener),
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse && attempt < MAX_ATTEMPTS => {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!()
+}
+
 async fn run(
-    cfg: Config,
+    cfg: &Config,
     self_tx: UnboundedSender<UiCommand>,
     rx: &mut UnboundedReceiver<UiCommand>,
+    shutdown_rx: &mut tokio::sync::watch::Receiver<bool>,
     emit: &(impl Fn(ServiceEvent) + Send + Sync),
 ) -> std::result::Result<(), Fail> {
     let store = Arc::new(
@@ -189,7 +347,8 @@ async fn run(
     let link = Link::new(store, cfg.port, name, features(), ev_tx)
         .context("identity")
         .map_err(|e| ("keychain", e))?;
-    let listener = tokio::net::TcpListener::bind(("0.0.0.0", cfg.port))
+    let tls = relay_link::tls_acceptor().map_err(|e| ("tls", e))?;
+    let listener = bind_dual_stack(cfg.port)
         .await
         .map_err(|e| ("port_in_use", e.into()))?;
     tracing::info!(
@@ -197,8 +356,11 @@ async fn run(
         cfg.port,
         cfg.data_dir.display()
     );
-    tokio::spawn(link.clone().serve(listener));
-    sleep::spawn(self_tx.clone());
+    let mut server_handle = tokio::spawn(link.clone().serve_with_shutdown(
+        listener,
+        tls,
+        shutdown_rx.clone(),
+    ));
     emit(ServiceEvent::Ready { port: cfg.port });
 
     let mut battery: HashMap<String, BatteryState> = HashMap::new();
@@ -220,7 +382,10 @@ async fn run(
         let need_tick = pairing_shown || !pending_pings.is_empty();
         tokio::select! {
             cmd = rx.recv() => {
-                let Some(cmd) = cmd else { return Ok(()) };
+                let Some(cmd) = cmd else {
+                    let _ = server_handle.await;
+                    return Ok(());
+                };
                 let r: Result<()> = match cmd {
                     UiCommand::StartPairing => { link.start_pairing(); Ok(()) }
                     UiCommand::CancelPairing => { link.cancel_pairing(); Ok(()) }
@@ -287,6 +452,7 @@ async fn run(
                         });
                         Ok(())
                     }
+                    UiCommand::Retry => Ok(()),
                 };
                 if let Err(e) = r {
                     tracing::warn!("command failed: {e:#}");
@@ -340,6 +506,170 @@ async fn run(
                     }
                 }
             }
+            res = &mut server_handle => {
+                if *shutdown_rx.borrow() {
+                    return Ok(());
+                }
+                let detail = match res {
+                    Ok(Ok(())) => anyhow::anyhow!("server exited unexpectedly"),
+                    Ok(Err(e)) => e,
+                    Err(e) => anyhow::anyhow!("server task failed: {e}"),
+                };
+                return Err(("server", detail));
+            }
+            res = shutdown_rx.changed() => {
+                if res.is_err() || *shutdown_rx.borrow() {
+                    let _ = server_handle.await;
+                    return Ok(());
+                }
+            }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(prefix: &str) -> Self {
+            static COUNTER: AtomicU64 = AtomicU64::new(1);
+            let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!("{prefix}-{}-{n}", std::process::id()));
+            std::fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[tokio::test]
+    async fn dual_stack_bind_serves_ipv4_and_ipv6_loopback() {
+        let listener = bind_dual_stack(0).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let accept_task = tokio::spawn(async move {
+            let _ = listener.accept().await.unwrap();
+            if tokio::net::TcpListener::bind("[::1]:0").await.is_ok() {
+                let _ = listener.accept().await.unwrap();
+            }
+        });
+
+        let v4 = tokio::net::TcpStream::connect(("127.0.0.1", port)).await;
+        assert!(v4.is_ok(), "127.0.0.1 connect failed: {v4:?}");
+
+        if tokio::net::TcpListener::bind("[::1]:0").await.is_ok() {
+            let v6 = tokio::net::TcpStream::connect(("::1", port)).await;
+            assert!(v6.is_ok(), "[::1] connect failed: {v6:?}");
+        }
+
+        accept_task.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn port_in_use_recovers_on_retry() {
+        let blocker = bind_dual_stack(0).await.unwrap();
+        let port = blocker.local_addr().unwrap().port();
+        let dir = TempDir::new("relay-service-retry");
+        let (ev_tx, mut ev_rx) = tokio::sync::mpsc::unbounded_channel();
+
+        let handle = spawn(
+            Config {
+                dev: true,
+                port,
+                data_dir: dir.path().to_path_buf(),
+                use_keychain: false,
+                host_name: "TestPC".into(),
+            },
+            move |ev| {
+                let _ = ev_tx.send(ev);
+            },
+        );
+
+        let fatal = loop {
+            let ev = tokio::time::timeout(Duration::from_secs(5), ev_rx.recv())
+                .await
+                .expect("timed out waiting for Fatal")
+                .expect("event channel closed");
+            if let ServiceEvent::Fatal {
+                code,
+                port: p,
+                detail,
+            } = ev
+            {
+                break (code, p, detail);
+            }
+        };
+        assert_eq!(fatal.0, "port_in_use");
+        assert_eq!(fatal.1, port);
+
+        drop(blocker);
+        handle.sender().send(UiCommand::Retry).unwrap();
+
+        let ready_port = loop {
+            let ev = tokio::time::timeout(Duration::from_secs(5), ev_rx.recv())
+                .await
+                .expect("timed out waiting for Ready")
+                .expect("event channel closed");
+            if let ServiceEvent::Ready { port: p } = ev {
+                break p;
+            }
+        };
+        assert_eq!(ready_port, port);
+
+        handle.shutdown();
+    }
+
+    #[tokio::test]
+    async fn shutdown_releases_port_immediately() {
+        let probe = bind_dual_stack(0).await.unwrap();
+        let port = probe.local_addr().unwrap().port();
+        drop(probe);
+
+        let dir = TempDir::new("relay-service-shutdown");
+        let (ev_tx, mut ev_rx) = tokio::sync::mpsc::unbounded_channel();
+
+        let handle = spawn(
+            Config {
+                dev: true,
+                port,
+                data_dir: dir.path().to_path_buf(),
+                use_keychain: false,
+                host_name: "TestPC".into(),
+            },
+            move |ev| {
+                let _ = ev_tx.send(ev);
+            },
+        );
+
+        loop {
+            let ev = tokio::time::timeout(Duration::from_secs(5), ev_rx.recv())
+                .await
+                .expect("timed out waiting for Ready")
+                .expect("event channel closed");
+            if let ServiceEvent::Ready { port: p } = ev {
+                assert_eq!(p, port);
+                break;
+            }
+        }
+
+        handle.shutdown();
+
+        // Port must be immediately rebindable with no retry sleep.
+        let rebound = bind_dual_stack_once(port);
+        assert!(
+            rebound.is_ok(),
+            "port still held after shutdown: {rebound:?}"
+        );
     }
 }

@@ -14,7 +14,6 @@ mod qr;
 
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::Duration;
 
 use relay_service::{Config, ServiceEvent, UiCommand};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -92,10 +91,11 @@ fn main() {
     let p = profile();
 
     // A second launch focuses the running window and exits.
-    let Some(focus_rx) = instance::claim(p.dev) else {
+    let Some(mut instance_guard) = instance::claim(p.dev) else {
         tracing::info!("Relay is already running; asked it to show its window");
         return;
     };
+    let focus_rx = instance_guard.take_focus_rx();
 
     let window = AppWindow::new().expect("create window");
     let tray = RelayTray::new().expect("create tray");
@@ -104,19 +104,23 @@ fn main() {
         Ok("dark") => Some(2),
         _ => None,
     };
+    let host = host_name();
     window.set_theme_override(env_theme.unwrap_or(0));
+    window.set_host_name(host.clone().into());
+    window.set_port(p.port as i32);
+    tray.set_port(p.port as i32);
     let devices = Rc::new(VecModel::<DeviceRow>::default());
     window.set_devices(ModelRc::from(devices.clone()));
 
     let weak = window.as_weak();
     let tray_weak = tray.as_weak();
-    let cmd = relay_service::spawn(
+    let service = relay_service::spawn(
         Config {
             dev: p.dev,
             port: p.port,
             data_dir: p.data_dir.clone(),
             use_keychain: std::env::var("RELAY_NO_KEYCHAIN").is_err(),
-            host_name: host_name(),
+            host_name: host,
         },
         move |ev| {
             let (w, t) = (weak.clone(), tray_weak.clone());
@@ -127,6 +131,7 @@ fn main() {
             });
         },
     );
+    let cmd = service.sender();
 
     {
         let c = cmd.clone();
@@ -176,6 +181,10 @@ fn main() {
             }
             let _ = c.send(UiCommand::SetTheme(int_to_theme(mode).into()));
         });
+        let c = cmd.clone();
+        window.on_retry_backend(move || {
+            let _ = c.send(UiCommand::Retry);
+        });
     }
     {
         let w = window.as_weak();
@@ -204,13 +213,15 @@ fn main() {
     }
 
     // Focus requests from a second launch arrive on a plain thread.
-    let w = window.as_weak();
-    std::thread::spawn(move || {
-        while focus_rx.recv().is_ok() {
-            let w = w.clone();
-            let _ = slint::invoke_from_event_loop(move || show(&w));
-        }
-    });
+    if let Some(focus_rx) = focus_rx {
+        let w = window.as_weak();
+        std::thread::spawn(move || {
+            while focus_rx.recv().is_ok() {
+                let w = w.clone();
+                let _ = slint::invoke_from_event_loop(move || show(&w));
+            }
+        });
+    }
 
     // Without a StatusNotifierItem host (stock GNOME) there is no tray to come back
     // from, so the window is the app: closing it quits, and --hidden is ignored.
@@ -228,7 +239,10 @@ fn main() {
     // Closing the window hides it; the tray keeps Relay running until Quit.
     slint::run_event_loop_until_quit().expect("event loop");
     drop(cmd);
-    std::thread::sleep(Duration::from_millis(50));
+    drop(tray);
+    drop(window);
+    service.shutdown();
+    drop(instance_guard);
 }
 
 #[cfg(target_os = "linux")]
@@ -259,7 +273,15 @@ fn show(w: &slint::Weak<AppWindow>) {
 
 fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i32>) {
     match ev {
-        ServiceEvent::Ready { port } => w.set_port(port as i32),
+        ServiceEvent::Ready { port } => {
+            w.set_port(port as i32);
+            w.set_backend_listening(true);
+            w.set_backend_error_code(SharedString::new());
+            w.set_backend_error_detail(SharedString::new());
+            tray.set_port(port as i32);
+            tray.set_backend_listening(true);
+            tray.set_backend_error_code(SharedString::new());
+        }
         ServiceEvent::Settings { autostart, theme } => {
             w.set_autostart(autostart);
             let mode = theme_to_int(&theme);
@@ -326,6 +348,8 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
                 None => w.set_pairing_code(SharedString::new()),
             }
             let online: Vec<_> = s.devices.iter().filter(|d| d.online).collect();
+            w.set_online_count(online.len() as i32);
+            tray.set_port(s.port as i32);
             tray.set_enabled(s.enabled);
             tray.set_toggle_checked(s.enabled);
             tray.set_connected(s.enabled && !online.is_empty());
@@ -386,10 +410,17 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
         ServiceEvent::PingFailed { name } => {
             w.invoke_snack("ping_failed".into(), name.into(), 0);
         }
-        ServiceEvent::Fatal { code, detail } => {
-            tracing::error!("{code}: {detail}");
+        ServiceEvent::Fatal { code, port, detail } => {
+            tracing::error!("{code} (port {port}): {detail}");
+            w.set_port(port as i32);
+            w.set_backend_listening(false);
+            w.set_backend_error_code(code.into());
+            w.set_backend_error_detail(detail.clone().into());
+            tray.set_port(port as i32);
+            tray.set_backend_listening(false);
+            tray.set_backend_error_code(code.into());
             let _ = w.show();
-            w.invoke_snack(code.into(), detail.into(), w.get_port());
+            w.invoke_snack(code.into(), detail.into(), port as i32);
         }
     }
 }

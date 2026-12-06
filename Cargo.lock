@@ -4459,6 +4459,7 @@ dependencies = [
  "relay-link",
  "relay-store",
  "serde_json",
+ "socket2 0.6.5",
  "tokio",
  "tracing",
  "windows-sys 0.61.2",

@@ -22,6 +22,7 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 pub use discovery::lan_addresses;
 pub use pairing::{MAX_FAILURES, TTL as PAIRING_TTL};
+pub use tls::acceptor as tls_acceptor;
 
 /// What the link tells the service. Data only: the UI owns the words.
 #[derive(Debug, Clone, PartialEq)]
@@ -144,10 +145,36 @@ impl Link {
 
     /// Serve phones on `listener` until the process ends.
     pub async fn serve(self: Arc<Self>, listener: tokio::net::TcpListener) -> anyhow::Result<()> {
+        let tls = tls::acceptor()?;
+        let (_tx, rx) = tokio::sync::watch::channel(false);
+        self.serve_with_shutdown(listener, tls, rx).await
+    }
+
+    /// Serve phones on `listener` until `shutdown` becomes `true`, then withdraw mDNS and close connections.
+    pub async fn serve_with_shutdown(
+        self: Arc<Self>,
+        listener: tokio::net::TcpListener,
+        tls: tokio_rustls::TlsAcceptor,
+        shutdown: tokio::sync::watch::Receiver<bool>,
+    ) -> anyhow::Result<()> {
         if self.enabled() {
             self.advertise();
         }
-        server::serve(self, listener).await
+        let res = server::serve_with_shutdown(self.clone(), listener, tls, shutdown).await;
+        self.shutdown();
+        res
+    }
+
+    /// Withdraw mDNS advertising, cancel active pairing, and close connected links cleanly.
+    pub fn shutdown(&self) {
+        if let Some(a) = self.advert.lock().unwrap().as_mut() {
+            a.withdraw();
+        }
+        self.cancel_pairing();
+        let conns = std::mem::take(&mut *self.conns.lock().unwrap());
+        for c in conns.into_values() {
+            let _ = c.out.send(Frame::new(t::PAUSED, serde_json::json!({})));
+        }
     }
 
     pub fn name(&self) -> String {

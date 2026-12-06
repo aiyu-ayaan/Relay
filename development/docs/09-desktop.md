@@ -31,9 +31,20 @@ Decision record: D1 in [`12-decisions.md`](12-decisions.md).
   Explorer or autostart does not open a console window.
 - No tray host (stock GNOME without the AppIndicator extension: nobody owns `org.kde.StatusNotifierWatcher` on the
   session bus): the window is the app. `--hidden` still shows it and closing it quits, so Relay never runs unseen.
-- Single instance: a second `relay` focuses the existing window and exits. Linux binds `$XDG_RUNTIME_DIR/relay.sock`
-  (or `relay-dev.sock`); Windows creates a per-user local-only named pipe (`\\.\pipe\aiyu-relay-<user>` or
-  `\\.\pipe\aiyu-relay-dev-<user>` with `PIPE_REJECT_REMOTE_CLIENTS`) and passes `show`.
+- Single instance: a second `relay` focuses the existing window and exits, never failing open. Unix acquires an atomic
+  `File::try_lock()` on `$XDG_RUNTIME_DIR/relay.lock` (or `relay-dev.lock`) before removing any stale socket and binding
+  `relay.sock` (`relay-dev.sock`), retrying the socket briefly on contention; Windows acquires a per-user local-only
+  named mutex (`Local\aiyu-relay-<user>` or `Local\aiyu-relay-dev-<user>`) before creating a
+  `FILE_FLAG_FIRST_PIPE_INSTANCE` local-only named pipe (`\\.\pipe\aiyu-relay-<user>` or
+  `\\.\pipe\aiyu-relay-dev-<user>` with `PIPE_REJECT_REMOTE_CLIENTS`), retrying the pipe on `ERROR_PIPE_BUSY` /
+  `ERROR_FILE_NOT_FOUND` when the mutex already exists. Both platforms hold an RAII `InstanceGuard` until after service
+  shutdown so the lock and IPC endpoint are released only after the listening port closes.
+- Backend socket & graceful shutdown: `relay-service` constructs the TLS acceptor before binding `[::]:<port>` with
+  `IPV6_V6ONLY = false` (dual-stack IPv4+IPv6; `SO_REUSEADDR` on Unix only, retrying briefly on `AddrInUse`, falling back
+  to `0.0.0.0:<port>` only when IPv6 is unsupported). Startup or server errors emit `ServiceEvent::Fatal` with the error
+  code and port and wait for `UiCommand::Retry` or shutdown. On exit, `ServiceHandle::shutdown()` signals the service
+  watch channel, withdraws mDNS, closes the TCP listener and active connections, and joins the service thread
+  (bounded ~2 s wait) before `InstanceGuard` is dropped.
 - Sleep and wake: on logind `PrepareForSleep(false)` (Linux) or a dedicated `HWND_MESSAGE` window on the
   `relay-sleep-watcher` thread handling `WM_POWERBROADCAST` (`PBT_APMRESUMEAUTOMATIC` / `PBT_APMRESUMESUSPEND`,
   deduplicated over a 2 s window) on Windows, re-announce mDNS (filtering Linux virtual prefixes and Windows virtual

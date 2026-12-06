@@ -37,15 +37,45 @@ pub fn router(link: Arc<Link>) -> Router {
 }
 
 /// Serves `wss://` and `https://` on one port; plain connections are not accepted.
+#[cfg(test)]
 pub async fn serve(link: Arc<Link>, listener: tokio::net::TcpListener) -> Result<()> {
     let tls = crate::tls::acceptor()?;
+    let (_tx, rx) = tokio::sync::watch::channel(false);
+    serve_with_shutdown(link, listener, tls, rx).await
+}
+
+/// Serves `wss://` and `https://` until `shutdown` becomes `true` (or its sender drops).
+pub async fn serve_with_shutdown(
+    link: Arc<Link>,
+    listener: tokio::net::TcpListener,
+    tls: tokio_rustls::TlsAcceptor,
+    mut shutdown: tokio::sync::watch::Receiver<bool>,
+) -> Result<()> {
     let router = router(link);
     loop {
-        let (tcp, peer) = match listener.accept().await {
-            Ok(c) => c,
-            Err(e) => {
-                tracing::warn!("accept: {e}");
-                tokio::time::sleep(Duration::from_millis(100)).await;
+        if *shutdown.borrow() {
+            break;
+        }
+        let (tcp, peer) = tokio::select! {
+            res = listener.accept() => match res {
+                Ok(c) => c,
+                Err(e) => {
+                    tracing::warn!("accept: {e}");
+                    tokio::select! {
+                        () = tokio::time::sleep(Duration::from_millis(100)) => continue,
+                        res = shutdown.changed() => {
+                            if res.is_err() || *shutdown.borrow() {
+                                break;
+                            }
+                            continue;
+                        }
+                    }
+                }
+            },
+            res = shutdown.changed() => {
+                if res.is_err() || *shutdown.borrow() {
+                    break;
+                }
                 continue;
             }
         };
@@ -69,6 +99,7 @@ pub async fn serve(link: Arc<Link>, listener: tokio::net::TcpListener) -> Result
             }
         });
     }
+    Ok(())
 }
 
 /// Unauthenticated probe: lets a phone confirm an address is this desktop and

@@ -38,6 +38,7 @@ export global Icons {
     out property <image> info: @image-url("icons/info.svg");
     out property <image> brand: @image-url("icons/brand.svg");
     out property <image> sync: @image-url("icons/sync_alt.svg");
+    out property <image> chevron-right: @image-url("icons/chevron_right.svg");
 }
 
 component PageHeader inherits HorizontalLayout {
@@ -70,7 +71,9 @@ component DeviceCard inherits Rectangle {
     border-radius: Shape.large-increased;
     background: device.online ? Scheme.surface-container : Scheme.surface-container-low;
     border-width: 1px;
-    border-color: device.online ? Scheme.primary.with-alpha(0.22) : Scheme.outline-variant.with-alpha(0.6);
+    border-color: hovered ? Scheme.primary.with-alpha(0.45)
+        : device.online ? Scheme.primary.with-alpha(0.22)
+        : Scheme.outline-variant.with-alpha(0.6);
     animate background, border-color { duration: Motion.medium; }
     accessible-role: groupbox;
     accessible-label: device.name;
@@ -101,7 +104,7 @@ component DeviceCard inherits Rectangle {
             }
             VerticalLayout {
                 horizontal-stretch: 0;
-                alignment: start;
+                alignment: center;
                 StatusPill {
                     text: device.online ? @tr("Connected") : @tr("Offline");
                     positive: device.online;
@@ -153,6 +156,8 @@ component DeviceCard inherits Rectangle {
 
 // The first-run state: no slop illustration, just the mark doing its job.
 component EmptyDevices inherits VerticalLayout {
+    in property <int> port;
+    in property <bool> backend-listening: false;
     callback pair();
     alignment: center;
     spacing: Space.xl;
@@ -189,13 +194,25 @@ component EmptyDevices inherits VerticalLayout {
             }
         }
     }
-    HorizontalLayout {
-        alignment: center;
-        Button {
-            text: @tr("Pair a phone");
-            icon: Icons.qr;
-            has-icon: true;
-            clicked => { pair(); }
+    VerticalLayout {
+        spacing: Space.md;
+        HorizontalLayout {
+            alignment: center;
+            Button {
+                text: @tr("Pair a phone");
+                icon: Icons.qr;
+                has-icon: true;
+                clicked => { pair(); }
+            }
+        }
+        if backend-listening: HorizontalLayout {
+            alignment: center;
+            Chip {
+                icon: Icons.wifi;
+                text: @tr("Listening on port {}", port);
+                container: Scheme.surface-container-high;
+                tint: Scheme.on-surface-variant;
+            }
         }
     }
 }
@@ -203,11 +220,27 @@ component EmptyDevices inherits VerticalLayout {
 export component DevicesPage inherits Rectangle {
     in property <[DeviceRow]> devices;
     in property <string> host-name;
+    in property <int> port;
     in property <bool> enabled;
+    in property <bool> backend-listening: false;
+    in property <string> backend-error-code;
+    in property <string> backend-error-detail;
     callback pair();
     callback ping(string);
     callback request-forget(string, string);
     callback set-enabled(bool);
+    callback retry-backend();
+
+    property <string> error-title: backend-error-code == "port_in_use" ? @tr("Port {} is already in use", port)
+        : backend-error-code == "keychain" ? @tr("System keychain unavailable")
+        : backend-error-code == "store" ? @tr("Data folder unavailable")
+        : backend-error-code == "tls" ? @tr("Security setup failed")
+        : @tr("Network service unavailable");
+    property <string> error-supporting: backend-error-code == "port_in_use" ? @tr("Another app or Relay instance is using port {}. Close it, then retry.", port)
+        : backend-error-code == "keychain" ? @tr("Relay can't read its identity key from the system keychain. Unlock it, then retry.")
+        : backend-error-code == "store" ? @tr("Relay can't open its local database folder. Check permissions, then retry.")
+        : backend-error-code == "tls" ? @tr("Relay couldn't initialize its TLS certificate. Retry or check your data folder.")
+        : @tr("Relay couldn't start listening for phones on the local network. Retry to try again.");
 
     VerticalLayout {
         padding: Space.xxl;
@@ -247,6 +280,49 @@ export component DevicesPage inherits Rectangle {
                         }
                     }
                 }
+                if backend-error-code != "": Rectangle {
+                    border-radius: Shape.large;
+                    background: Scheme.error-container;
+                    accessible-role: groupbox;
+                    accessible-label: error-title;
+                    HorizontalLayout {
+                        padding-left: Space.lg;
+                        padding-right: Space.lg;
+                        padding-top: Space.md;
+                        padding-bottom: Space.md;
+                        spacing: Space.md;
+                        VerticalLayout {
+                            alignment: center;
+                            Icon { source: Icons.info; tint: Scheme.on-error-container; width: 20px; height: 20px; }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: Space.xxs;
+                            Label {
+                                text: error-title;
+                                color: Scheme.on-error-container;
+                                font-size: Type.body-large;
+                                font-weight: Type.semibold;
+                                wrap: word-wrap;
+                            }
+                            Label {
+                                text: error-supporting;
+                                color: Scheme.on-error-container;
+                                font-size: Type.body-medium;
+                                wrap: word-wrap;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Button {
+                                kind: ButtonKind.filled;
+                                text: @tr("Retry");
+                                clicked => { retry-backend(); }
+                            }
+                        }
+                    }
+                }
                 if !enabled: Rectangle {
                     border-radius: Shape.large;
                     background: Scheme.tertiary-container;
@@ -281,6 +357,8 @@ export component DevicesPage inherits Rectangle {
         }
         if devices.length == 0: EmptyDevices {
             vertical-stretch: 1;
+            port: port;
+            backend-listening: backend-listening;
             pair => { root.pair(); }
         }
         if devices.length > 0: ScrollView {
@@ -311,9 +389,12 @@ export component SettingsPage inherits Rectangle {
     in property <bool> enabled;
     in property <bool> autostart;
     in property <int> theme-choice;
+    in property <bool> backend-listening: false;
+    in property <string> backend-error-code;
     callback set-enabled(bool);
     callback set-autostart(bool);
     callback set-theme(int);
+    callback retry-backend();
 
     ScrollView {
         HorizontalLayout {
@@ -376,7 +457,35 @@ export component SettingsPage inherits Rectangle {
                 Label { text: @tr("Advanced"); color: Scheme.primary; font-size: Type.label-large; font-weight: Type.semibold; }
                 VerticalLayout {
                     spacing: Space.xxs;
-                    ListRow { first: true; icon: Icons.wifi; title: @tr("Port {}", port); supporting: addresses == "" ? @tr("No network found") : addresses; }
+                    ListRow {
+                        first: true;
+                        icon: Icons.wifi;
+                        title: @tr("Port {}", port);
+                        supporting: addresses == "" ? @tr("No network found") : addresses;
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: Space.sm;
+                                alignment: center;
+                                VerticalLayout {
+                                    alignment: center;
+                                    StatusPill {
+                                        text: backend-listening ? @tr("Listening")
+                                            : backend-error-code == "" ? @tr("Starting")
+                                            : @tr("Not listening");
+                                        positive: backend-listening;
+                                        error: !backend-listening && backend-error-code != "";
+                                    }
+                                }
+                                if backend-error-code != "": Button {
+                                    kind: ButtonKind.tonal;
+                                    text: @tr("Retry");
+                                    clicked => { retry-backend(); }
+                                }
+                            }
+                        }
+                    }
                     ListRow {
                         last: true;
                         icon: Icons.info;
@@ -397,21 +506,40 @@ export component SoonPage inherits Rectangle {
     VerticalLayout {
         padding: Space.xxl;
         alignment: center;
-        spacing: Space.xl;
         HorizontalLayout {
             alignment: center;
-            ShapeIcon { size: 112px; icon: icon; container: Scheme.tertiary-container; tint: Scheme.on-tertiary-container; }
-        }
-        Label { text: title; horizontal-alignment: center; font-size: Type.headline-small; font-weight: Type.bold; }
-        HorizontalLayout {
-            alignment: center;
-            Label {
-                text: body;
-                horizontal-alignment: center;
-                wrap: word-wrap;
-                color: Scheme.on-surface-variant;
-                font-size: Type.body-large;
-                width: min(460px, root.width - 2 * Space.xxl);
+            Rectangle {
+                width: min(root.width - 2 * Space.xxl, 560px);
+                border-radius: Shape.extra-large;
+                background: Scheme.surface-container-low;
+                border-width: 1px;
+                border-color: Scheme.outline-variant.with-alpha(0.45);
+                VerticalLayout {
+                    padding: Space.xxl;
+                    alignment: center;
+                    spacing: Space.lg;
+                    HorizontalLayout {
+                        alignment: center;
+                        ShapeIcon { size: 112px; icon: icon; container: Scheme.tertiary-container; tint: Scheme.on-tertiary-container; }
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        Chip {
+                            icon: Icons.info;
+                            text: @tr("Planned");
+                            container: Scheme.secondary-container;
+                            tint: Scheme.on-secondary-container;
+                        }
+                    }
+                    Label { text: title; horizontal-alignment: center; font-size: Type.headline-small; font-weight: Type.bold; wrap: word-wrap; }
+                    Label {
+                        text: body;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                        color: Scheme.on-surface-variant;
+                        font-size: Type.body-large;
+                    }
+                }
             }
         }
     }

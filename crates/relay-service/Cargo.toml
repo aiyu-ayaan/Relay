@@ -16,6 +16,7 @@ relay-feature-battery.workspace = true
 anyhow.workspace = true
 dirs = "6"
 serde_json.workspace = true
+socket2 = "0.6"
 tokio.workspace = true
 tracing.workspace = true
 

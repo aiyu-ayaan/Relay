@@ -6,7 +6,7 @@ import "fonts/Inter-Bold.ttf";
 import { Palette } from "std-widgets.slint";
 import { Scheme } from "theme.slint";
 import { Type, Shape, Space, Motion } from "tokens.slint";
-import { ConfirmDialog, Label, NavItem, Snackbar, Icon } from "components.slint";
+import { ConfirmDialog, Icon, IconButton, Label, NavItem, Snackbar, StateLayer } from "components.slint";
 import { DevicesPage, DeviceRow, SettingsPage, SoonPage, Icons } from "pages.slint";
 import { PairingDialog } from "pairing.slint";
 
@@ -30,18 +30,32 @@ export component AppWindow inherits Window {
     in property <int> theme-choice: 0;
     property <bool> os-dark: Palette.color-scheme == ColorScheme.dark;
     property <bool> compact-rail: root.width < 900px;
+    in-out property <bool> rail-expanded: false;
+    property <bool> rail-open: rail-expanded;
     init => { Scheme.dark = theme-override == 0 ? os-dark : theme-override == 2; }
     changed os-dark => { Scheme.dark = theme-override == 0 ? os-dark : theme-override == 2; }
     changed theme-override => { Scheme.dark = theme-override == 0 ? os-dark : theme-override == 2; }
 
     in-out property <Page> page: Page.devices;
     in property <[DeviceRow]> devices;
+    in property <int> online-count: 0;
     in property <string> host-name;
     in property <string> fingerprint;
     in property <int> port;
     in property <string> addresses;
     in property <bool> enabled: true;
     in property <bool> autostart: false;
+    in property <bool> backend-listening: false;
+    in property <string> backend-error-code;
+    in property <string> backend-error-detail;
+
+    property <bool> rail-status-error: backend-error-code != "";
+    property <bool> rail-status-active: !rail-status-error && backend-listening && enabled;
+    property <string> rail-status-text: rail-status-error ? @tr("Port error")
+        : !enabled ? @tr("Paused")
+        : !backend-listening ? @tr("Starting")
+        : online-count > 0 ? @tr("{} connected", online-count)
+        : @tr("Port {}", port);
 
     in-out property <bool> pairing-open;
     in property <string> pairing-code;
@@ -64,6 +78,7 @@ export component AppWindow inherits Window {
     callback set-enabled(bool);
     callback set-autostart(bool);
     callback set-theme(int);
+    callback retry-backend();
 
     // Desktop notification text (all visible words stay inside ui/*.slint via @tr()).
     public pure function notify-title(kind: string, name: string, n: int) -> string {
@@ -90,6 +105,8 @@ export component AppWindow inherits Window {
             : kind == "port_in_use" ? @tr("Port {} is in use. Is Relay already running?", n)
             : kind == "keychain" ? @tr("Relay can't read its key from the system keychain. Unlock it and restart Relay.")
             : kind == "store" ? @tr("Relay can't open its data folder.")
+            : kind == "tls" ? @tr("Relay couldn't initialize its TLS certificate.")
+            : kind == "server" ? @tr("Relay couldn't start listening for phones.")
             : name;
         snack-shown = true;
         snack-timer.running = false;
@@ -108,34 +125,96 @@ export component AppWindow inherits Window {
         height: root.height;
         // Navigation rail on surface-container (doc 10 §1); collapses labels under 900 px (doc 10 §5).
         rail := Rectangle {
-            width: compact-rail ? 72px : 88px;
+            width: rail-open ? 232px : compact-rail ? 72px : 88px;
             background: Scheme.surface-container;
             animate width { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
             VerticalLayout {
-                padding-top: Space.xl;
-                padding-bottom: Space.xl;
-                spacing: Space.md;
-                HorizontalLayout {
-                    alignment: center;
-                    Icon { source: Icons.brand; tint: Scheme.primary; width: 36px; height: 36px; accessible-role: image; accessible-label: @tr("Relay"); }
+                padding-top: Space.lg;
+                padding-bottom: Space.lg;
+                spacing: Space.sm;
+                // Rail header: brand mark, optional wordmark when expanded, and expand/collapse toggle.
+                Rectangle {
+                    height: rail-open ? 40px : 84px;
+                    animate height { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
+                    Icon {
+                        source: Icons.brand;
+                        tint: Scheme.primary;
+                        width: 32px;
+                        height: 32px;
+                        x: rail-open ? Space.lg : (parent.width - self.width) / 2;
+                        y: rail-open ? (parent.height - self.height) / 2 : 0px;
+                        animate x, y { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
+                        accessible-role: image;
+                        accessible-label: @tr("Relay");
+                    }
+                    if rail-open: Label {
+                        x: Space.lg + 32px + Space.md;
+                        y: (parent.height - self.height) / 2;
+                        width: max(0px, parent.width - self.x - 40px - Space.md - Space.xs);
+                        visible: parent.width > 140px;
+                        text: @tr("Relay");
+                        font-size: Type.title-large;
+                        font-weight: Type.bold;
+                        color: Scheme.on-surface;
+                        overflow: elide;
+                    }
+                    IconButton {
+                        icon: Icons.chevron-right;
+                        label: rail-open ? @tr("Collapse navigation") : @tr("Expand navigation");
+                        icon-rotation: rail-open ? 180deg : 0deg;
+                        x: rail-open ? parent.width - self.width - Space.md : (parent.width - self.width) / 2;
+                        y: rail-open ? (parent.height - self.height) / 2 : 40px + Space.xs;
+                        animate x, y { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
+                        clicked => { rail-expanded = !rail-expanded; }
+                    }
                 }
-                Rectangle { height: Space.md; }
-                // Primary action: pair, as a FAB-shaped tile.
+                Rectangle { height: Space.sm; }
+                // Primary action: pair, as an M3 FAB / Extended FAB.
                 HorizontalLayout {
                     alignment: center;
                     fab := Rectangle {
-                        width: 56px;
+                        width: rail-open ? 200px : 56px;
                         height: 56px;
                         border-radius: Shape.large;
-                        background: fab-ta.pressed ? Scheme.primary-container.darker(0.08) : fab-ta.has-hover ? Scheme.primary-container.darker(0.04) : Scheme.primary-container;
+                        background: Scheme.primary-container;
+                        animate width { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
                         accessible-role: button;
                         accessible-label: @tr("Pair a phone");
                         accessible-action-default => { pair(); }
                         forward-focus: fab-fs;
-                        Icon { source: Icons.add; tint: Scheme.on-primary-container; }
+                        StateLayer {
+                            border-radius: parent.border-radius;
+                            on: Scheme.on-primary-container;
+                            hovered: fab-ta.has-hover;
+                            pressed: fab-ta.pressed;
+                        }
+                        Rectangle {
+                            width: parent.width;
+                            height: parent.height;
+                            border-radius: parent.border-radius;
+                            clip: true;
+                            HorizontalLayout {
+                                padding-left: rail-open ? Space.lg : 0px;
+                                padding-right: rail-open ? Space.lg : 0px;
+                                spacing: rail-open ? Space.md : 0px;
+                                alignment: rail-open ? start : center;
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+                                    Icon { source: Icons.add; tint: Scheme.on-primary-container; }
+                                }
+                                if rail-open: Label {
+                                    text: @tr("Pair a phone");
+                                    color: Scheme.on-primary-container;
+                                    font-size: Type.label-large;
+                                    font-weight: Type.semibold;
+                                    overflow: elide;
+                                }
+                            }
+                        }
                         fab-fs := FocusScope {
                             key-pressed(e) => {
-                                if e.text == " " || e.text == "\n" { root.pair(); return accept; }
+                                if e.text == " " || e.text == "\n" || e.text == Key.Return { root.pair(); return accept; }
                                 reject
                             }
                         }
@@ -149,23 +228,72 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                Rectangle { height: Space.sm; }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.devices; text: @tr("Devices"); show-label: !compact-rail; selected: page == Page.devices; clicked => { page = Page.devices; } } }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.call; text: @tr("Phone"); show-label: !compact-rail; selected: page == Page.phone; clicked => { page = Page.phone; } } }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.notifications; text: @tr("Alerts"); show-label: !compact-rail; selected: page == Page.notifications; clicked => { page = Page.notifications; } } }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.files; text: @tr("Files"); show-label: !compact-rail; selected: page == Page.files; clicked => { page = Page.files; } } }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.media; text: @tr("Media"); show-label: !compact-rail; selected: page == Page.media; clicked => { page = Page.media; } } }
+                Rectangle { height: Space.xs; }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.devices; text: @tr("Devices"); show-label: !compact-rail; expanded: rail-open; badge: online-count > 0 ? @tr("{}", online-count) : ""; selected: page == Page.devices; clicked => { page = Page.devices; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.call; text: @tr("Phone"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.phone; clicked => { page = Page.phone; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.notifications; text: @tr("Alerts"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.notifications; clicked => { page = Page.notifications; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.files; text: @tr("Files"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.files; clicked => { page = Page.files; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.media; text: @tr("Media"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.media; clicked => { page = Page.media; } } }
                 Rectangle { vertical-stretch: 1; }
-                HorizontalLayout { alignment: center; NavItem { icon: Icons.settings; text: @tr("Settings"); show-label: !compact-rail; selected: page == Page.settings; clicked => { page = Page.settings; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.settings; text: @tr("Settings"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.settings; clicked => { page = Page.settings; } } }
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: rail-open ? 204px : 32px;
+                        height: 28px;
+                        border-radius: Shape.full;
+                        background: rail-status-error ? Scheme.error-container
+                            : rail-status-active ? Scheme.success-container
+                            : Scheme.surface-container-high;
+                        animate width, background { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: rail-status-text;
+                        HorizontalLayout {
+                            padding-left: rail-open ? Space.md : 0px;
+                            padding-right: rail-open ? Space.md : 0px;
+                            spacing: rail-open ? Space.sm : 0px;
+                            alignment: rail-open ? start : center;
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                Rectangle {
+                                    width: 8px;
+                                    height: 8px;
+                                    border-radius: 4px;
+                                    background: rail-status-error ? Scheme.error
+                                        : rail-status-active ? Scheme.success
+                                        : Scheme.outline;
+                                    border-width: (rail-status-error || rail-status-active) ? 0 : 1.5px;
+                                    border-color: Scheme.on-surface-variant;
+                                }
+                            }
+                            if rail-open: Label {
+                                horizontal-stretch: 1;
+                                text: rail-status-text;
+                                font-size: Type.label-medium;
+                                font-weight: Type.semibold;
+                                color: rail-status-error ? Scheme.on-error-container
+                                    : rail-status-active ? Scheme.on-success-container
+                                    : Scheme.on-surface-variant;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
             }
         }
+        Rectangle { width: 1px; background: Scheme.outline-variant.with-alpha(0.45); }
 
         Rectangle {
             horizontal-stretch: 1;
             if page == Page.devices: DevicesPage {
                 devices: devices;
                 host-name: host-name;
+                port: port;
                 enabled: enabled;
+                backend-listening: backend-listening;
+                backend-error-code: backend-error-code;
+                backend-error-detail: backend-error-detail;
                 pair => { root.pair(); }
                 ping(id) => { root.ping(id); }
                 request-forget(id, name) => {
@@ -174,6 +302,7 @@ export component AppWindow inherits Window {
                     forget-confirm-open = true;
                 }
                 set-enabled(on) => { root.set-enabled(on); }
+                retry-backend => { root.retry-backend(); }
             }
             if page == Page.phone: SoonPage {
                 icon: Icons.call;
@@ -203,14 +332,18 @@ export component AppWindow inherits Window {
                 enabled: enabled;
                 autostart: autostart;
                 theme-choice: theme-choice;
+                backend-listening: backend-listening;
+                backend-error-code: backend-error-code;
                 set-enabled(on) => { root.set-enabled(on); }
                 set-autostart(on) => { root.set-autostart(on); }
                 set-theme(mode) => { root.set-theme(mode); }
+                retry-backend => { root.retry-backend(); }
             }
 
             Snackbar {
                 text: snack-text;
-                shown: snack-shown;
+                shown <=> snack-shown;
+                dismissed => { snack-timer.running = false; }
                 x: (parent.width - self.width) / 2;
                 y: parent.height - self.height - Space.xl;
             }
@@ -258,8 +391,13 @@ export component RelayTray inherits SystemTrayIcon {
     in property <int> online-count;
     in property <bool> has-battery;
     in property <int> battery;
+    in property <bool> backend-listening: false;
+    in property <string> backend-error-code;
+    in property <int> port;
     in-out property <bool> toggle-checked: enabled;
     property <string> status: !enabled ? @tr("Relay is paused")
+        : backend-error-code == "port_in_use" ? @tr("Port {} is in use", port)
+        : backend-error-code != "" ? @tr("Service unavailable")
         : online-count == 0 ? @tr("Searching for your phone")
         : online-count > 1 ? @tr("{} phones connected", online-count)
         : has-battery ? @tr("{} · {}% · Connected", phone-name, battery)
@@ -270,7 +408,7 @@ export component RelayTray inherits SystemTrayIcon {
     callback set-enabled(bool);
     callback quit();
 
-    icon: !enabled ? @image-url("icons/tray-off.svg")
+    icon: !enabled || backend-error-code != "" ? @image-url("icons/tray-off.svg")
         : connected ? @image-url("icons/tray-on.svg")
         : @image-url("icons/tray-searching.svg");
     tooltip: status;

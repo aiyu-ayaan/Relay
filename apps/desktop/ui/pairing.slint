@@ -108,26 +108,36 @@ export component PairingDialog inherits Rectangle {
                             wrap: word-wrap;
                         }
                     }
-                    IconButton { icon: Icons.close; label: @tr("Close"); clicked => { close(); } }
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        IconButton { icon: Icons.close; label: @tr("Close"); clicked => { close(); } }
+                    }
                 }
 
                 if !done && code != "": HorizontalLayout {
                     spacing: Space.xxl;
                     // QR: always dark on white so every camera reads it.
-                    Rectangle {
-                        width: 232px;
-                        height: 232px;
-                        border-radius: Shape.large;
-                        background: #FFFFFF;
-                        Path {
-                            x: 16px; y: 16px;
-                            width: 200px; height: 200px;
-                            viewbox-width: qr-size; viewbox-height: qr-size;
-                            commands: qr-path;
-                            fill: #1D1B20;
-                            stroke-width: 0;
-                            accessible-role: image;
-                            accessible-label: @tr("Pairing QR code");
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        Rectangle {
+                            width: 232px;
+                            height: 232px;
+                            border-radius: Shape.large;
+                            background: #FFFFFF;
+                            border-width: 1px;
+                            border-color: Scheme.outline-variant.with-alpha(0.5);
+                            Path {
+                                x: 16px; y: 16px;
+                                width: 200px; height: 200px;
+                                viewbox-width: qr-size; viewbox-height: qr-size;
+                                commands: qr-path;
+                                fill: #1D1B20;
+                                stroke-width: 0;
+                                accessible-role: image;
+                                accessible-label: @tr("Pairing QR code");
+                            }
                         }
                     }
                     VerticalLayout {
@@ -182,7 +192,11 @@ export component PairingDialog inherits Rectangle {
 
                 if done: HorizontalLayout {
                     spacing: Space.xl;
-                    ShapeIcon { size: 72px; icon: Icons.check; container: Scheme.success-container; tint: Scheme.on-success-container; }
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        ShapeIcon { size: 72px; icon: Icons.check; container: Scheme.success-container; tint: Scheme.on-success-container; }
+                    }
                     VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
