@@ -63,8 +63,7 @@ battery exemption. Whether a Wi-Fi-only association is possible is *verify* (S3)
 | `CAMERA` | tapping Scan QR | pairing |
 | `NEARBY_WIFI_DEVICES` (13+) / location (≤12) | first discovery, if NSD needs it on that OEM | discovery (*verify*, S3: plain NSD normally needs none) |
 | Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | right after pairing (after the runtime permissions, it opens the system page for `RelayListener`), and Settings → Notification access | notifications, media control of phone players |
-| `READ_PHONE_STATE`, call screening role | turning on calls | call state; number (screening role for incoming; *verify*, S3) |
-| `READ_CALL_LOG`, `READ_CONTACTS`, `CALL_PHONE` | right after pairing (all at once), or later from the desktop's "Call history is off" card | recent calls on the desktop, caller names, dialing from the desktop (`placeCall`, *verify* S8) |
+| `READ_CALL_LOG`, `READ_CONTACTS`, `CALL_PHONE`, `READ_PHONE_STATE`, `ANSWER_PHONE_CALLS` | right after pairing (all at once), or later from the desktop's "Call history is off" card | recent calls on the desktop, caller names, dialing from the desktop (`placeCall`, *verify* S8), live call state with the number (`calls.state`), Answer on phone / Decline / Hang up from the desktop (*verify* S10) |
 | `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (12+) | Set up calls | bonding, HFP state |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | onboarding (and Settings → Background & permissions) | always-on |
 | `READ_MEDIA_IMAGES`, `READ_MEDIA_VISUAL_USER_SELECTED` (14+) | right after pairing (all at once) | recent photos on the desktop; "Select photos" (partial access) is honoured and not asked again |

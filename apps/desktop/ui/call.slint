@@ -1,0 +1,87 @@
+// Call banner: the phone's current call, live, over every page
+// (development/docs/07-calls-and-media.md §4). Audio stays on the phone unless
+// this computer is its Bluetooth hands-free device (hard rule 1).
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space, Motion } from "tokens.slint";
+import { Button, ButtonKind, Icon, Label } from "components.slint";
+import { Icons } from "pages.slint";
+
+export global CallIcons {
+    out property <image> end: @image-url("icons/call_end.svg");
+    out property <image> talk: @image-url("icons/phone_in_talk.svg");
+}
+
+export component CallBanner inherits Rectangle {
+    // "ringing" or "offhook"
+    in property <string> state;
+    in property <string> number;
+    in property <string> name;
+    in property <string> dir;
+    in property <string> phone-name;
+    // Seconds since the call was picked up.
+    in property <int> seconds;
+    callback cmd(string);
+
+    property <bool> ringing: state == "ringing";
+    border-radius: Shape.extra-large;
+    background: ringing ? Scheme.primary-container : Scheme.secondary-container;
+    drop-shadow-blur: 12px;
+    drop-shadow-color: #00000040;
+    height: row.preferred-height;
+    accessible-role: groupbox;
+    accessible-label: ringing ? @tr("Incoming call") : @tr("Call in progress");
+
+    row := HorizontalLayout {
+        padding: Space.md;
+        padding-left: Space.lg;
+        spacing: Space.md;
+        Rectangle {
+            width: 48px;
+            height: 48px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 24px;
+            background: ringing ? Scheme.primary : Scheme.secondary;
+            Icon { source: ringing ? Icons.call : CallIcons.talk; tint: ringing ? Scheme.on-primary : Scheme.on-secondary; width: 24px; height: 24px; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Label {
+                // Status in words, not only by colour.
+                text: ringing ? @tr("Incoming call on {}", phone-name)
+                    : dir == "out" ? @tr("Calling from {}", phone-name) + " · " + Math.floor(seconds / 60) + ":" + (Math.mod(seconds, 60) < 10 ? "0" : "") + Math.mod(seconds, 60)
+                    : @tr("On a call on {}", phone-name) + " · " + Math.floor(seconds / 60) + ":" + (Math.mod(seconds, 60) < 10 ? "0" : "") + Math.mod(seconds, 60);
+                color: ringing ? Scheme.on-primary-container : Scheme.on-secondary-container;
+                font-size: Type.label-medium;
+                overflow: elide;
+            }
+            Label {
+                text: name != "" ? name : number != "" ? number : @tr("Unknown caller");
+                color: ringing ? Scheme.on-primary-container : Scheme.on-secondary-container;
+                font-size: Type.title-large;
+                font-weight: Type.bold;
+                overflow: elide;
+            }
+            if name != "" && number != "": Label {
+                text: number;
+                color: ringing ? Scheme.on-primary-container : Scheme.on-secondary-container;
+                overflow: elide;
+            }
+        }
+        if ringing: VerticalLayout {
+            alignment: center;
+            Button { kind: ButtonKind.tonal; text: @tr("Answer on phone"); icon: Icons.call; has-icon: true; clicked => { cmd("answer"); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            Button {
+                kind: ButtonKind.danger;
+                text: ringing ? @tr("Decline") : @tr("Hang up");
+                icon: CallIcons.end;
+                has-icon: true;
+                clicked => { cmd(ringing ? "decline" : "hangup"); }
+            }
+        }
+    }
+}

@@ -9,6 +9,8 @@ use serde_json::json;
 
 pub const RECENT: &str = "calls.recent";
 pub const DIAL: &str = "calls.dial";
+pub const STATE: &str = "calls.state";
+pub const CMD: &str = "calls.cmd";
 /// The phone sends at most this many; anything past it is dropped.
 pub const MAX_CALLS: usize = 100;
 const MAX_TEXT: usize = 64;
@@ -38,6 +40,17 @@ struct Call {
     dur: u32,
 }
 
+#[derive(Deserialize)]
+struct State {
+    state: String,
+    #[serde(default)]
+    number: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    dir: String,
+}
+
 pub struct Calls;
 
 impl Feature for Calls {
@@ -46,6 +59,19 @@ impl Feature for Calls {
     }
 
     fn handle(&self, ctx: &Ctx, frame: &Frame) {
+        if frame.t == STATE {
+            if let Some(s) = frame
+                .body::<State>()
+                .filter(|s| matches!(s.state.as_str(), "ringing" | "offhook" | "idle"))
+            {
+                let dir = if s.dir == "out" { "out" } else { "in" };
+                ctx.emit(
+                    self.cap(),
+                    json!({ "op": "state", "state": s.state, "number": clean(&s.number), "name": clean(&s.name), "dir": dir }),
+                );
+            }
+            return;
+        }
         if frame.t != RECENT {
             return;
         }
@@ -71,7 +97,10 @@ impl Feature for Calls {
                 })
             })
             .collect();
-        ctx.emit(self.cap(), json!({ "calls": calls, "denied": r.denied }));
+        ctx.emit(
+            self.cap(),
+            json!({ "op": "recent", "calls": calls, "denied": r.denied }),
+        );
     }
 }
 
@@ -98,6 +127,11 @@ pub fn normalise_number(input: &str) -> Option<String> {
     }
     let digits = out.trim_start_matches('+').len();
     (1..=20).contains(&digits).then_some(out)
+}
+
+/// `answer` (on the phone), `decline` or `hangup` for the phone's current call.
+pub fn cmd_frame(cmd: &str) -> Option<Frame> {
+    matches!(cmd, "answer" | "decline" | "hangup").then(|| Frame::new(CMD, json!({ "cmd": cmd })))
 }
 
 /// The `calls.dial` frame, or `None` when the number is not dialable.
@@ -153,5 +187,21 @@ mod tests {
         assert_eq!(ev.try_recv().unwrap().data["denied"], true);
         Calls.handle(&ctx, &Frame::new(RECENT, json!({ "calls": 3 })));
         assert!(ev.try_recv().is_err(), "malformed body is ignored");
+
+        Calls.handle(
+            &ctx,
+            &Frame::new(
+                STATE,
+                json!({ "state": "ringing", "number": "555\u{7}1", "dir": "x" }),
+            ),
+        );
+        let s = ev.try_recv().unwrap().data;
+        assert_eq!(
+            (s["op"].as_str(), s["number"].as_str(), s["dir"].as_str()),
+            (Some("state"), Some("5551"), Some("in"))
+        );
+        Calls.handle(&ctx, &Frame::new(STATE, json!({ "state": "exploded" })));
+        assert!(ev.try_recv().is_err(), "unknown states are ignored");
+        assert!(cmd_frame("answer").is_some() && cmd_frame("rm").is_none());
     }
 }

@@ -13,6 +13,7 @@ import { PhonePage, CallRow } from "phone.slint";
 import { AlertsBell, AlertsPanel, NotifRow, NotifAction } from "alerts.slint";
 import { MediaPage, PlayerRow } from "media.slint";
 import { PhotosPage, PhotoRow, PhotoIcons } from "photos.slint";
+import { CallBanner } from "call.slint";
 
 export { DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, Scheme }
 
@@ -118,6 +119,19 @@ export component AppWindow inherits Window {
     in property <[PhotoRow]> photos;
     callback photo-open(string);
     callback photos-open-folder();
+
+    // The phone's current call: "idle", "ringing" or "offhook".
+    in property <string> call-state: "idle";
+    in property <string> call-number;
+    in property <string> call-name;
+    in property <string> call-dir;
+    in-out property <int> call-seconds;
+    callback call-cmd(string);
+    Timer {
+        interval: 1s;
+        running: call-state == "offhook";
+        triggered => { call-seconds += 1; }
+    }
     // Ticks only while the Media page shows something playing (idle CPU stays near zero).
     Timer {
         interval: 500ms;
@@ -439,6 +453,18 @@ export component AppWindow inherits Window {
 
             if alerts-open: TouchArea {
                 clicked => { alerts-open = false; }
+            }
+            if call-state != "idle" && phone-online: CallBanner {
+                width: min(640px, parent.width - 2 * Space.md);
+                x: (parent.width - self.width) / 2;
+                y: 60px;
+                state: call-state;
+                number: call-number;
+                name: call-name;
+                dir: call-dir;
+                phone-name: phone-name;
+                seconds: call-seconds;
+                cmd(c) => { root.call-cmd(c); }
             }
             if alerts-open: AlertsPanel {
                 width: min(400px, parent.width - 2 * Space.md);

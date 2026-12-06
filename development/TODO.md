@@ -78,10 +78,13 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Guided Bluetooth bonding (`call.bt`, discoverable, `createBond`, passkey shown in both apps)
 - [ ] Companion Device association on the bonded computer; presence wakes the service
 - [ ] PipeWire Telephony backend (`zbus`): AGs, calls, `RejectSCO` management, fix-it card when missing
-- [ ] `TelephonyCallback` state to `telephony.state`; merge with D-Bus call objects
+- [x] Live call state to the desktop (`calls.state`, `PhoneStateListener` with number and contact name); emulator-verified
+- [ ] Merge `calls.state` with D-Bus `Call1` objects
 - [ ] Call toast, call bar, Phone page (dialer, contacts search), default device switching and restore
 - [ ] "Continue on computer" notification action on Android (`call.handoff`)
-- [ ] Media pause on call: pause, lower volume, or nothing; resume only what Relay paused
+- [x] Call banner on the desktop: Answer on phone, Decline, Hang up (`calls.cmd`), timer, popup, window raised; emulator-verified
+- [x] Media pause on call (MPRIS): pause on ringing/offhook, resume only what Relay paused, 2 s after idle; verified with VLC
+- [ ] Media pause setting (pause, lower volume, nothing) and Windows GSMTC
 - [x] Phone page: live recent calls (`calls.recent`, call-log observer, no polling) and a dialer that rings on the phone (`calls.dial`, digits and leading `+` only); emulator-verified both ways
 - [ ] Spike S8: `placeCall` with the app swiped away and on real phones
 

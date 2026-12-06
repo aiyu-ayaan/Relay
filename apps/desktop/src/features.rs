@@ -22,6 +22,8 @@ struct Phone {
     notifs_denied: bool,
     players: Option<Vec<PlayerRow>>,
     media_denied: bool,
+    /// `(state, number, name, dir)` of the phone's current call.
+    call: (String, SharedString, SharedString, SharedString),
     photos: Option<Vec<PhotoRow>>,
     photos_denied: bool,
     photos_partial: bool,
@@ -66,6 +68,8 @@ pub enum Effect {
     /// A photo landed in the received-files folder: open it.
     Saved(PathBuf, String),
     Failed,
+    /// The phone's call state changed: `ringing`, `offhook` or `idle`.
+    Call(String),
 }
 
 pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Effect {
@@ -90,6 +94,19 @@ pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Eff
             );
             w.set_media_elapsed(0);
             return Effect::None;
+        }
+        if feature == "calls" && data["op"] == "state" {
+            let state = data["state"].as_str().unwrap_or("idle").to_string();
+            if state != phone.call.0 {
+                w.set_call_seconds(0);
+            }
+            phone.call = (
+                state.clone(),
+                self::s(&data["number"]),
+                self::s(&data["name"]),
+                self::s(&data["dir"]),
+            );
+            return Effect::Call(state);
         }
         if feature == "calls" {
             phone.calls_denied = data["denied"].as_bool().unwrap_or(false);
@@ -391,6 +408,15 @@ fn refresh(w: &AppWindow) {
         let players = phone.and_then(|p| p.players.clone()).unwrap_or_default();
         w.set_media_playing(players.iter().any(|p| p.playing));
         w.set_players(ModelRc::from(Rc::new(VecModel::from(players))));
+        let call = phone.map(|p| p.call.clone()).unwrap_or_default();
+        w.set_call_state(if call.0.is_empty() {
+            "idle".into()
+        } else {
+            call.0.into()
+        });
+        w.set_call_number(call.1);
+        w.set_call_name(call.2);
+        w.set_call_dir(call.3);
         w.set_photos_known(phone.is_some_and(|p| p.photos.is_some()));
         w.set_photos_denied(phone.is_some_and(|p| p.photos_denied));
         w.set_photos_partial(phone.is_some_and(|p| p.photos_partial));

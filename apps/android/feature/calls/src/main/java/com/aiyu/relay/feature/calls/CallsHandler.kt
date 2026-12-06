@@ -40,7 +40,13 @@ import javax.inject.Singleton
 @Singleton
 class CallsHandler @Inject constructor(@ApplicationContext private val context: Context) : FeatureHandler {
     override val cap = "calls"
-    override val permissions = listOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
+    override val permissions = listOf(
+        Manifest.permission.READ_CALL_LOG,
+        Manifest.permission.READ_CONTACTS,
+        Manifest.permission.CALL_PHONE,
+        Manifest.permission.READ_PHONE_STATE,
+        Manifest.permission.ANSWER_PHONE_CALLS,
+    )
 
     private val links = ConcurrentHashMap<String, FeatureLink>()
     private val thread = HandlerThread("relay-calls").apply { start() }
@@ -53,31 +59,47 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
         }
     }
     @Volatile private var observing = false
+    private val live = LiveCall(context, handler) { body -> val f = frame("calls.state", body); links.values.forEach { it.send(f) } }
 
     override fun onConnected(link: FeatureLink) {
         links[link.computerId] = link
         handler.post {
             observe()
+            live.start()
             link.send(snapshot())
+            link.send(frame("calls.state", live.current()))
         }
     }
 
     override fun onDisconnected(link: FeatureLink) {
-        if (links.remove(link.computerId, link) && links.isEmpty()) handler.post { unobserve() }
+        if (links.remove(link.computerId, link) && links.isEmpty()) {
+            handler.post {
+                unobserve()
+                live.stop()
+            }
+        }
     }
 
     override fun onAppForeground() {
         if (links.isEmpty()) return
         handler.post {
             observe()
+            live.start()
             sendAll.run()
         }
     }
 
     override fun onFrame(link: FeatureLink, frame: Frame) {
-        if (frame.t != "calls.dial") return
-        val number = frame.b["number"]?.jsonPrimitive?.contentOrNull ?: return
-        handler.post { dial(number) }
+        when (frame.t) {
+            "calls.dial" -> {
+                val number = frame.b["number"]?.jsonPrimitive?.contentOrNull ?: return
+                handler.post { dial(number) }
+            }
+            "calls.cmd" -> {
+                val cmd = frame.b["cmd"]?.jsonPrimitive?.contentOrNull ?: return
+                handler.post { live.command(cmd) }
+            }
+        }
     }
 
     private fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED

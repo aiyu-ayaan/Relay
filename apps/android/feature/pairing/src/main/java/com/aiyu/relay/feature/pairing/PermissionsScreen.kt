@@ -81,7 +81,8 @@ private enum class Group(val icon: ImageVector, val title: Int, val detail: Int)
 }
 
 private fun group(permission: String) = when (permission) {
-    Manifest.permission.READ_CALL_LOG, Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS -> Group.Calls
+    Manifest.permission.READ_CALL_LOG, Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS,
+    Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS -> Group.Calls
     Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED, Manifest.permission.READ_EXTERNAL_STORAGE -> Group.Photos
     Manifest.permission.POST_NOTIFICATIONS -> Group.Notifications
     else -> Group.Other

@@ -10,6 +10,7 @@
 
 mod features;
 mod instance;
+mod mpris;
 mod notify;
 mod qr;
 
@@ -27,6 +28,51 @@ struct Profile {
     port: u16,
     data_dir: PathBuf,
     received_dir: PathBuf,
+}
+
+thread_local! {
+    /// Players Relay paused for the current call; `None` while no call holds media.
+    static PAUSED: std::cell::RefCell<Option<std::sync::Arc<std::sync::Mutex<Vec<String>>>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Ringing or on a call: pause media and pop up; back to idle: resume what Relay paused after 2 s.
+fn on_call_state(w: &AppWindow, state: &str) {
+    PAUSED.with(|p| {
+        let mut p = p.borrow_mut();
+        if state != "idle" && p.is_none() {
+            let held = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            *p = Some(held.clone());
+            std::thread::spawn(move || *held.lock().unwrap() = mpris::pause_playing());
+        } else if state == "idle"
+            && let Some(held) = p.take()
+        {
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                mpris::resume(std::mem::take(&mut *held.lock().unwrap()));
+            });
+        }
+    });
+    if state == "ringing" {
+        let who = if w.get_call_name().is_empty() {
+            w.get_call_number()
+        } else {
+            w.get_call_name()
+        };
+        let who = if who.is_empty() {
+            SharedString::from("Unknown caller")
+        } else {
+            who
+        };
+        notify::send(
+            w.get_app_name().to_string(),
+            format!("Incoming call: {who}"),
+            w.get_phone_name().to_string(),
+            true,
+        );
+        if !w.window().is_visible() {
+            let _ = w.show();
+        }
+    }
 }
 
 /// Opens a file or folder with the system's default app, off the UI thread.
@@ -248,6 +294,10 @@ fn main() {
         window.on_photos_open_folder(move || {
             let _ = std::fs::create_dir_all(&received);
             open_path(received.clone());
+        });
+        let send = send_current.clone();
+        window.on_call_cmd(move |cmd| {
+            send(relay_feature_calls::cmd_frame(&cmd));
         });
         let send = send_current;
         window.on_notif_dismiss_all(move || {
@@ -526,6 +576,7 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             features::Effect::Failed => {
                 w.invoke_snack("photo_failed".into(), SharedString::new(), 0)
             }
+            features::Effect::Call(state) => on_call_state(w, &state),
             features::Effect::None => {}
         },
         ServiceEvent::Fatal { code, port, detail } => {

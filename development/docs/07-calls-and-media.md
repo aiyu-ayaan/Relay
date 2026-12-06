@@ -113,11 +113,10 @@ D-Bus call, the same rule PipeWire enforces.
 
 Two signals; either is enough:
 
-1. **Phone state over Relay** (works without Bluetooth): `telephony.state` from
-   `TelephonyCallback.CallStateListener` (needs `READ_PHONE_STATE`). That callback gives the state only, never the
-   number. The number for incoming calls comes from a `CallScreeningService` (the user grants Relay the call
-   screening role through `RoleManager`; Relay never blocks or alters calls), and for outgoing calls from the call
-   log after the call starts (`READ_CALL_LOG`). Both are *verify*, S3.
+1. **Phone state over Relay** (works without Bluetooth): `calls.state` from the deprecated
+   `PhoneStateListener.onCallStateChanged` (needs `READ_PHONE_STATE`; with `READ_CALL_LOG` it also hands over the
+   number, which `TelephonyCallback` never does). Landed and emulator-verified (`LiveCall.kt`). If a later Android
+   drops it, fall back to `TelephonyCallback` plus a `CallScreeningService` for the number (*verify*, S3).
 2. **Local call objects** on Linux: any `Call1` appearing on `org.pipewire.Telephony`.
 
 Behaviour (desktop Settings, Calls, **When a call starts**):
@@ -134,6 +133,10 @@ started or stopped during the call is left alone. Browser video (YouTube in Fire
 browsers expose MPRIS and GSMTC sessions.
 
 The phone needs no counterpart: Android already pauses its own media for calls.
+
+**Landed (Linux, MPRIS):** pause on `ringing` or `offhook`, resume after 2 s on `idle` only the players Relay paused
+that are still `Paused` (`apps/desktop/src/mpris.rs`). Verified with VLC. The Settings choice and Windows GSMTC are
+still to do.
 
 ## 6. Edge cases
 
