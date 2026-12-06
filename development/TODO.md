@@ -33,19 +33,28 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [x] Copy Switchboard `core/` into `relay-core`; rename labels to `relay/code`, `relay/v1`; port its tests
 - [x] `design-system/gen.mjs` from Switchboard's `gen2.mjs`; seed `#7B4FD6`; emit `scheme.json`, `Color.kt`, `theme.slint`
 - [x] Brand mark (logo-design skill), launcher, monochrome, tray icons
-- [ ] Desktop skeleton: Slint window (own M3 components, D11) with navigation rail, `SystemTrayIcon`, `--hidden`, single instance (spike S4)
-- [ ] Android skeleton: modules by responsibility (D10), `RelayTheme` (MaterialExpressiveTheme, dynamic colour), strings only in `:core:strings`
-- [ ] `cargo-ndk` Gradle task builds `librelay_core.so`; JNI smoke test
-- [ ] `run.sh` (build, install, launch), debug APK builds, desktop runs on Linux and Windows
+- [x] Desktop skeleton: Slint window (own M3 components, D11) with navigation rail, `SystemTrayIcon`, `--hidden`, single instance (spike S4)
+- [x] Android skeleton: modules by responsibility (D10), `RelayTheme` (MaterialExpressiveTheme, dynamic colour), strings only in `:core:strings`
+- [x] `cargo-ndk` Gradle task builds `librelay_core.so` (JNI used live by the handshake; no separate smoke test yet)
+- [ ] `pnpm dev` / `dev:desktop` / `dev:android` done (replaces `run.sh`); debug APK builds; desktop on Linux done, Windows not tried
 
 ## M2: Link: pairing, discovery, always-on
-- [ ] Desktop: identity in keychain, SQLite store and migrations, axum wss server on 9437/9438, mDNS `_relay._tcp`
-- [ ] Desktop: pairing dialog (QR and code, 5 min, 5 attempts), Devices page, Forget, `revoked`
+- [x] Desktop: identity in keychain, SQLite store and migrations, axum wss server on 9437/9438, mDNS `_relay._tcp`
+- [x] Desktop: pairing dialog (QR and code, 5 min, 5 attempts), Devices page, Forget, `revoked`
 - [ ] Android: vault, Add a computer (found list, Scan QR, Enter code), handshake via JNI, `hello` capabilities
 - [ ] Android: `RelayService` (`connectedDevice` FGS), boot and update receivers, reconnect backoff and triggers (spike S3)
 - [ ] Android: `RelayTile` toggle, Your devices screen, device detail, onboarding with battery exemption
 - [ ] Desktop: tray toggle mirrors the tile, sleep/wake reconnect, autostart
 - [ ] Ping, battery state, low-battery notification
+
+### M2 open bugs and checks (see `HANDOFF.md`)
+- [ ] **Android 17 local network permission (spike S7)**: declare `ACCESS_LOCAL_NETWORK`, request it in onboarding (API 37+), start NSD only when granted, show a fix-it row in Add a computer when denied
+- [ ] Pair a **real phone over Wi-Fi** (QR, code, found list); emulator pairing goes through `127.0.0.1` and proves nothing about LAN access
+- [ ] Re-test wrong-code path after the `onClosing` fix (should show "wrong code" in about 1 s, not "can't reach" after 15 s)
+- [ ] Re-test code field after the `VisualTransformation` fix (typed `NT5YCKS3U2D3` became `NT5Y-KS3U-D32C`)
+- [ ] Successful pair on the emulator, then desktop DeviceCard screenshots: online with battery chip, offline, after Forget
+- [ ] Android screenshots: light, dark, font scale 1.5; onboarding after `pm clear`
+- [ ] Commit, update board issues #2/#3 scope boxes (leave In Progress)
 
 ## M3: Notifications, clipboard, share, handoff
 - [ ] Notification listener, per-app allow list, `notif.*` messages, desktop notifications with reply and dismiss

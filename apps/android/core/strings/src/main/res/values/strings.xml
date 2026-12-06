@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Relay</string>
+
+    <!-- Common -->
+    <string name="action_done">Done</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
+
+    <!-- Link states -->
+    <string name="state_connected">Connected</string>
+    <string name="state_connecting">Connecting</string>
+    <string name="state_offline">Offline</string>
+    <string name="state_paused">Paused</string>
+    <string name="state_refused">Not trusted</string>
+    <string name="state_seen_now">Seen just now</string>
+    <string name="state_paused_detail">Relay is turned off on this computer</string>
+    <string name="state_forgotten_detail">This computer no longer trusts this phone. Pair it again.</string>
+    <string name="state_version_detail">Update Relay on both devices to connect</string>
+    <string name="state_connecting_detail">Looking for it on your network</string>
+    <string name="os_wifi">%1$s · Wi-Fi</string>
+
+    <!-- Your devices -->
+    <string name="devices_title">Your devices</string>
+    <string name="devices_add">Add a computer</string>
+    <string name="devices_service_on">Relay is on</string>
+    <string name="devices_service_on_detail">Staying connected in the background</string>
+    <string name="devices_service_off">Relay is off</string>
+    <string name="devices_service_off_detail">Your computers can\'t reach this phone</string>
+    <string name="devices_empty_title">Pair your computer</string>
+    <string name="devices_empty_body">Open Relay on your computer and choose Pair a phone. Calls, files and your clipboard then follow you between them.</string>
+    <string name="devices_battery_sent">Sharing this phone\'s battery</string>
+    <string name="device_fingerprint">Computer key %1$s</string>
+    <string name="device_this_phone">This phone\'s key %1$s</string>
+    <string name="device_forget">Forget this computer</string>
+    <string name="device_forget_confirm_title">Forget %1$s?</string>
+    <string name="device_forget_confirm_body">It will stop reaching this phone. To connect again you\'ll need to pair it again.</string>
+    <string name="device_forget_action">Forget</string>
+    <string name="device_reconnect">Reconnect</string>
+    <string name="device_paired_on">Paired %1$s</string>
+
+    <!-- Pairing -->
+    <string name="pair_title">Add a computer</string>
+    <string name="pair_intro">On your computer, open Relay and choose Pair a phone. Then scan the code it shows, or type it.</string>
+    <string name="pair_scan">Scan QR code</string>
+    <string name="pair_scan_detail">Fastest. Point the camera at the code.</string>
+    <string name="pair_enter">Enter code</string>
+    <string name="pair_enter_detail">Type the 12 characters under the QR code</string>
+    <string name="pair_nearby">On this network</string>
+    <string name="pair_nearby_empty">Searching for computers running Relay…</string>
+    <string name="pair_code_title">Enter code</string>
+    <string name="pair_code_label">Pairing code</string>
+    <string name="pair_code_hint">Shown on your computer under the QR code</string>
+    <string name="pair_code_computer">Computer</string>
+    <string name="pair_address_label">Computer address</string>
+    <string name="pair_address_hint">Only needed when your computer isn\'t found. For example 192.168.1.20</string>
+    <string name="pair_connect">Pair</string>
+    <string name="pair_scan_title">Scan QR code</string>
+    <string name="pair_scan_hint">Point at the code in Relay on your computer</string>
+    <string name="pair_scan_not_relay">That isn\'t a Relay pairing code</string>
+    <string name="pair_camera_needed">Relay needs the camera to scan the code. You can type the code instead.</string>
+    <string name="pair_camera_allow">Allow camera</string>
+    <string name="pair_working">Pairing with %1$s</string>
+    <string name="pair_working_detail">Checking keys on both sides</string>
+    <string name="pair_success">Paired with %1$s</string>
+    <string name="pair_success_detail">Check that your computer shows the same key for this phone.</string>
+    <string name="pair_failed">Couldn\'t pair</string>
+    <string name="pair_failed_code">The code didn\'t match. Check it and try again; it is single use and lasts 5 minutes.</string>
+    <string name="pair_failed_not_pairing">%1$s isn\'t showing a pairing code. Choose Pair a phone on it first.</string>
+    <string name="pair_failed_unreachable">Can\'t reach the computer. Make sure both devices are on the same network.</string>
+    <string name="pair_failed_version">Update Relay on both devices, then try again.</string>
+    <string name="pair_failed_paused">Relay is turned off on that computer.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">Your phone and computer, as one</string>
+    <string name="onboarding_body">Relay keeps them connected over your own network. Nothing goes through a cloud.</string>
+    <string name="onboarding_point_calls">Take calls on your computer</string>
+    <string name="onboarding_point_files">Send files and your clipboard both ways</string>
+    <string name="onboarding_point_private">End-to-end encrypted, paired by you</string>
+    <string name="onboarding_start">Get started</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_dynamic_color">Colours from wallpaper</string>
+    <string name="settings_dynamic_color_detail">Use your wallpaper\'s colours instead of Relay\'s violet</string>
+    <string name="settings_this_phone">This phone</string>
+    <string name="settings_phone_name">Name shown on your computers</string>
+    <string name="settings_phone_key">Key fingerprint</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_license">Free software under the GNU GPL v3</string>
+
+    <!-- Service, notification, tile -->
+    <string name="channel_service">Connection</string>
+    <string name="channel_service_detail">Shows while Relay keeps your computers connected</string>
+    <string name="notif_connected">Connected to %1$s</string>
+    <string name="notif_searching">Searching for your computers</string>
+    <string name="notif_pause">Turn off</string>
+    <string name="tile_label">Relay</string>
+    <string name="tile_searching">Searching…</string>
+    <string name="tile_off">Off</string>
+    <string name="tile_add">Add a computer</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Baton mark (design-system/brand/mark.svg) inside the adaptive icon's 66 dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <group android:pivotX="128" android:pivotY="128" android:scaleX="0.5" android:scaleY="0.5">
+        <group android:scaleX="1.2" android:scaleY="1.2" android:translateX="-25.6" android:translateY="7.2">
+            <path android:pathData="M56,176 A88,88 0 0,1 144,88" android:strokeColor="@color/brand_primary" android:strokeWidth="28" android:strokeLineCap="round" />
+            <path android:pathData="M200,80 A88,88 0 0,1 112,168" android:strokeColor="@color/brand_primary" android:strokeWidth="28" android:strokeLineCap="round" />
+            <path android:pathData="M154,42 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0" android:fillColor="@color/brand_primary" />
+        </group>
+    </group>
+</vector>

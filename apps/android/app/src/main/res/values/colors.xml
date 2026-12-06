@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher and splash only; the app's colours come from the generated scheme. -->
+<resources>
+    <color name="brand_container">#EADDFF</color>
+    <color name="brand_primary">#6C47BA</color>
+    <color name="splash_bg">#FEF7FF</color>
+</resources>

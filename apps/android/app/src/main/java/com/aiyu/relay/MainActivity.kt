@@ -1,0 +1,108 @@
+package com.aiyu.relay
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.aiyu.relay.core.data.PairOffer
+import com.aiyu.relay.core.data.Vault
+import com.aiyu.relay.core.data.parsePairUri
+import com.aiyu.relay.core.designsystem.theme.RelayTheme
+import com.aiyu.relay.core.link.RelayService
+import com.aiyu.relay.feature.devices.DevicesScreen
+import com.aiyu.relay.feature.onboarding.OnboardingScreen
+import com.aiyu.relay.feature.pairing.PairingRoute
+import com.aiyu.relay.feature.settings.SettingsScreen
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    @Inject lateinit var vault: Vault
+
+    /** A `relay://pair` link (debug builds only, see the debug manifest). */
+    private var offer by mutableStateOf<PairOffer?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
+        super.onCreate(savedInstanceState)
+        splash.setKeepOnScreenCondition { vault.data.value == null }
+        enableEdgeToEdge()
+        offer = intent.pairOffer()
+        // Keep the service running whenever Relay is on and has someone to reach.
+        lifecycleScope.launch {
+            val d = vault.ready()
+            if (d.enabled && d.computers.isNotEmpty()) RelayService.start(this@MainActivity)
+        }
+        setContent {
+            val data by vault.data.collectAsStateWithLifecycle()
+            RelayTheme(dynamicColor = data?.dynamicColor ?: false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                    data?.let { App(onboarded = it.onboarded) }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.pairOffer()?.let { offer = it }
+    }
+
+    private fun Intent.pairOffer(): PairOffer? = data?.toString()?.let(::parsePairUri)
+
+    @Composable
+    private fun App(onboarded: Boolean) {
+        val nav = rememberNavController()
+        val start = if (onboarded) "devices" else "onboarding"
+        LaunchedEffect(offer) { if (offer != null && onboarded) nav.navigate("pair") { launchSingleTop = true } }
+        val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        NavHost(
+            nav,
+            startDestination = start,
+            enterTransition = { fadeIn(enter) },
+            exitTransition = { fadeOut(exit) },
+        ) {
+            composable("onboarding") {
+                OnboardingScreen(onDone = {
+                    vault.update { it.copy(onboarded = true) }
+                    nav.navigate("devices") { popUpTo("onboarding") { inclusive = true } }
+                })
+            }
+            composable("devices") {
+                DevicesScreen(onAdd = { nav.navigate("pair") }, onSettings = { nav.navigate("settings") })
+            }
+            composable("pair") {
+                PairingRoute(offer, onClose = { paired ->
+                    offer = null
+                    if (paired) RelayService.start(this@MainActivity)
+                    nav.popBackStack()
+                })
+            }
+            composable("settings") {
+                SettingsScreen(version = BuildConfig.VERSION_NAME, onBack = { nav.popBackStack() })
+            }
+        }
+    }
+}

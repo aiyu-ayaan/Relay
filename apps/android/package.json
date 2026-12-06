@@ -1,0 +1,9 @@
+{
+  "name": "relay-android",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "./gradlew :app:assembleRelease",
+    "test": "./gradlew testDebugUnitTest"
+  }
+}
