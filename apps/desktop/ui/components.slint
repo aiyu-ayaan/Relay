@@ -160,8 +160,10 @@ export component IconButton inherits Rectangle {
 }
 
 // M3 switch: 52x32 track, thumb grows when on and shows a check.
+// Controlled: a click asks for the change through `toggled`, and the owner's state flows
+// back into `checked`. Assigning `checked` here would cut the owner's binding.
 export component Switch inherits Rectangle {
-    in-out property <bool> checked;
+    in property <bool> checked;
     in property <string> label;
     in property <image> check-icon;
     callback toggled(bool);
@@ -174,7 +176,7 @@ export component Switch inherits Rectangle {
     accessible-role: switch;
     accessible-label: label;
     accessible-checked: checked;
-    accessible-action-default => { checked = !checked; toggled(checked); }
+    accessible-action-default => { toggled(!checked); }
     forward-focus: fs;
     animate background { duration: Motion.medium; easing: Motion.standard; }
 
@@ -197,8 +199,7 @@ export component Switch inherits Rectangle {
     fs := FocusScope {
         key-pressed(e) => {
             if e.text == " " || e.text == "\n" {
-                checked = !checked;
-                toggled(checked);
+                toggled(!checked);
                 return accept;
             }
             reject
@@ -206,7 +207,7 @@ export component Switch inherits Rectangle {
     }
     ta := TouchArea {
         mouse-cursor: pointer;
-        clicked => { fs.focus(); checked = !checked; toggled(checked); }
+        clicked => { fs.focus(); toggled(!checked); }
     }
     if fs.has-focus && !ta.has-hover: Rectangle {
         x: -4px; y: -4px;
