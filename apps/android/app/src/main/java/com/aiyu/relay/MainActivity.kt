@@ -27,6 +27,7 @@ import com.aiyu.relay.core.data.PairOffer
 import com.aiyu.relay.core.data.Vault
 import com.aiyu.relay.core.data.parsePairUri
 import com.aiyu.relay.core.designsystem.theme.RelayTheme
+import com.aiyu.relay.core.link.LinkManager
 import com.aiyu.relay.core.link.RelayService
 import com.aiyu.relay.feature.devices.DevicesScreen
 import com.aiyu.relay.feature.onboarding.OnboardingScreen
@@ -39,6 +40,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var vault: Vault
+    @Inject lateinit var links: LinkManager
 
     /** A `relay://pair` link (debug builds only, see the debug manifest). */
     private var offer by mutableStateOf<PairOffer?>(null)
@@ -62,6 +64,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Reset reconnect backoff on app resume (doc 05 §2).
+        links.reconnectOffline()
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -7,6 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.PauseCircleOutline
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +29,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.aiyu.relay.core.designsystem.R
 import com.aiyu.relay.core.designsystem.theme.Dimens
 import com.aiyu.relay.core.designsystem.theme.LocalStatusColors
@@ -58,25 +63,59 @@ fun ShapeIcon(
     }
 }
 
-/** Status is never colour alone: a dot and a word (hard rule 6). Read by TalkBack as the word. */
+enum class StatusTone { Connected, Connecting, Paused, Warning, Error, Offline }
+
+/** Status is never colour alone: a distinct icon and a word (hard rule 6). Read by TalkBack as the word. */
 @Composable
-fun StatusPill(text: String, positive: Boolean, modifier: Modifier = Modifier) {
+fun StatusPill(text: String, tone: StatusTone, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
     val status = LocalStatusColors.current
-    val bg = if (positive) status.successContainer else MaterialTheme.colorScheme.surfaceContainerHighest
-    val fg = if (positive) status.onSuccessContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val bg = when (tone) {
+        StatusTone.Connected -> status.successContainer
+        StatusTone.Connecting -> cs.secondaryContainer
+        StatusTone.Paused -> cs.surfaceContainerHighest
+        StatusTone.Warning -> cs.tertiaryContainer
+        StatusTone.Error -> cs.errorContainer
+        StatusTone.Offline -> cs.surfaceContainerHighest
+    }
+    val fg = when (tone) {
+        StatusTone.Connected -> status.onSuccessContainer
+        StatusTone.Connecting -> cs.onSecondaryContainer
+        StatusTone.Paused -> cs.onSurfaceVariant
+        StatusTone.Warning -> cs.onTertiaryContainer
+        StatusTone.Error -> cs.onErrorContainer
+        StatusTone.Offline -> cs.onSurfaceVariant
+    }
+    val icon: ImageVector? = when (tone) {
+        StatusTone.Connected -> Icons.Rounded.CheckCircle
+        StatusTone.Connecting -> Icons.Rounded.Sync
+        StatusTone.Paused -> Icons.Rounded.PauseCircleOutline
+        StatusTone.Warning -> Icons.Rounded.WarningAmber
+        StatusTone.Error -> Icons.Rounded.ErrorOutline
+        StatusTone.Offline -> null
+    }
     Surface(color = bg, shape = CircleShape, modifier = modifier) {
         Row(
             Modifier.padding(horizontal = Dimens.md, vertical = Dimens.xs + Dimens.xxs),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.sm),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.xs + Dimens.xxs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .size(8.dp)
-                    .clearAndSetSemantics {}
-                    .background(if (positive) status.success else MaterialTheme.colorScheme.outline, CircleShape),
-            )
-            Text(text, style = MaterialTheme.typography.labelLarge, color = fg)
+            if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (tone == StatusTone.Connected) status.success else fg,
+                    modifier = Modifier.size(Dimens.lg).clearAndSetSemantics {},
+                )
+            } else {
+                Box(
+                    Modifier
+                        .size(Dimens.sm)
+                        .clearAndSetSemantics {}
+                        .background(cs.outline, CircleShape),
+                )
+            }
+            Text(text, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
         }
     }
 }

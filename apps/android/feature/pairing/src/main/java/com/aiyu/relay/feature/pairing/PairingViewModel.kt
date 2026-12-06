@@ -48,6 +48,9 @@ class PairingViewModel @Inject constructor(private val links: LinkManager, priva
 
     val defaultPort get() = links.defaultPort
 
+    /** Debug builds prefill loopback (`127.0.0.1`); release builds start blank. */
+    val defaultManualAddress: String get() = links.defaultManualAddress
+
     init {
         discovery.acquire()
     }

@@ -1,6 +1,10 @@
 package com.aiyu.relay.core.link
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.provider.Settings
 import com.aiyu.relay.core.NativeCore
@@ -23,9 +27,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -67,7 +74,11 @@ class LinkManager @Inject constructor(
     private val states = MutableStateFlow<Map<String, LinkState>>(emptyMap())
     private val _running = MutableStateFlow(false)
     val running: StateFlow<Boolean> = _running.asStateFlow()
+    private val _pings = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    /** Computer names that sent a user-initiated ping (`{"user":true}`). */
+    val pings: SharedFlow<String> = _pings.asSharedFlow()
     private var discoveryWatch: Job? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     /** Paired computers with their link state; null until the vault has loaded. */
     val computers: StateFlow<List<ComputerView>?> = combine(vault.data, states) { d, s ->
@@ -90,6 +101,9 @@ class LinkManager @Inject constructor(
 
     /** The port a computer listens on unless told otherwise (9438 in debug builds, the desktop's dev profile). */
     val defaultPort: Int = BuildConfig.DEFAULT_PORT
+
+    /** Debug builds prefill loopback (`adb reverse`) in the manual address input; release builds start empty. */
+    val defaultManualAddress: String = if (BuildConfig.DEBUG) "127.0.0.1" else ""
 
     /**
      * Asks a computer at [addr] who it is (`GET /info`), for pairing by typed code
@@ -121,18 +135,41 @@ class LinkManager @Inject constructor(
         _running.value = true
         scope.launch { vault.ready().computers.forEach(::open) }
         discovery.acquire()
-        // A computer that moved to a new address is found again by mDNS.
+        // A computer that moved to a new address or woke up is found again by mDNS.
         discoveryWatch = scope.launch {
             discovery.found.collect { found ->
                 val known = vault.ready().computers
                 found.values.forEach { t ->
                     val c = known.firstOrNull { it.id == t.id && it.pk == t.pk } ?: return@forEach
                     val addrs = (t.addrs + c.addrs).distinct().take(8)
-                    if (addrs != c.addrs || t.port != c.port) {
+                    val changed = addrs != c.addrs || t.port != c.port
+                    if (changed) {
                         vault.update { d -> d.copy(computers = d.computers.map { if (it.id == c.id) it.copy(addrs = addrs, port = t.port) else it }) }
-                        links[c.id]?.let { it.updateAddresses(addrs, t.port); if (it.state.value !is LinkState.Online) it.retry() }
+                    }
+                    links[c.id]?.let { link ->
+                        if (changed) link.updateAddresses(addrs, t.port)
+                        val s = link.state.value
+                        if (s !is LinkState.Online && s !is LinkState.Refused) link.retry()
                     }
                 }
+            }
+        }
+        // Reset reconnect backoff immediately when Wi-Fi / network changes (doc 05 §2).
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        if (cm != null) {
+            var seenInitial = false
+            val cb = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    if (!seenInitial) {
+                        seenInitial = true
+                        return
+                    }
+                    reconnectOffline()
+                }
+            }
+            val req = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+            if (runCatching { cm.registerNetworkCallback(req, cb) }.isSuccess) {
+                networkCallback = cb
             }
         }
     }
@@ -142,6 +179,10 @@ class LinkManager @Inject constructor(
         if (!_running.value) return
         _running.value = false
         discoveryWatch?.cancel()
+        networkCallback?.let { cb ->
+            runCatching { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
+        }
+        networkCallback = null
         discovery.release()
         links.values.forEach(DeviceLink::stop)
         links.clear()
@@ -153,6 +194,19 @@ class LinkManager @Inject constructor(
     fun reconnect(id: String) {
         links[id]?.retry()
     }
+
+    /** Retry any offline/paused links immediately (on app resume or network change, doc 05 §2). */
+    fun reconnectOffline() {
+        if (!_running.value) return
+        discovery.refreshPermission()
+        links.values.forEach { link ->
+            val s = link.state.value
+            if (s is LinkState.Offline || s is LinkState.Paused) link.retry()
+        }
+    }
+
+    /** Send a user-initiated ping to a connected computer; returns round-trip time in ms, or null. */
+    suspend fun ping(id: String): Long? = links[id]?.ping()
 
     /** Re-check `ACCESS_LOCAL_NETWORK` after a permission prompt; restarts discovery and blocked links (*verify*, S7). */
     fun onLocalNetworkPermissionChanged() {
@@ -185,6 +239,7 @@ class LinkManager @Inject constructor(
                 }
                 is LinkEvent.PairFailed -> result.complete(PairResult.Failed(ev.error))
                 LinkEvent.Revoked -> result.complete(PairResult.Failed(PairError.WrongCode))
+                is LinkEvent.Pinged -> _pings.tryEmit(ev.hostName)
             }
         }
         link.start()
@@ -216,6 +271,7 @@ class LinkManager @Inject constructor(
                     // The computer forgot this phone: keep the card so the person sees why, marked not trusted.
                     LinkEvent.Revoked -> {}
                     is LinkEvent.PairFailed -> {}
+                    is LinkEvent.Pinged -> _pings.tryEmit(ev.hostName)
                 }
             }
             synchronized(this@LinkManager) {

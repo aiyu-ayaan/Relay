@@ -43,6 +43,10 @@
     <string name="device_forget_confirm_body">It will stop reaching this phone. To connect again you\'ll need to pair it again.</string>
     <string name="device_forget_action">Forget</string>
     <string name="device_reconnect">Reconnect</string>
+    <string name="device_ping">Ping</string>
+    <string name="device_ping_sending">Pinging…</string>
+    <string name="device_ping_ok">%1$s replied (%2$d ms)</string>
+    <string name="device_ping_failed">No reply from %1$s</string>
     <string name="device_paired_on">Paired %1$s</string>
 
     <!-- Pairing -->
@@ -88,6 +92,10 @@
     <string name="onboarding_point_calls">Take calls on your computer</string>
     <string name="onboarding_point_files">Send files and your clipboard both ways</string>
     <string name="onboarding_point_private">End-to-end encrypted, paired by you</string>
+    <string name="onboarding_battery_title">Keep running in the background</string>
+    <string name="onboarding_battery_body">Turn off battery restrictions so Relay stays connected when your screen is off.</string>
+    <string name="onboarding_battery_allow">Allow</string>
+    <string name="onboarding_battery_done">Allowed</string>
     <string name="onboarding_permissions_reason">Next, Android asks for notifications and local network access so Relay can find and stay connected to your computer on Wi-Fi.</string>
     <string name="onboarding_notifications_reason">Next, Android asks for notifications so Relay can stay connected in the background.</string>
     <string name="onboarding_start">Get started</string>
@@ -97,6 +105,13 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_dynamic_color">Colours from wallpaper</string>
     <string name="settings_dynamic_color_detail">Use your wallpaper\'s colours instead of Relay\'s violet</string>
+    <string name="settings_permissions">Background &amp; permissions</string>
+    <string name="settings_battery">Unrestricted battery</string>
+    <string name="settings_battery_on">Relay can stay connected while the screen is off</string>
+    <string name="settings_battery_off">Tap to let Relay stay connected in the background</string>
+    <string name="settings_local_network">Local network access</string>
+    <string name="settings_local_network_on">Allowed for finding computers on Wi-Fi</string>
+    <string name="settings_local_network_off">Tap to allow finding computers on Wi-Fi</string>
     <string name="settings_this_phone">This phone</string>
     <string name="settings_phone_name">Name shown on your computers</string>
     <string name="settings_phone_key">Key fingerprint</string>
@@ -107,9 +122,13 @@
     <!-- Service, notification, tile -->
     <string name="channel_service">Connection</string>
     <string name="channel_service_detail">Shows while Relay keeps your computers connected</string>
+    <string name="channel_ping">Ping</string>
+    <string name="channel_ping_detail">Alerts when a computer pings this phone</string>
     <string name="notif_connected">Connected to %1$s</string>
     <string name="notif_searching">Searching for your computers</string>
     <string name="notif_pause">Turn off</string>
+    <string name="notif_ping_title">Ping from %1$s</string>
+    <string name="notif_ping_body">Your computer reached this phone</string>
     <string name="tile_label">Relay</string>
     <string name="tile_searching">Searching…</string>
     <string name="tile_off">Off</string>

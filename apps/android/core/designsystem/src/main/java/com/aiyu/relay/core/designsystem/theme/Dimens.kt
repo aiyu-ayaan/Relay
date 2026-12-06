@@ -16,6 +16,10 @@ object Dimens {
     /** Horizontal screen margin on phones. */
     val screen = 16.dp
     val iconContainer = 56.dp
+    val iconContainerLarge = 64.dp
+    val buttonHeight = 56.dp
+    val fabClearance = 96.dp
+    val illustration = 120.dp
     val hero = 168.dp
     /** Readable column on tablets and landscape. */
     val maxContent = 640.dp

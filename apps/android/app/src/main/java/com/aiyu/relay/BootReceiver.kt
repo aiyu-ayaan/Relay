@@ -13,7 +13,7 @@ import javax.inject.Inject
 
 /**
  * Restarts the service after boot or an update when Relay is on.
- * verify: Android 15 lets BOOT_COMPLETED start a connectedDevice FGS (doc 13, spike S3).
+ * *verify* (S3): Android 15+ allows BOOT_COMPLETED to start a connectedDevice FGS (doc 13, spike S3).
  */
 @AndroidEntryPoint
 class BootReceiver : BroadcastReceiver() {

@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -106,8 +108,10 @@ fun PairingRoute(offer: PairOffer?, onClose: (paired: Boolean) -> Unit, vm: Pair
     val askLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         vm.onLocalNetworkPermissionResult()
     }
+    val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     BackHandler { if (!vm.back()) onClose(vm.step is Step.Done) }
-    AnimatedContent(vm.step, transitionSpec = { fadeIn() togetherWith fadeOut() }, contentKey = { it::class }, label = "pairing") { s ->
+    AnimatedContent(vm.step, transitionSpec = { fadeIn(enter) togetherWith fadeOut(exit) }, contentKey = { it::class }, label = "pairing") { s ->
         when (s) {
             Step.Add -> AddScreen(
                 nearby = nearby,
@@ -118,7 +122,13 @@ fun PairingRoute(offer: PairOffer?, onClose: (paired: Boolean) -> Unit, vm: Pair
                 onCode = { vm.go(Step.Code(it)) },
             )
             Step.Scan -> ScanScreen(onBack = { vm.back() }, onCode = { vm.go(Step.Code(null)) }, onFound = vm::pair)
-            is Step.Code -> CodeScreen(s.target, nearby, onBack = { vm.back() }, onPair = vm::pairWithCode)
+            is Step.Code -> CodeScreen(
+                chosen = s.target,
+                nearby = nearby,
+                defaultAddress = vm.defaultManualAddress,
+                onBack = { vm.back() },
+                onPair = vm::pairWithCode,
+            )
             is Step.Working -> Working(s.name)
             is Step.Done -> Result(
                 icon = Icons.Rounded.Verified,
@@ -246,7 +256,7 @@ private fun Option(icon: ImageVector, container: androidx.compose.ui.graphics.Co
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(if (big) Dimens.xl else Dimens.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.lg)) {
-            ShapeIcon(icon, size = if (big) 64.dp else Dimens.iconContainer - Dimens.sm, container = container, tint = tint)
+            ShapeIcon(icon, size = if (big) Dimens.iconContainerLarge else Dimens.iconContainer - Dimens.sm, container = container, tint = tint)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.xxs)) {
                 Text(title, style = if (big) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleMedium)
                 Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -255,12 +265,19 @@ private fun Option(icon: ImageVector, container: androidx.compose.ui.graphics.Co
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CodeScreen(chosen: PairTarget?, nearby: List<PairTarget>, onBack: () -> Unit, onPair: (PairTarget?, String, String) -> Unit) {
+private fun CodeScreen(
+    chosen: PairTarget?,
+    nearby: List<PairTarget>,
+    defaultAddress: String,
+    onBack: () -> Unit,
+    onPair: (PairTarget?, String, String) -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
     var target by androidx.compose.runtime.remember { mutableStateOf(chosen) }
     var code by rememberSaveable { mutableStateOf("") }
-    var address by rememberSaveable { mutableStateOf("") }
+    var address by rememberSaveable { mutableStateOf(defaultAddress) }
     val ready = normaliseCode(code).length == CODE_LENGTH && (target != null || address.isNotBlank())
     Scaffold(
         topBar = {
@@ -271,7 +288,7 @@ private fun CodeScreen(chosen: PairTarget?, nearby: List<PairTarget>, onBack: ()
         },
     ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.screen).imePadding(),
+            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.screen).navigationBarsPadding().imePadding(),
             verticalArrangement = Arrangement.spacedBy(Dimens.lg),
         ) {
             OutlinedTextField(
@@ -288,7 +305,10 @@ private fun CodeScreen(chosen: PairTarget?, nearby: List<PairTarget>, onBack: ()
             )
             if (nearby.isNotEmpty()) {
                 Text(stringResource(S.string.pair_code_computer), style = MaterialTheme.typography.titleSmall, color = cs.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.sm)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.sm),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.xs),
+                ) {
                     nearby.forEach { t ->
                         FilterChip(selected = target?.id == t.id, onClick = { target = if (target?.id == t.id) null else t }, label = { Text(t.name) })
                     }
@@ -305,9 +325,10 @@ private fun CodeScreen(chosen: PairTarget?, nearby: List<PairTarget>, onBack: ()
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Button(onClick = { onPair(target, address, code) }, enabled = ready, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            Button(onClick = { onPair(target, address, code) }, enabled = ready, modifier = Modifier.fillMaxWidth().height(Dimens.buttonHeight)) {
                 Text(stringResource(S.string.pair_connect), style = MaterialTheme.typography.titleMedium)
             }
+            Spacer(Modifier.height(Dimens.md))
         }
     }
 }
@@ -330,7 +351,7 @@ private object GroupedCode : VisualTransformation {
 @Composable
 private fun Working(name: String) {
     Column(Modifier.fillMaxSize().padding(Dimens.xxl), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        ContainedLoadingIndicator(Modifier.size(120.dp))
+        ContainedLoadingIndicator(Modifier.size(Dimens.illustration))
         Spacer(Modifier.height(Dimens.xxl))
         Text(stringResource(S.string.pair_working, name), style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
         Spacer(Modifier.height(Dimens.sm))
@@ -352,47 +373,61 @@ private fun Result(
 ) {
     val cs = MaterialTheme.colorScheme
     val status = LocalStatusColors.current
-    Box(Modifier.fillMaxSize().navigationBarsPadding()) {
-        Column(
-            Modifier.align(Alignment.Center).widthIn(max = Dimens.maxContent).padding(Dimens.xxl),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            ShapeIcon(
-                icon,
-                size = 120.dp,
-                container = if (positive) status.successContainer else cs.errorContainer,
-                tint = if (positive) status.onSuccessContainer else cs.onErrorContainer,
-            )
-            Spacer(Modifier.height(Dimens.xl))
-            Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(Dimens.sm))
-            Text(body, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
-            if (fingerprint != null) {
+    Scaffold(
+        bottomBar = {
+            Surface(color = cs.surface) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = Dimens.screen, vertical = Dimens.md),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.sm),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (secondaryAction != null && onSecondaryAction != null) {
+                        TextButton(onClick = onSecondaryAction) {
+                            Text(secondaryAction, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    Button(
+                        onClick = onAction,
+                        modifier = Modifier.widthIn(max = Dimens.maxContent).fillMaxWidth().height(Dimens.buttonHeight),
+                    ) {
+                        Text(action, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        },
+    ) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .widthIn(max = Dimens.maxContent)
+                    .verticalScroll(rememberScrollState())
+                    .padding(Dimens.xxl),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ShapeIcon(
+                    icon,
+                    size = Dimens.illustration,
+                    container = if (positive) status.successContainer else cs.errorContainer,
+                    tint = if (positive) status.onSuccessContainer else cs.onErrorContainer,
+                )
                 Spacer(Modifier.height(Dimens.xl))
-                Surface(shape = MaterialShapes.Pill.toShape(), color = cs.surfaceContainerHigh) {
-                    Text(
-                        fingerprint,
-                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.sp),
-                        modifier = Modifier.padding(horizontal = Dimens.xl, vertical = Dimens.md),
-                    )
+                Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(Dimens.sm))
+                Text(body, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
+                if (fingerprint != null) {
+                    Spacer(Modifier.height(Dimens.xl))
+                    Surface(shape = MaterialShapes.Pill.toShape(), color = cs.surfaceContainerHigh) {
+                        Text(
+                            fingerprint,
+                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.sp),
+                            modifier = Modifier.padding(horizontal = Dimens.xl, vertical = Dimens.md),
+                        )
+                    }
                 }
-            }
-        }
-        Column(
-            Modifier.align(Alignment.BottomCenter).padding(Dimens.screen).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Dimens.sm),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (secondaryAction != null && onSecondaryAction != null) {
-                TextButton(onClick = onSecondaryAction) {
-                    Text(secondaryAction, style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            Button(onClick = onAction, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Text(action, style = MaterialTheme.typography.titleMedium)
             }
         }
     }
 }
-
-private val Int.dp get() = androidx.compose.ui.unit.Dp(this.toFloat())

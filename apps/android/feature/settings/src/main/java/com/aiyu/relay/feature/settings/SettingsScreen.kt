@@ -1,19 +1,33 @@
 package com.aiyu.relay.feature.settings
 
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -27,23 +41,30 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.aiyu.relay.core.data.Vault
 import com.aiyu.relay.core.designsystem.component.ShapeIcon
 import com.aiyu.relay.core.designsystem.theme.Dimens
+import com.aiyu.relay.core.link.ACCESS_LOCAL_NETWORK_PERMISSION
+import com.aiyu.relay.core.link.LOCAL_NETWORK_API
 import com.aiyu.relay.core.link.LinkManager
+import com.aiyu.relay.core.link.hasLocalNetworkPermission
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -54,7 +75,7 @@ import javax.inject.Inject
 import com.aiyu.relay.core.strings.R as S
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val vault: Vault, links: LinkManager) : ViewModel() {
+class SettingsViewModel @Inject constructor(private val vault: Vault, private val links: LinkManager) : ViewModel() {
     val dynamicColor = vault.data.map { it?.dynamicColor ?: false }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val phoneName = links.deviceName
     val phoneKey = MutableStateFlow("")
@@ -64,12 +85,32 @@ class SettingsViewModel @Inject constructor(private val vault: Vault, links: Lin
     }
 
     fun setDynamicColor(on: Boolean) = vault.update { it.copy(dynamicColor = on) }
+
+    fun onLocalNetworkPermissionResult() = links.onLocalNetworkPermissionChanged()
 }
 
+@SuppressLint("BatteryLife")
 @Composable
 fun SettingsScreen(version: String, onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val dynamic by vm.dynamicColor.collectAsStateWithLifecycle()
     val key by vm.phoneKey.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    val pm = remember(ctx) { ctx.getSystemService(PowerManager::class.java) }
+    var ignoringBattery by remember { mutableStateOf(pm?.isIgnoringBatteryOptimizations(ctx.packageName) ?: true) }
+    var localNetworkGranted by remember { mutableStateOf(ctx.hasLocalNetworkPermission()) }
+    val showLocalNetwork = Build.VERSION.SDK_INT >= LOCAL_NETWORK_API
+
+    val askLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        localNetworkGranted = ctx.hasLocalNetworkPermission()
+        vm.onLocalNetworkPermissionResult()
+    }
+    LifecycleResumeEffect(ctx) {
+        ignoringBattery = pm?.isIgnoringBatteryOptimizations(ctx.packageName) ?: true
+        localNetworkGranted = ctx.hasLocalNetworkPermission()
+        vm.onLocalNetworkPermissionResult()
+        onPauseOrDispose {}
+    }
+
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
@@ -94,11 +135,44 @@ fun SettingsScreen(version: String, onBack: () -> Unit, vm: SettingsViewModel = 
                 last = true,
                 modifier = Modifier.toggleable(value = dynamic, role = Role.Switch, onValueChange = vm::setDynamicColor),
             ) { Switch(checked = dynamic, onCheckedChange = null) }
+
+            Section(stringResource(S.string.settings_permissions))
+            Row(
+                Icons.Rounded.BatterySaver,
+                stringResource(S.string.settings_battery),
+                stringResource(if (ignoringBattery) S.string.settings_battery_on else S.string.settings_battery_off),
+                first = true,
+                last = !showLocalNetwork,
+                modifier = if (ignoringBattery) {
+                    Modifier
+                } else {
+                    Modifier.clickable {
+                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))
+                        runCatching { ctx.startActivity(intent) }
+                    }
+                },
+            )
+            if (showLocalNetwork) {
+                Row(
+                    Icons.Rounded.Wifi,
+                    stringResource(S.string.settings_local_network),
+                    stringResource(if (localNetworkGranted) S.string.settings_local_network_on else S.string.settings_local_network_off),
+                    last = true,
+                    modifier = if (localNetworkGranted) {
+                        Modifier
+                    } else {
+                        Modifier.clickable { askLocalNetwork.launch(ACCESS_LOCAL_NETWORK_PERMISSION) }
+                    },
+                )
+            }
+
             Section(stringResource(S.string.settings_this_phone))
             Row(Icons.Rounded.Smartphone, vm.phoneName, stringResource(S.string.settings_phone_name), first = true)
             Row(Icons.Rounded.Key, key, stringResource(S.string.settings_phone_key), last = true, mono = true)
+
             Section(stringResource(S.string.settings_about))
             Row(Icons.Rounded.Info, stringResource(S.string.settings_version, version), stringResource(S.string.settings_license), first = true, last = true)
+            Spacer(Modifier.height(Dimens.xl))
         }
     }
 }
@@ -107,13 +181,13 @@ fun SettingsScreen(version: String, onBack: () -> Unit, vm: SettingsViewModel = 
 private fun Section(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleSmallEmphasized,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = Dimens.lg, top = Dimens.xl, bottom = Dimens.sm).semantics { heading() },
     )
 }
 
-/** Grouped row: large outer corners, small inner ones (doc 10 §2). */
+/** Grouped row: large outer corners, small inner ones (doc 10 §3). */
 @Composable
 private fun Row(
     icon: ImageVector,

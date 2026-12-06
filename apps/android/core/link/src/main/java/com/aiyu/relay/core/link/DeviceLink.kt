@@ -1,6 +1,7 @@
 package com.aiyu.relay.core.link
 
 import android.os.Build
+import android.os.SystemClock
 import com.aiyu.relay.core.NativeCore
 import com.aiyu.relay.core.data.B64
 import com.aiyu.relay.core.data.Identity
@@ -22,6 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
@@ -30,6 +32,8 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /** What a link reports to its manager besides its [DeviceLink.state]. */
 internal sealed interface LinkEvent {
@@ -37,6 +41,8 @@ internal sealed interface LinkEvent {
     data class Welcome(val hostName: String, val addr: String) : LinkEvent
     data object Revoked : LinkEvent
     data class PairFailed(val error: PairError) : LinkEvent
+    /** The computer sent a user-initiated ping (`{"user":true}`). */
+    data class Pinged(val hostName: String) : LinkEvent
 }
 
 /**
@@ -69,6 +75,8 @@ internal class DeviceLink(
     private var loop: Job? = null
     @Volatile private var stopped = true
     private var active: List<FeatureHandler> = emptyList()
+    private val nextReqId = AtomicLong(1)
+    private val pendingPings = ConcurrentHashMap<Long, CompletableDeferred<Unit>>()
 
     fun updateAddresses(addrs: List<String>, port: Int) {
         target = target.copy(addrs = addrs, port = port)
@@ -221,7 +229,13 @@ internal class DeviceLink(
                         onEvent(LinkEvent.Welcome(target.name, addr))
                         active.forEach { runCatching { it.onConnected(this@DeviceLink) } }
                     }
-                    T.PING -> f.id?.let { sendFrame(webSocket, Frame(T.PONG, re = it)) }
+                    T.PING -> {
+                        f.id?.let { sendFrame(webSocket, Frame(T.PONG, re = it)) }
+                        if (f.b["user"]?.jsonPrimitive?.booleanOrNull == true) {
+                            onEvent(LinkEvent.Pinged(target.name))
+                        }
+                    }
+                    T.PONG -> f.re?.let { pendingPings.remove(it)?.complete(Unit) }
                     T.REVOKED -> {
                         _state.value = LinkState.Refused(RefuseReason.Forgotten)
                         onEvent(LinkEvent.Revoked)
@@ -311,6 +325,8 @@ internal class DeviceLink(
 
     private fun cleanup(next: LinkState?) {
         ws = null
+        pendingPings.values.forEach { it.cancel() }
+        pendingPings.clear()
         val was = active
         active = emptyList()
         was.forEach { runCatching { it.onDisconnected(target.id) } }
@@ -338,9 +354,25 @@ internal class DeviceLink(
         return sendFrame(socket, frame)
     }
 
+    /** Sends a user-initiated ping and returns round-trip time in milliseconds, or null on timeout/offline. */
+    suspend fun ping(timeoutMs: Long = 5_000L): Long? {
+        if (_state.value !is LinkState.Online) return null
+        val id = nextReqId.getAndIncrement()
+        val wait = CompletableDeferred<Unit>()
+        pendingPings[id] = wait
+        val start = SystemClock.elapsedRealtime()
+        if (!send(Frame(T.PING, JsonObject(mapOf("user" to JsonPrimitive(true))), id = id))) {
+            pendingPings.remove(id)
+            return null
+        }
+        val ok = withTimeoutOrNull(timeoutMs) { wait.await() } != null
+        pendingPings.remove(id)
+        return if (ok) (SystemClock.elapsedRealtime() - start).coerceAtLeast(0L) else null
+    }
+
     /** Tell the computer to forget this phone, then close. */
     fun unpair() {
-        ws?.let { sendFrame(it, Frame(T.UNPAIR, id = 1)) }
+        ws?.let { sendFrame(it, Frame(T.UNPAIR, id = nextReqId.getAndIncrement())) }
         stop()
     }
 }
