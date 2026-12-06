@@ -83,8 +83,8 @@ export component PairingDialog inherits Rectangle {
             width: min(parent.width - 48px, 720px);
             height: content.preferred-height;
             x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2 + (open ? 0 : 24px);
-            animate y { duration: Motion.long; easing: Motion.emphasized-decelerate; }
+            y: (parent.height - self.height) / 2 + (open ? 0 : 16px);
+            animate y { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
             border-radius: Shape.extra-large;
             background: Scheme.surface-container-high;
             drop-shadow-blur: 32px;

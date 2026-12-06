@@ -66,7 +66,7 @@ component DeviceCard inherits Rectangle {
         return @tr("Last seen {n} day ago" | "Last seen {n} days ago" % (minutes / 1440).floor());
     }
 
-    min-height: 164px;
+    vertical-stretch: 0;
     border-radius: Shape.large-increased;
     background: device.online ? Scheme.surface-container : Scheme.surface-container-low;
     border-width: 1px;
@@ -76,7 +76,7 @@ component DeviceCard inherits Rectangle {
     accessible-label: device.name;
     ta := TouchArea { }
 
-    VerticalLayout {
+    card-content := VerticalLayout {
         padding: Space.xl;
         spacing: Space.lg;
         HorizontalLayout {
@@ -110,8 +110,8 @@ component DeviceCard inherits Rectangle {
         }
         HorizontalLayout {
             spacing: Space.sm;
-            alignment: start;
             if device.has-battery: VerticalLayout {
+                horizontal-stretch: 0;
                 alignment: center;
                 Chip {
                     icon: device.charging ? Icons.charging : Icons.battery;
@@ -121,6 +121,7 @@ component DeviceCard inherits Rectangle {
                 }
             }
             VerticalLayout {
+                horizontal-stretch: 0;
                 alignment: center;
                 Chip {
                     icon: Icons.shield;
@@ -128,15 +129,23 @@ component DeviceCard inherits Rectangle {
                 }
             }
             Rectangle { horizontal-stretch: 1; }
-            if device.online: Button {
-                kind: ButtonKind.tonal;
-                text: @tr("Ping");
-                clicked => { ping(); }
+            if device.online: VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                Button {
+                    kind: ButtonKind.tonal;
+                    text: @tr("Ping");
+                    clicked => { ping(); }
+                }
             }
-            Button {
-                kind: ButtonKind.text;
-                text: @tr("Forget");
-                clicked => { forget(); }
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                Button {
+                    kind: ButtonKind.danger-text;
+                    text: @tr("Forget");
+                    clicked => { forget(); }
+                }
             }
         }
     }
@@ -279,6 +288,7 @@ export component DevicesPage inherits Rectangle {
             HorizontalLayout {
                 alignment: center;
                 VerticalLayout {
+                    alignment: start;
                     width: min(root.width - 2 * Space.xxl, 840px);
                     spacing: Space.lg;
                     padding-bottom: Space.xxl;
@@ -309,6 +319,7 @@ export component SettingsPage inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             VerticalLayout {
+                alignment: start;
                 width: min(root.width, 840px);
                 padding: Space.xxl;
                 spacing: Space.xl;

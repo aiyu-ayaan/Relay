@@ -3,7 +3,7 @@
 import { Scheme } from "theme.slint";
 import { Type, Shape, Space, Motion, Shapes } from "tokens.slint";
 
-export enum ButtonKind { filled, tonal, outlined, text, danger }
+export enum ButtonKind { filled, tonal, outlined, text, danger, danger-text }
 
 export component Icon inherits Image {
     in property <color> tint: Scheme.on-surface;
@@ -42,6 +42,7 @@ export component Button inherits Rectangle {
         : kind == ButtonKind.filled ? Scheme.on-primary
         : kind == ButtonKind.tonal ? Scheme.on-secondary-container
         : kind == ButtonKind.danger ? Scheme.on-error-container
+        : kind == ButtonKind.danger-text ? Scheme.error
         : Scheme.primary;
     property <color> bg: !enabled && (kind == ButtonKind.filled || kind == ButtonKind.tonal || kind == ButtonKind.danger) ? Scheme.on-surface.with-alpha(0.12)
         : kind == ButtonKind.filled ? Scheme.primary
