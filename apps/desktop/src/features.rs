@@ -11,7 +11,7 @@ use slint::{ModelRc, SharedString, VecModel};
 
 use std::path::PathBuf;
 
-use crate::{AppWindow, CallRow, NotifAction, NotifRow, PhotoRow, PlayerRow};
+use crate::{AppWindow, CallRow, NotifAction, NotifRow, PhotoRow, PlayerRow, TransferRow};
 
 #[derive(Default)]
 struct Phone {
@@ -39,6 +39,8 @@ struct State {
     current: Option<(String, String)>,
     /// Decoded artwork by the phone's art id; the phone sends the bytes once per connection.
     art: HashMap<String, slint::Image>,
+    /// File transfers of this session, newest first, with their byte totals.
+    transfers: Vec<(TransferRow, u64)>,
 }
 
 thread_local! {
@@ -70,9 +72,26 @@ pub enum Effect {
     Failed,
     /// The phone's call state changed: `ringing`, `offhook` or `idle`.
     Call(String),
+    /// A shared file arrived, or one finished sending: its name.
+    FileReceived(String),
+    FileSent(String),
+    FileFailed,
+    /// A web link from the phone (already checked to be http or https).
+    OpenUrl(String),
+    /// Text shared from the phone.
+    Text(String),
 }
 
 pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Effect {
+    // Transfers update often (each MiB): touch only their model, not every page's.
+    if feature == "share" {
+        return STATE.with(|s| {
+            let mut s = s.borrow_mut();
+            let effect = share(&mut s.transfers, data);
+            set_transfers(w, &s.transfers);
+            effect
+        });
+    }
     let effect = STATE.with(|s| {
         let mut s = s.borrow_mut();
         let phone = s.phones.entry(device_id.to_string()).or_default();
@@ -122,6 +141,96 @@ pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Eff
     });
     refresh(w);
     effect
+}
+
+const MAX_TRANSFERS: usize = 50;
+
+fn share(list: &mut Vec<(TransferRow, u64)>, data: &Value) -> Effect {
+    let xfer = data["xfer"].as_str().unwrap_or_default();
+    let find =
+        |list: &mut Vec<(TransferRow, u64)>| list.iter_mut().position(|(r, _)| r.xfer == xfer);
+    let bytes = data["bytes"].as_u64().unwrap_or(0);
+    match data["op"].as_str() {
+        Some("url") => return Effect::OpenUrl(data["url"].as_str().unwrap_or_default().into()),
+        Some("text") => return Effect::Text(data["text"].as_str().unwrap_or_default().into()),
+        Some("start") => {
+            let size = data["size"].as_u64().unwrap_or(0);
+            if let Some(i) = find(list) {
+                list.remove(i);
+            }
+            let row = TransferRow {
+                xfer: xfer.into(),
+                name: s(&data["name"]),
+                incoming: data["dir"] == "in",
+                done: human_size(bytes).into(),
+                size: human_size(size).into(),
+                progress: if size == 0 {
+                    0.0
+                } else {
+                    bytes as f32 / size as f32
+                },
+                state: 0,
+                path: SharedString::new(),
+            };
+            list.insert(0, (row, size));
+            list.truncate(MAX_TRANSFERS);
+        }
+        Some(op) => {
+            let Some(i) = find(list) else {
+                return Effect::None;
+            };
+            let (r, size) = &mut list[i];
+            match op {
+                "progress" => {
+                    r.done = human_size(bytes).into();
+                    r.progress = if *size == 0 {
+                        1.0
+                    } else {
+                        bytes as f32 / *size as f32
+                    };
+                }
+                "saved" => {
+                    r.state = 1;
+                    r.path = s(&data["path"]);
+                    return Effect::FileReceived(r.name.to_string());
+                }
+                "sent" => {
+                    r.state = 1;
+                    return Effect::FileSent(r.name.to_string());
+                }
+                "failed" => {
+                    r.state = 2;
+                    if data["cancelled"] != true {
+                        return Effect::FileFailed;
+                    }
+                }
+                _ => {}
+            }
+        }
+        None => {}
+    }
+    Effect::None
+}
+
+fn set_transfers(w: &AppWindow, list: &[(TransferRow, u64)]) {
+    let rows: Vec<_> = list.iter().map(|(r, _)| r.clone()).collect();
+    w.set_transfers(ModelRc::from(Rc::new(VecModel::from(rows))));
+}
+
+/// Bytes as the person reads them: "980 KB", "3.2 MB". Units are symbols, not words.
+fn human_size(n: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut v = n as f64;
+    let mut u = 0;
+    while v >= 1000.0 && u < UNITS.len() - 1 {
+        v /= 1000.0;
+        u += 1;
+    }
+    if u == 0 || v >= 100.0 {
+        format!("{v:.0} {}", UNITS[u])
+    } else {
+        format!("{v:.1} {}", UNITS[u])
+    }
 }
 
 fn photos(phone: &mut Phone, data: &Value) -> Effect {
@@ -422,5 +531,17 @@ fn refresh(w: &AppWindow) {
         w.set_photos_partial(phone.is_some_and(|p| p.photos_partial));
         let photos = phone.and_then(|p| p.photos.clone()).unwrap_or_default();
         w.set_photos(ModelRc::from(Rc::new(VecModel::from(photos))));
+        set_transfers(w, &s.transfers);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn sizes() {
+        assert_eq!(super::human_size(0), "0 B");
+        assert_eq!(super::human_size(999), "999 B");
+        assert_eq!(super::human_size(3_200_000), "3.2 MB");
+        assert_eq!(super::human_size(150_000_000), "150 MB");
+    }
 }

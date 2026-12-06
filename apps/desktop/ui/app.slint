@@ -14,8 +14,9 @@ import { AlertsBell, AlertsPanel, NotifRow, NotifAction } from "alerts.slint";
 import { MediaPage, PlayerRow } from "media.slint";
 import { PhotosPage, PhotoRow, PhotoIcons } from "photos.slint";
 import { CallBanner } from "call.slint";
+import { FilesPage, TransferRow } from "files.slint";
 
-export { DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, Scheme }
+export { DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, TransferRow, Scheme }
 
 export enum Page { devices, phone, photos, files, media, settings }
 
@@ -120,6 +121,11 @@ export component AppWindow inherits Window {
     callback photo-open(string);
     callback photos-open-folder();
 
+    in property <[TransferRow]> transfers;
+    callback files-send();
+    callback files-cancel(string);
+    callback files-open(string);
+
     // The phone's current call: "idle", "ringing" or "offhook".
     in property <string> call-state: "idle";
     in property <string> call-number;
@@ -145,11 +151,13 @@ export component AppWindow inherits Window {
     public pure function notify-title(kind: string, name: string, n: int) -> string {
         kind == "low_battery" ? @tr("{} battery is low", name)
             : kind == "pinged" ? @tr("Ping from {}", name)
+            : kind == "file_received" ? @tr("File from your phone")
             : @tr("Relay")
     }
     public pure function notify-body(kind: string, name: string, n: int) -> string {
         kind == "low_battery" ? @tr("{} is at {}% battery.", name, n)
             : kind == "pinged" ? @tr("{} pinged this computer.", name)
+            : kind == "file_received" ? @tr("{} is in your Downloads folder.", name)
             : ""
     }
 
@@ -167,6 +175,11 @@ export component AppWindow inherits Window {
             : kind == "bad_number" ? @tr("That number can't be dialled. Use digits and an optional leading +.")
             : kind == "clip_received" ? @tr("Copied text from {}", name)
             : kind == "photo_saved" ? @tr("Saved {} to the Relay folder", name)
+            : kind == "file_received" ? @tr("Received {}", name)
+            : kind == "file_sent" ? @tr("Sent {}", name)
+            : kind == "file_failed" ? @tr("A transfer didn't finish. Try again.")
+            : kind == "link_opened" ? @tr("Opened a link from {}", name)
+            : kind == "text_received" ? @tr("Copied text shared from {}", name)
             : kind == "call_here_failed" ? @tr("Couldn't move the call to this computer. Check the Bluetooth connection.")
             : kind == "photo_failed" ? @tr("Couldn't get that photo from your phone. Try again.")
             : kind == "port_in_use" ? @tr("Port {} is in use. Is Relay already running?", n)
@@ -405,10 +418,14 @@ export component AppWindow inherits Window {
                 dial(n) => { root.dial(n); }
                 backspace => { root.dial-backspace(); }
             }
-            if page == Page.files: SoonPage {
-                icon: Icons.files;
-                title: @tr("Send files both ways");
-                body: @tr("Drop files here to send them to your phone; files from your phone land in Downloads/Relay.");
+            if page == Page.files: FilesPage {
+                phone-name: phone-name;
+                phone-online: phone-online;
+                transfers: transfers;
+                send-files => { root.files-send(); }
+                cancel(x) => { root.files-cancel(x); }
+                open(p) => { root.files-open(p); }
+                open-folder => { root.photos-open-folder(); }
             }
             if page == Page.photos: PhotosPage {
                 phone-name: phone-name;

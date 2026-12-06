@@ -1,0 +1,176 @@
+// Files page: transfers both ways with progress, Send files (file chooser) and the
+// received-files folder (development/docs/09-desktop.md §4).
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space, Motion } from "tokens.slint";
+import { Button, ButtonKind, Icon, IconButton, Label, ShapeIcon } from "components.slint";
+import { Icons } from "pages.slint";
+
+export struct TransferRow {
+    xfer: string,
+    name: string,
+    incoming: bool,
+    // Sizes already formatted ("3.2 MB"); the words around them live here.
+    done: string,
+    size: string,
+    progress: float,
+    // 0 moving, 1 done, 2 failed or cancelled
+    state: int,
+    path: string,
+}
+
+export global FileIcons {
+    out property <image> sent: @image-url("icons/call_made.svg");
+    out property <image> received: @image-url("icons/call_received.svg");
+    out property <image> open: @image-url("icons/open_in_new.svg");
+}
+
+component Row inherits Rectangle {
+    in property <TransferRow> t;
+    in property <bool> first;
+    in property <bool> last;
+    callback cancel();
+    callback open();
+    min-height: 72px;
+    background: Scheme.surface-container-low;
+    border-top-left-radius: first ? Shape.large : Shape.extra-small;
+    border-top-right-radius: first ? Shape.large : Shape.extra-small;
+    border-bottom-left-radius: last ? Shape.large : Shape.extra-small;
+    border-bottom-right-radius: last ? Shape.large : Shape.extra-small;
+    accessible-role: list-item;
+    accessible-label: t.name;
+    accessible-description: status.text;
+    HorizontalLayout {
+        padding-left: Space.lg;
+        padding-right: Space.sm;
+        padding-top: Space.md;
+        padding-bottom: Space.md;
+        spacing: Space.lg;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 20px;
+                background: t.state == 2 ? Scheme.error-container : Scheme.secondary-container;
+                Icon {
+                    source: t.incoming ? FileIcons.received : FileIcons.sent;
+                    tint: t.state == 2 ? Scheme.on-error-container : Scheme.on-secondary-container;
+                    width: 20px;
+                    height: 20px;
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Space.xs;
+            Label { text: t.name; font-size: Type.body-large; font-weight: Type.medium; overflow: elide; }
+            status := Label {
+                text: (t.state == 2 ? (t.incoming ? @tr("Not received") : @tr("Not sent"))
+                    : t.state == 1 ? (t.incoming ? @tr("Received") : @tr("Sent"))
+                    : t.incoming ? @tr("Receiving") : @tr("Sending")) + " · "
+                    + (t.state == 0 ? @tr("{} of {}", t.done, t.size) : t.size);
+                color: t.state == 2 ? Scheme.error : Scheme.on-surface-variant;
+                font-size: Type.body-medium;
+                overflow: elide;
+            }
+            if t.state == 0: Rectangle {
+                height: 4px;
+                border-radius: 2px;
+                background: Scheme.secondary-container;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * Math.clamp(t.progress, 0, 1);
+                    border-radius: 2px;
+                    background: Scheme.primary;
+                    animate width { duration: Motion.short; easing: Motion.standard; }
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            if t.state == 0: IconButton { icon: Icons.close; label: @tr("Cancel"); clicked => { cancel(); } }
+            if t.state == 1 && t.incoming: IconButton { icon: FileIcons.open; label: @tr("Open"); clicked => { open(); } }
+        }
+    }
+}
+
+export component FilesPage inherits Rectangle {
+    in property <string> phone-name;
+    in property <bool> phone-online;
+    in property <[TransferRow]> transfers;
+    callback send-files();
+    callback cancel(string);
+    callback open(string);
+    callback open-folder();
+
+    VerticalLayout {
+        padding: Space.xl;
+        padding-top: Space.lg;
+        spacing: Space.lg;
+        HorizontalLayout {
+            spacing: Space.md;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Space.xs;
+                Label { text: @tr("Files"); font-size: Type.headline-medium; font-weight: Type.bold; }
+                Label {
+                    text: phone-online ? @tr("Send files to {}. Files shared from it land in your Downloads folder.", phone-name)
+                        : @tr("Connect your phone to send files both ways.");
+                    color: Scheme.on-surface-variant;
+                    font-size: Type.body-large;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: Space.sm;
+                    Button {
+                        kind: ButtonKind.outlined;
+                        text: @tr("Open folder");
+                        icon: Icons.files;
+                        has-icon: true;
+                        clicked => { open-folder(); }
+                    }
+                    Button {
+                        text: @tr("Send files");
+                        icon: FileIcons.sent;
+                        has-icon: true;
+                        enabled: phone-online;
+                        clicked => { send-files(); }
+                    }
+                }
+            }
+        }
+        if transfers.length == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: Space.md;
+            padding: Space.xl;
+            HorizontalLayout { alignment: center; ShapeIcon { size: 88px; icon: Icons.files; container: Scheme.secondary-container; tint: Scheme.on-secondary-container; } }
+            Label { text: @tr("No transfers yet"); horizontal-alignment: center; font-size: Type.title-large; font-weight: Type.bold; }
+            Label {
+                text: phone-online ? @tr("Use Send files here, or Share › Relay on {}.", phone-name)
+                    : @tr("Open Relay on your phone, or pair one from Devices.");
+                horizontal-alignment: center;
+                color: Scheme.on-surface-variant;
+                wrap: word-wrap;
+            }
+        }
+        if transfers.length > 0: Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                spacing: Space.xxs;
+                for t[i] in transfers: Row {
+                    t: t;
+                    first: i == 0;
+                    last: i == transfers.length - 1;
+                    cancel => { root.cancel(t.xfer); }
+                    open => { root.open(t.path); }
+                }
+            }
+        }
+    }
+}

@@ -5,11 +5,11 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use relay_core::protocol::Frame;
-use relay_feature::{Ctx, Feature};
+use relay_feature::{Ctx, Feature, files};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -126,7 +126,7 @@ impl Photos {
         d.bytes += bytes.map_or(0, |b| b.len() as u64);
         if p.last {
             let d = downloads.remove(&key).expect("present");
-            let path = unique(&self.dir, &d.name);
+            let path = files::unique(&self.dir, &d.name);
             match d.file.sync_all().and_then(|_| std::fs::rename(&d.tmp, &path)) {
                 Ok(()) => ctx.emit(
                     "photos",
@@ -227,43 +227,9 @@ fn clean(s: &str, max: usize) -> String {
         .to_string()
 }
 
-/// A file name from the phone, made safe: last path part only, plain characters,
-/// no leading dots, not a Windows device name, bounded. Never empty.
+/// A cleaned file name (hard rule 3), or `photo-{id}.jpg` when nothing usable is left.
 pub fn safe_name(name: &str, id: &str) -> String {
-    let base = name.rsplit(['/', '\\']).next().unwrap_or_default();
-    let mut s: String = base
-        .chars()
-        .filter(|c| c.is_alphanumeric() || " -_.()".contains(*c))
-        .take(120)
-        .collect();
-    s = s
-        .trim_start_matches(['.', ' '])
-        .trim_end_matches([' ', '.'])
-        .to_string();
-    let stem = s.split('.').next().unwrap_or_default().to_ascii_uppercase();
-    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || ((stem.starts_with("COM") || stem.starts_with("LPT")) && stem.len() == 4);
-    if s.is_empty() || reserved {
-        format!("photo-{id}.jpg")
-    } else {
-        s
-    }
-}
-
-/// `dir/name`, or `dir/stem (2).ext` and so on when taken.
-fn unique(dir: &Path, name: &str) -> PathBuf {
-    let first = dir.join(name);
-    if !first.exists() {
-        return first;
-    }
-    let (stem, ext) = match name.rsplit_once('.') {
-        Some((s, e)) if !s.is_empty() => (s, format!(".{e}")),
-        _ => (name, String::new()),
-    };
-    (2..)
-        .map(|n| dir.join(format!("{stem} ({n}){ext}")))
-        .find(|p| !p.exists())
-        .expect("unbounded")
+    files::safe_name(name).unwrap_or_else(|| format!("photo-{id}.jpg"))
 }
 
 /// Ask the phone for photo `id`.
@@ -297,6 +263,7 @@ mod tests {
         let ctx = Ctx {
             device_id: "p".into(),
             out,
+            bin: tokio::sync::mpsc::unbounded_channel().0,
             events,
         };
         let part = |seq: u32, data: &[u8], last: bool| {

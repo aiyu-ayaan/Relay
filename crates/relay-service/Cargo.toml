@@ -18,6 +18,7 @@ relay-feature-notifications.workspace = true
 relay-feature-media.workspace = true
 relay-feature-photos.workspace = true
 relay-feature-clipboard.workspace = true
+relay-feature-share.workspace = true
 anyhow.workspace = true
 dirs = "6"
 serde_json.workspace = true

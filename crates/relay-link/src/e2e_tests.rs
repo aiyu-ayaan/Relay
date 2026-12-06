@@ -62,6 +62,23 @@ mod relay_feature_battery_stub {
         fn handle(&self, ctx: &Ctx, f: &Frame) {
             ctx.emit("battery", f.b.clone());
         }
+        fn binary_kind(&self) -> Option<u8> {
+            Some(9)
+        }
+        /// Echoes the chunk back, one byte further on, so a test sees both directions.
+        fn handle_binary(&self, ctx: &Ctx, h: relay_core::protocol::BinHeader, payload: &[u8]) {
+            ctx.emit(
+                "battery",
+                serde_json::json!({ "bin": h.offset, "len": payload.len() }),
+            );
+            ctx.send_bin(
+                relay_core::protocol::BinHeader {
+                    offset: h.offset + 1,
+                    ..h
+                },
+                payload,
+            );
+        }
     }
 }
 
@@ -362,4 +379,63 @@ async fn ping_both_ways_and_wake_probe() {
     let probe = next_frame(&mut ws, &mut s).await.unwrap();
     assert_eq!(probe.t, t::PING);
     assert!(probe.b.get("user").is_none());
+}
+
+#[tokio::test]
+async fn binary_chunks_are_sealed_and_routed_by_kind() {
+    let (link, port, mut rx) = start().await;
+    link.start_pairing();
+    let code = link.snapshot().pairing.unwrap().code;
+    let p = phone("phone-bin");
+    let (mut ws, mut s) = connect(
+        port,
+        &p,
+        HelloMode::PairCode,
+        code_psk(&code),
+        &link.keys.public,
+    )
+    .await
+    .unwrap();
+    next_frame(&mut ws, &mut s).await.unwrap();
+
+    let h = BinHeader {
+        kind: 9,
+        xfer: [7; 16],
+        offset: 41,
+    };
+    ws.send(Message::Binary(s.seal(&h.encode(b"chunk")).unwrap()))
+        .await
+        .unwrap();
+    let LinkEvent::Feature(fe) = wait_for(&mut rx, |e| matches!(e, LinkEvent::Feature(_))).await
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        (fe.data["bin"].as_u64(), fe.data["len"].as_u64()),
+        (Some(41), Some(5))
+    );
+
+    let echo = loop {
+        if let Some(Ok(Message::Binary(b))) = ws.next().await {
+            break s.open(&b).unwrap();
+        }
+    };
+    let (back, payload) = BinHeader::decode(&echo).unwrap();
+    assert_eq!(
+        (back.kind, back.xfer, back.offset, payload),
+        (9, [7; 16], 42, &b"chunk"[..])
+    );
+
+    // An unclaimed kind is ignored and the link stays up.
+    let other = BinHeader { kind: 200, ..h };
+    ws.send(Message::Binary(s.seal(&other.encode(b"x")).unwrap()))
+        .await
+        .unwrap();
+    send(
+        &mut ws,
+        &mut s,
+        Frame::request(t::PING, 3, serde_json::json!({})),
+    )
+    .await;
+    assert_eq!(next_frame(&mut ws, &mut s).await.unwrap().re, Some(3));
 }

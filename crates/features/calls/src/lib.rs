@@ -166,6 +166,7 @@ mod tests {
         let ctx = Ctx {
             device_id: "p".into(),
             out,
+            bin: tokio::sync::mpsc::unbounded_channel().0,
             events,
         };
         let many: Vec<_> = (0..150)

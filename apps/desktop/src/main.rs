@@ -313,6 +313,24 @@ fn main() {
             }
             send(relay_feature_photos::get_frame(&id));
         });
+        let c2 = cmd.clone();
+        window.on_files_send(move || {
+            let Some((id, _)) = features::current_phone() else {
+                return;
+            };
+            let c = c2.clone();
+            // The portal dialog blocks until the person picks: keep it off the UI thread.
+            std::thread::spawn(move || {
+                if let Some(paths) = rfd::FileDialog::new().pick_files() {
+                    let _ = c.send(UiCommand::SendFiles(id, paths));
+                }
+            });
+        });
+        let c2 = cmd.clone();
+        window.on_files_cancel(move |xfer| {
+            let _ = c2.send(UiCommand::CancelTransfer(xfer.to_string()));
+        });
+        window.on_files_open(|path| open_path(PathBuf::from(path.as_str())));
         let received = p.received_dir.clone();
         window.on_photos_open_folder(move || {
             let _ = std::fs::create_dir_all(&received);
@@ -644,6 +662,31 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
                 w.invoke_snack("photo_failed".into(), SharedString::new(), 0)
             }
             features::Effect::Call(state) => on_call_state(w, &state),
+            features::Effect::FileReceived(name) => {
+                let name_s: SharedString = name.into();
+                w.invoke_snack("file_received".into(), name_s.clone(), 0);
+                notify::send(
+                    w.get_app_name().to_string(),
+                    w.invoke_notify_title("file_received".into(), name_s.clone(), 0)
+                        .to_string(),
+                    w.invoke_notify_body("file_received".into(), name_s, 0)
+                        .to_string(),
+                    false,
+                );
+            }
+            features::Effect::FileSent(name) => w.invoke_snack("file_sent".into(), name.into(), 0),
+            features::Effect::FileFailed => {
+                w.invoke_snack("file_failed".into(), SharedString::new(), 0)
+            }
+            features::Effect::OpenUrl(url) => {
+                // The share crate let through only http and https links.
+                open_path(PathBuf::from(url));
+                w.invoke_snack("link_opened".into(), w.get_phone_name(), 0);
+            }
+            features::Effect::Text(text) => {
+                std::thread::spawn(move || clipboard::set(&text));
+                w.invoke_snack("text_received".into(), w.get_phone_name(), 0);
+            }
             features::Effect::None => {}
         },
         ServiceEvent::Fatal { code, port, detail } => {

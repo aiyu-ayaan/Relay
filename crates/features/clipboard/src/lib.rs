@@ -57,6 +57,7 @@ mod tests {
         let ctx = Ctx {
             device_id: "p".into(),
             out,
+            bin: tokio::sync::mpsc::unbounded_channel().0,
             events,
         };
         Clipboard.handle(&ctx, &Frame::new(SET, json!({"text": "héllo"})));

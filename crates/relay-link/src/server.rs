@@ -13,7 +13,7 @@ use axum::response::IntoResponse;
 use axum::routing::get;
 use relay_core::crypto::{HandshakeKeys, KeyPair, Role, Session, to_array, transcript};
 use relay_core::protocol::{
-    ClientHello, Frame, Hello, HelloMode, PROTOCOL_VERSION, RejectReason, ServerHello, t,
+    BinHeader, ClientHello, Frame, Hello, HelloMode, PROTOCOL_VERSION, RejectReason, ServerHello, t,
 };
 use relay_core::{b64, fingerprint, unb64};
 use relay_feature::{Ctx, namespace};
@@ -300,10 +300,12 @@ async fn connection(link: Arc<Link>, mut sock: WebSocket) -> Result<()> {
     .await?;
 
     let (tx, mut rx) = mpsc::unbounded_channel::<Frame>();
+    let (bin_tx, mut bin_rx) = mpsc::unbounded_channel::<Vec<u8>>();
     let conn_id = link.register(&hello.device_id, &phone_hello.os, tx.clone());
     let ctx = Ctx {
         device_id: hello.device_id.clone(),
         out: tx,
+        bin: bin_tx,
         events: link.feature_events.clone(),
     };
     // Only features both sides announced take part (doc 05 §4).
@@ -317,7 +319,17 @@ async fn connection(link: Arc<Link>, mut sock: WebSocket) -> Result<()> {
         f.connected(&ctx);
     }
 
-    let result = session(&link, &mut sock, &mut sess, &ctx, &name, &active, &mut rx).await;
+    let result = session(
+        &link,
+        &mut sock,
+        &mut sess,
+        &ctx,
+        &name,
+        &active,
+        &mut rx,
+        &mut bin_rx,
+    )
+    .await;
 
     for f in &active {
         f.disconnected(&hello.device_id);
@@ -327,6 +339,7 @@ async fn connection(link: Arc<Link>, mut sock: WebSocket) -> Result<()> {
     result
 }
 
+#[allow(clippy::too_many_arguments)] // one connection's state, passed down once
 async fn session(
     link: &Arc<Link>,
     sock: &mut WebSocket,
@@ -335,6 +348,7 @@ async fn session(
     device_name: &str,
     active: &[Arc<dyn relay_feature::Feature>],
     rx: &mut mpsc::UnboundedReceiver<Frame>,
+    bin_rx: &mut mpsc::UnboundedReceiver<Vec<u8>>,
 ) -> Result<()> {
     loop {
         tokio::select! {
@@ -347,8 +361,16 @@ async fn session(
                     Err(_) => bail!("idle timeout"),
                 };
                 let pt = sess.open(&frame).map_err(|_| anyhow!("frame failed authentication"))?;
+                // A frame is JSON; anything else is a binary chunk (doc 05 §3), already authenticated.
+                if pt.first() != Some(&b'{') {
+                    if let Some((h, payload)) = BinHeader::decode(&pt)
+                        && let Some(feat) = active.iter().find(|f| f.binary_kind() == Some(h.kind))
+                    {
+                        feat.handle_binary(ctx, h, payload);
+                    }
+                    continue;
+                }
                 let Ok(f) = serde_json::from_slice::<Frame>(&pt) else {
-                    // Binary cleartext (transfers) arrives with the share feature.
                     continue;
                 };
                 match f.t.as_str() {
@@ -392,6 +414,10 @@ async fn session(
                         }
                     }
                 }
+            }
+            Some(chunk) = bin_rx.recv() => {
+                let sealed = sess.seal(&chunk)?;
+                sock.send(Message::Binary(sealed)).await.context("send chunk")?;
             }
             Some(out) = rx.recv() => {
                 let closing = out.t == t::REVOKED || out.t == t::PAUSED;

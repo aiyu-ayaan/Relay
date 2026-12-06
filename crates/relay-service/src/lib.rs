@@ -42,6 +42,10 @@ pub enum UiCommand {
     Retry,
     /// A feature frame for one phone, built by that feature crate's helpers (never from raw UI text).
     Send(String, relay_core::protocol::Frame),
+    /// Files the person picked, offered to one phone (`share.*`).
+    SendFiles(String, Vec<PathBuf>),
+    /// Stop a transfer either way, by its hex `xfer` id.
+    CancelTransfer(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,7 +118,10 @@ pub struct Config {
 }
 
 /// Every feature the desktop ships. A new feature adds one crate and one line here.
-fn features(received_dir: PathBuf) -> Vec<Arc<dyn Feature>> {
+fn features(
+    received_dir: PathBuf,
+    share: Arc<relay_feature_share::Share>,
+) -> Vec<Arc<dyn Feature>> {
     vec![
         Arc::new(relay_feature_battery::Battery),
         Arc::new(relay_feature_calls::Calls),
@@ -122,6 +129,7 @@ fn features(received_dir: PathBuf) -> Vec<Arc<dyn Feature>> {
         Arc::new(relay_feature_media::Media),
         Arc::new(relay_feature_photos::Photos::new(received_dir)),
         Arc::new(relay_feature_clipboard::Clipboard),
+        share,
     ]
 }
 
@@ -366,12 +374,13 @@ async fn run(
     } else {
         relay_link::MDNS_SERVICE
     };
+    let share = Arc::new(relay_feature_share::Share::new(cfg.received_dir.clone()));
     let link = Link::new(
         store,
         cfg.port,
         name,
         mdns,
-        features(cfg.received_dir.clone()),
+        features(cfg.received_dir.clone(), share.clone()),
         ev_tx,
     )
     .context("identity")
@@ -486,6 +495,14 @@ async fn run(
                         if !link.send(&id, frame) {
                             tracing::info!("feature frame for offline device {id} dropped");
                         }
+                        Ok(())
+                    }
+                    UiCommand::SendFiles(id, paths) => {
+                        share.send_files(&id, paths);
+                        Ok(())
+                    }
+                    UiCommand::CancelTransfer(xfer) => {
+                        share.cancel(&xfer);
                         Ok(())
                     }
                 };

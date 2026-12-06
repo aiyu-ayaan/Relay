@@ -41,6 +41,7 @@ mod tests {
         let ctx = Ctx {
             device_id: "p".into(),
             out,
+            bin: tokio::sync::mpsc::unbounded_channel().0,
             events,
         };
         Battery.handle(
@@ -68,6 +69,7 @@ mod tests {
         let ctx = Ctx {
             device_id: "p".into(),
             out,
+            bin: tokio::sync::mpsc::unbounded_channel().0,
             events,
         };
         Battery.handle(

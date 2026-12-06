@@ -40,7 +40,9 @@ Protocol version **1**. Lives in `crates/relay-core/src/protocol.rs`. The crypto
 Answers are `{"t":"ok","re":42,"b":{...}}` or `{"t":"err","re":42,"b":{"code":"denied","msg":"..."}}`.
 
 **Binary payloads** (file chunks, artwork, vCards in bulk) use a binary cleartext: 1 byte kind, 16 bytes transfer
-id, 8 bytes offset, then raw bytes up to 256 KiB. No base64, unlike Switchboard (decision D6).
+id, 8 bytes offset (little-endian), then raw bytes up to 256 KiB. No base64, unlike Switchboard (decision D6). They
+are sealed by the same session cipher as frames; a cleartext that does not start with `{` is a chunk, routed to the
+feature that owns its kind (`1` = `share`). Unknown kinds are dropped.
 
 ## 4. Capabilities
 
@@ -67,10 +69,10 @@ Direction: P = phone to desktop, D = desktop to phone.
 | `notif.action` | D | `{key, action, reply?}` | `action` is the index from `actions`; `reply` fills every free-form `RemoteInput` (max 1024 chars) |
 | `notif.snapshot` | P | `{items:[...], denied}` | on connect, on app resume and when notification access is granted; `denied` while access is off |
 | `clip.set` | both | `{text}` or `{mime, xfer}` | text up to 256 KiB (empty or larger is dropped); desktop sends on every change, phone on request (service notification action, Send clipboard tile). Images as a transfer, once share lands |
-| `share.offer` | both | `{xfer, kind:"file"|"url"|"text", name?, size?, url?, text?}` | URLs and text are inline |
-| `share.accept` / `share.decline` | both | `{xfer, from?}` | `from` is the resume offset |
-| `share.done` / `share.cancel` | both | `{xfer}` | |
-| `share.progress` | both | `{xfer, bytes}` | at most 4 per second |
+| `share.offer` | both | `{xfer, kind:"file"|"url"|"text", name?, size?, url?, text?}` | `xfer` is 32 hex digits (the chunk's 16-byte id). URLs and text are inline and answered with `share.done` at once; the receiver opens only `http`/`https` links and declines the rest. Text up to 256 KiB goes to the clipboard |
+| `share.accept` / `share.decline` | both | `{xfer, from?}` | `from` is the byte the receiver already holds (resume) |
+| `share.done` / `share.cancel` | both | `{xfer}` | the receiver sends `done` once it holds `size` bytes and renamed the file; either side may cancel |
+| `share.progress` | both | `{xfer, bytes}` | from the receiver every 1 MiB and at the end; the sender keeps at most 8 MiB past it in flight (flow control) |
 | `photos.recent` | P | `{photos:[{id, name, time}], denied, partial}` | latest 30, on connect, app resume and MediaStore change (debounced 1 s). `id` is the MediaStore id (digits only); `partial` under Android 14+ "Select photos" |
 | `photos.thumb` | P | `{id, data}` | one per frame after the list, base64 JPEG at most 256 px (q70, 128 KiB), once per connection per photo |
 | `photos.get` | D | `{id}` | the desktop asks for the original |
@@ -104,7 +106,8 @@ recorded here in the same commit.
   renames it to a free name (`a (1).jpg`). Nothing is overwritten.
 - Names are reduced to a base name, control and reserved characters removed; folders keep their structure with
   every component cleaned and `..` refused (copied from Switchboard).
-- Partial uploads are kept 24 h keyed by (device, xfer, name, size).
+- Partial uploads are kept 24 h keyed by (device, cleaned name, size), so a file sent again after a drop resumes under
+  a new `xfer`. The sender re-offers what it has not finished when the link comes back.
 - Integrity: frames are authenticated, so a matching size is enough.
 
 ## 7. Versioning

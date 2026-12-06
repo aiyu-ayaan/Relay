@@ -18,6 +18,8 @@ relay-feature-notifications.workspace = true
 relay-feature-media.workspace = true
 relay-feature-photos.workspace = true
 relay-feature-clipboard.workspace = true
+# The system file chooser for Send files (xdg-desktop-portal on Linux, over the zbus Relay already builds).
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
 # Phone artwork (small JPEGs) into Slint images.
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 relay-core.workspace = true
