@@ -4,7 +4,7 @@ Relay is an Android and desktop ecosystem app: every KDE Connect feature, plus A
 continuing a phone call on the computer. Rust desktop app (Slint, Material 3), native Android app (Compose,
 Material 3 Expressive), pairing by QR or code.
 
-Status: design complete, no code yet. Tasks: [`../TODO.md`](../TODO.md).
+Status: M1 and M2 implemented and verified on emulator; real-hardware checks open. Tasks: [`../TODO.md`](../TODO.md).
 
 | # | Doc | What it answers |
 |---|---|---|
@@ -20,7 +20,7 @@ Status: design complete, no code yet. Tasks: [`../TODO.md`](../TODO.md).
 | 10 | [Design system](10-design-system.md) | Colour, type, shape, motion on both apps |
 | 11 | [Data model](11-data-model.md) | SQLite schema, Room entities, settings, vault |
 | 12 | [Decisions](12-decisions.md) | Decision records D1–D9 and open sign-offs |
-| 13 | [Research and sources](13-research-and-sources.md) | What was verified, open spikes S1–S6, prior art |
+| 13 | [Research and sources](13-research-and-sources.md) | What was verified, open spikes S1–S7, prior art |
 | 14 | [Build, test and release](14-build-test-release.md) | Toolchain, commands, test plan, MVP checklist, release flow |
 
 Rules: update the matching doc and `TODO.md` in the same commit as any change that alters them. Unverified claims

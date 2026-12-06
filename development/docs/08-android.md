@@ -10,7 +10,7 @@ responsibility (D10), extending Worth's three-module layout:
 | `:core:strings` | `com.aiyu.relay.core.strings` | **All** `strings.xml` and `plurals.xml`; nothing else. A build check fails if a string resource appears elsewhere |
 | `:core:designsystem` | `com.aiyu.relay.core.designsystem` | `RelayTheme`, generated `Color.kt`, `Dimens`, shapes, shared components |
 | `:core:model` | `com.aiyu.relay.core.model` | Plain Kotlin types (devices, link state) |
-| `:core:native` | `com.aiyu.relay.core.nativelib` | `NativeCore` JNI bridge; builds `crates/relay-core` per ABI with `cargo-ndk` |
+| `:core:native` | `com.aiyu.relay.core` | `NativeCore` JNI bridge (package must stay `com.aiyu.relay.core` for JNI symbol names); builds `crates/relay-core` per ABI with `cargo-ndk` |
 | `:core:data` | `com.aiyu.relay.core.data` | Vault (Keystore AES-GCM), DataStore settings, repositories |
 | `:core:link` | `com.aiyu.relay.core.link` | `RelayService`, `DeviceLink`, discovery, `FeatureHandler` registry |
 | `:feature:devices` | `com.aiyu.relay.feature.devices` | Your devices, device detail |
@@ -57,14 +57,15 @@ battery exemption. Whether a Wi-Fi-only association is possible is *verify* (S3)
 
 | Permission | Asked when | Feature |
 |---|---|---|
-| `POST_NOTIFICATIONS` | onboarding | service notification, incoming files |
+| `POST_NOTIFICATIONS` | onboarding (API 33+; and Settings → Background & permissions) | service notification, incoming pings and files |
+| `ACCESS_LOCAL_NETWORK` (Android 17+ / targetSdk 37) | onboarding (API 37+) and fix-it card in Add a computer | NSD discovery and LAN connects (*verify* exact gating and picker behaviour on real hardware, S7) |
 | `CAMERA` | tapping Scan QR | pairing |
 | `NEARBY_WIFI_DEVICES` (13+) / location (≤12) | first discovery, if NSD needs it on that OEM | discovery (*verify*, S3: plain NSD normally needs none) |
 | Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | turning on notification mirroring | notifications, media control of phone players |
 | `READ_PHONE_STATE`, `READ_CALL_LOG`, call screening role | turning on calls | call state; number (screening role for incoming, call log for outgoing; *verify*, S3) |
 | `READ_CONTACTS` | turning on calls or contacts | caller names on desktop |
 | `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (12+) | Set up calls | bonding, HFP state |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | onboarding step 3 | always-on |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | onboarding (and Settings → Background & permissions) | always-on |
 | `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS` | 1.0, turning on SMS | SMS |
 | `REQUEST_INSTALL_PACKAGES` | About, update | GitHub Releases self-update (as Worth and Switchboard) |
 
@@ -108,14 +109,14 @@ setup, fingerprint, rename, **Forget this computer**.
 
 | Screen | Purpose |
 |---|---|
-| Onboarding (3 pages) | What Relay does, notification and battery permissions, pair |
+| Onboarding (3 pages) | What Relay does, `POST_NOTIFICATIONS` / `ACCESS_LOCAL_NETWORK` (API 37+) and battery exemption, pair |
 | Your devices | Home, see §4 |
-| Add a computer | Found on network list, **Scan QR code**, **Enter code** (Switchboard `AddScreen`, `ScanScreen`, `CodeScreen`) |
+| Add a computer | Found on network list (with local-network fix-it card when denied on API 37+), **Scan QR code**, **Enter code** (Switchboard `AddScreen`, `ScanScreen`, `CodeScreen`) |
 | Device detail | Feature switches, calls setup, info, forget |
 | Media remote | Desktop player control with artwork, seek, volume |
 | Files | Transfers in progress and history |
 | Run commands | Commands from `cmd.list`, plus Lock |
-| Settings | Theme (dynamic colour), received-files folder, notification allow list, auto-update, about |
+| Settings | Theme (dynamic colour), Background & permissions (notifications, local network on API 37+, battery exemption), received-files folder, notification allow list, auto-update, about |
 
 Screen specs follow [`10-design-system.md`](10-design-system.md).
 
@@ -128,3 +129,6 @@ Screen specs follow [`10-design-system.md`](10-design-system.md).
 - `RelayCallScreeningService`: reads the incoming number and always allows the call unchanged.
 - `ClipboardHelper`: reads the clipboard only when Relay is in the foreground (tile tap opens a transparent
   activity for one frame, then reads; *verify* this still works on Android 16, S3) or from the notification action.
+- Debug-only `relay://pair` deep link (`app/src/debug/AndroidManifest.xml`): `ACTION_VIEW` on `MainActivity`
+  accepting the QR pairing URI (`relay://pair?v=1&id=...&n=...&k=...&t=...&a=...&p=...`) so emulator testing can
+  exercise the QR pairing path without a camera; omitted from release builds.

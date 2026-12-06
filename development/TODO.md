@@ -1,6 +1,6 @@
 # Relay: roadmap and tasks
 
-Tick items as they land, in the same commit. Design docs: [`docs/README.md`](docs/README.md). Spikes S1–S6 are
+Tick items as they land, in the same commit. Design docs: [`docs/README.md`](docs/README.md). Spikes S1–S7 are
 described in [`docs/13-research-and-sources.md`](docs/13-research-and-sources.md); decisions and open sign-offs in
 [`docs/12-decisions.md`](docs/12-decisions.md).
 
@@ -41,20 +41,21 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 ## M2: Link: pairing, discovery, always-on
 - [x] Desktop: identity in keychain, SQLite store and migrations, axum wss server on 9437/9438, mDNS `_relay._tcp`
 - [x] Desktop: pairing dialog (QR and code, 5 min, 5 attempts), Devices page, Forget, `revoked`
-- [ ] Android: vault, Add a computer (found list, Scan QR, Enter code), handshake via JNI, `hello` capabilities
-- [ ] Android: `RelayService` (`connectedDevice` FGS), boot and update receivers, reconnect backoff and triggers (spike S3)
-- [ ] Android: `RelayTile` toggle, Your devices screen, device detail, onboarding with battery exemption
-- [ ] Desktop: tray toggle mirrors the tile, sleep/wake reconnect, autostart
-- [ ] Ping, battery state, low-battery notification
+- [x] Android: vault, Add a computer (found list, Scan QR, Enter code), handshake via JNI, `hello` capabilities
+- [x] Android: `RelayService` (`connectedDevice` FGS), boot and update receivers, reconnect backoff and triggers (spike S3: emulator FGS/tile/reconnect verified; real-device `BOOT_COMPLETED` FGS still open)
+- [x] Android: `RelayTile` toggle, Your devices screen, device detail, onboarding with battery exemption
+- [x] Desktop: tray toggle mirrors the tile, sleep/wake reconnect, autostart
+- [x] Ping, battery state, low-battery notification
 
 ### M2 open bugs and checks (see `HANDOFF.md`)
-- [ ] **Android 17 local network permission (spike S7)**: declare `ACCESS_LOCAL_NETWORK`, request it in onboarding (API 37+), start NSD only when granted, show a fix-it row in Add a computer when denied
-- [ ] Pair a **real phone over Wi-Fi** (QR, code, found list); emulator pairing goes through `127.0.0.1` and proves nothing about LAN access
-- [ ] Re-test wrong-code path after the `onClosing` fix (should show "wrong code" in about 1 s, not "can't reach" after 15 s)
-- [ ] Re-test code field after the `VisualTransformation` fix (typed `NT5YCKS3U2D3` became `NT5Y-KS3U-D32C`)
-- [ ] Successful pair on the emulator, then desktop DeviceCard screenshots: online with battery chip, offline, after Forget
-- [ ] Android screenshots: light, dark, font scale 1.5; onboarding after `pm clear`
-- [ ] Commit, update board issues #2/#3 scope boxes (leave In Progress)
+- [x] **Android 17 local network permission (spike S7, emulator pass)**: declared `ACCESS_LOCAL_NETWORK`, requested in onboarding (API 37+), `Discovery.acquire()` gated when denied, M3 fix-it card in Add a computer, refusal surfaced on LAN denial (real-phone Wi-Fi check still open below)
+- [ ] Pair a **real phone over Wi-Fi** (QR, code, found list) with `ACCESS_LOCAL_NETWORK` granted and denied (spike S7); emulator pairing goes through `127.0.0.1` and proves nothing about LAN access
+- [ ] Verify `RelayService` `connectedDevice` FGS start from real `BOOT_COMPLETED` on Android 15+ hardware (spike S3) and StatusNotifier tray host on a desktop session
+- [x] Re-test wrong-code path after the `onClosing` fix (verified: fails in <2 s with wrong-code error)
+- [x] Re-test code field after the `VisualTransformation` fix (verified: `NT5YCKS3U2D3` renders as `NT5Y-CKS3-U2D3`)
+- [x] Successful pair on the emulator (typed code and QR URI), desktop DeviceCard screenshots (online with battery chip, low-battery alert, offline, Paused banner, ConfirmDialog, after Forget)
+- [x] Android screenshots: light, dark, font scale 1.5, onboarding after `pm clear`, local-network fix-it card, detail sheet, Settings
+- [x] Commit, update board issues #2/#3 scope boxes (kept In Progress pending push and real-hardware checks)
 
 ## M3: Notifications, clipboard, share, handoff
 - [ ] Notification listener, per-app allow list, `notif.*` messages, desktop notifications with reply and dismiss
