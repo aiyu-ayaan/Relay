@@ -20,12 +20,29 @@ android {
         versionName = appVersion
     }
 
-    buildTypes {
-        debug {
-            // Installs beside a release build and talks to the desktop's dev profile (port 9438).
+    // dev installs beside prod with its own package (so its own vault, keystore key and settings), its own
+    // label, and talks only to the desktop's dev profile: port 9438 and the `_relaydev._tcp` mDNS type.
+    flavorDimensions += "env"
+    productFlavors {
+        create("dev") {
+            dimension = "env"
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            buildConfigField("boolean", "DEV", "true")
+            buildConfigField("int", "DEFAULT_PORT", "9438")
+            buildConfigField("String", "MDNS_TYPE", "\"_relaydev._tcp\"")
+            manifestPlaceholders["appLabel"] = "@string/app_name_dev"
         }
+        create("prod") {
+            dimension = "env"
+            buildConfigField("boolean", "DEV", "false")
+            buildConfigField("int", "DEFAULT_PORT", "9437")
+            buildConfigField("String", "MDNS_TYPE", "\"_relay._tcp\"")
+            manifestPlaceholders["appLabel"] = "@string/app_name"
+        }
+    }
+
+    buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true

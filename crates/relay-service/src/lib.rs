@@ -344,7 +344,12 @@ async fn run(
         .unwrap_or_else(|| "system".into());
 
     let (ev_tx, mut ev_rx) = unbounded_channel::<LinkEvent>();
-    let link = Link::new(store, cfg.port, name, features(), ev_tx)
+    let mdns = if cfg.dev {
+        relay_link::MDNS_SERVICE_DEV
+    } else {
+        relay_link::MDNS_SERVICE
+    };
+    let link = Link::new(store, cfg.port, name, mdns, features(), ev_tx)
         .context("identity")
         .map_err(|e| ("keychain", e))?;
     let tls = relay_link::tls_acceptor().map_err(|e| ("tls", e))?;

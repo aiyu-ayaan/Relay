@@ -15,7 +15,8 @@ export { DeviceRow, Scheme }
 export enum Page { devices, phone, notifications, files, media, settings }
 
 export component AppWindow inherits Window {
-    out property <string> app-name: @tr("Relay");
+    in property <bool> dev: false;
+    out property <string> app-name: dev ? @tr("Relay Dev") : @tr("Relay");
     title: app-name;
     icon: @image-url("icons/brand.svg");
     min-width: 720px;

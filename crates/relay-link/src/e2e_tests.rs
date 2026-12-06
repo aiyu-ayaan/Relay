@@ -41,6 +41,7 @@ async fn start() -> (Arc<Link>, u16, UnboundedReceiver<LinkEvent>) {
         Arc::new(Store::memory().unwrap()),
         port,
         "Test PC".into(),
+        crate::MDNS_SERVICE_DEV,
         features,
         tx,
     )

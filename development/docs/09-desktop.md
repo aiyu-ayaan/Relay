@@ -124,5 +124,10 @@ codes and data in `ServiceEvent`, never sentences, so translation happens in one
 | Data (Linux) | `~/.local/share/relay/relay.db` | `~/.local/share/relay-dev/` |
 | Data (Windows) | `%APPDATA%\Relay\relay.db` (`data_dir_name` = `Relay`) | `%APPDATA%\Relay-dev\` (`data_dir_name` = `Relay-dev`) |
 | Received files | `~/Downloads/Relay` | `~/Downloads/Relay-dev` |
+| mDNS type | `_relay._tcp` | `_relaydev._tcp` (only the Android `dev` flavor browses it) |
+| Window title | Relay | Relay Dev |
+| Single instance | `relay.lock` / `relay.sock` | `relay-dev.lock` / `relay-dev.sock` |
+| Autostart | `relay.desktop` | `relay-dev.desktop` |
+| Host key | keychain `relay` / `host-key:<host_id>` | same service, its own `host_id` |
 
 `RELAY_PORT` and `RELAY_DATA_DIR` override. Logs: `tracing` to a rolling file in the data dir, 5 × 1 MB.

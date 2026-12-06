@@ -46,6 +46,8 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [x] Android: `RelayTile` toggle, Your devices screen, device detail, onboarding with battery exemption
 - [x] Desktop: tray toggle mirrors the tile, sleep/wake reconnect, autostart
 - [x] Ping, battery state, low-battery notification
+- [x] Dev/prod separation: Android `dev`/`prod` flavors (`.dev` id, "Relay Dev", 9438, `_relaydev._tcp`); desktop dev profile announces `_relaydev._tcp` and titles itself "Relay Dev"
+- [x] Persistence on the emulator: link survives swipe-away, process kill (`START_STICKY`, back in ~5 s), desktop restart, and reboot (FGS from `BOOT_COMPLETED` without opening the app)
 
 ### M2 open bugs and checks (see `HANDOFF.md`)
 - [x] **Android 17 local network permission (spike S7, emulator pass)**: declared `ACCESS_LOCAL_NETWORK`, requested in onboarding (API 37+), `Discovery.acquire()` gated when denied, M3 fix-it card in Add a computer, refusal surfaced on LAN denial (real-phone Wi-Fi check still open below)

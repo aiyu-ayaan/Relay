@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "node scripts/gradle.mjs :app:assembleRelease",
+    "build": "node scripts/gradle.mjs :app:assembleProdRelease",
     "test": "node scripts/gradle.mjs testDebugUnitTest"
   }
 }

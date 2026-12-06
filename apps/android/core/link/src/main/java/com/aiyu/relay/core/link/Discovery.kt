@@ -8,6 +8,7 @@ import android.os.Build
 import com.aiyu.relay.core.data.B64
 import com.aiyu.relay.core.data.cleanName
 import com.aiyu.relay.core.data.plausibleHost
+import com.aiyu.relay.core.model.AppEnv
 import com.aiyu.relay.core.model.PairTarget
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,11 +22,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Computers announcing `_relay._tcp` (TXT `v`, `id`, `n`, `k`; doc 05 §1).
+ * Computers announcing [AppEnv.mdnsType] (`_relay._tcp`, dev `_relaydev._tcp`; TXT `v`, `id`, `n`, `k`; doc 05 §1).
  * Reference counted: browsing runs only while someone holds it.
  */
 @Singleton
-class Discovery @Inject constructor(@ApplicationContext context: Context) {
+class Discovery @Inject constructor(@ApplicationContext context: Context, private val env: AppEnv) {
     private val appContext = context.applicationContext
     private val nsd = appContext.getSystemService(NsdManager::class.java)
     private val wifi = appContext.getSystemService(WifiManager::class.java)
@@ -81,7 +82,7 @@ class Discovery @Inject constructor(@ApplicationContext context: Context) {
         }
         listener = l
         try {
-            nsd.discoverServices(SERVICE, NsdManager.PROTOCOL_DNS_SD, l)
+            nsd.discoverServices(env.mdnsType, NsdManager.PROTOCOL_DNS_SD, l)
         } catch (_: SecurityException) {
             // *verify* (S7): catch SecurityException if ACCESS_LOCAL_NETWORK was revoked concurrently.
             _permitted.value = false
@@ -127,7 +128,4 @@ class Discovery @Inject constructor(@ApplicationContext context: Context) {
         if (started) done.await(5, TimeUnit.SECONDS)
     }
 
-    private companion object {
-        const val SERVICE = "_relay._tcp"
-    }
 }

@@ -32,7 +32,7 @@ The underlying commands, for when pnpm is not wanted:
 cargo build -p relay-desktop                       # desktop app, binary target/debug/relay
 cargo run -p relay-desktop -- --dev                # dev profile (or RELAY_PROFILE=dev)
 cargo test --workspace                             # core crypto vectors, protocol, store, transfer logic
-cd apps/android && ./gradlew :app:assembleDebug    # debug APK (dials 9438)
+cd apps/android && ./gradlew :app:assembleDevDebug # dev flavor: .dev id, "Relay Dev", 9438, _relaydev._tcp
 cd apps/android && ./gradlew testDebugUnitTest
 ```
 

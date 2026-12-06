@@ -3,7 +3,7 @@
 use std::net::IpAddr;
 
 use mdns_sd::{ServiceDaemon, ServiceInfo};
-use relay_core::protocol::{MDNS_SERVICE, PROTOCOL_VERSION};
+use relay_core::protocol::PROTOCOL_VERSION;
 
 const LINUX_VIRTUAL_PREFIXES: [&str; 8] = [
     "docker",
@@ -54,14 +54,16 @@ pub fn lan_addresses() -> Vec<IpAddr> {
 
 pub struct Advert {
     daemon: ServiceDaemon,
+    service: &'static str,
     fullname: Option<String>,
 }
 
 impl Advert {
-    pub fn new() -> Option<Self> {
+    pub fn new(service: &'static str) -> Option<Self> {
         match ServiceDaemon::new() {
             Ok(daemon) => Some(Self {
                 daemon,
+                service,
                 fullname: None,
             }),
             Err(e) => {
@@ -71,7 +73,7 @@ impl Advert {
         }
     }
 
-    /// (Re-)announces `_relay._tcp` with TXT `v`, `id`, `n`, `k`.
+    /// (Re-)announces the service type (`_relay._tcp`, dev `_relaydev._tcp`) with TXT `v`, `id`, `n`, `k`.
     pub fn publish(&mut self, host_id: &str, name: &str, pk: &str, port: u16) {
         self.withdraw();
         let addrs = lan_addresses();
@@ -81,7 +83,7 @@ impl Advert {
             "relay-{}.local.",
             host_id.to_lowercase().replace(['_', '-'], "")
         );
-        match ServiceInfo::new(MDNS_SERVICE, host_id, &host, &addrs[..], port, &props[..]) {
+        match ServiceInfo::new(self.service, host_id, &host, &addrs[..], port, &props[..]) {
             Ok(info) => {
                 let info = info.enable_addr_auto();
                 self.fullname = Some(info.get_fullname().to_owned());

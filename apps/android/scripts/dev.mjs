@@ -18,7 +18,7 @@ if (!serial) {
   process.exit(1);
 }
 const abi = out(`adb -s ${serial} shell getprop ro.product.cpu.abi`);
-run(`node scripts/gradle.mjs :app:installDebug -Pabis=${abi}`);
+run(`node scripts/gradle.mjs :app:installDevDebug -Pabis=${abi}`);
 // The phone reaches the desktop's dev profile at 127.0.0.1:9438 (mDNS does not cross adb).
 run(`adb -s ${serial} reverse tcp:9438 tcp:9438`);
 run(`adb -s ${serial} shell am start -n com.aiyu.relay.dev/com.aiyu.relay.MainActivity`);

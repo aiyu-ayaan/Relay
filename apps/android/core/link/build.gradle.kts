@@ -7,10 +7,6 @@ plugins {
 
 android {
     namespace = "com.aiyu.relay.core.link"
-    buildFeatures { buildConfig = true }
-    defaultConfig { buildConfigField("int", "DEFAULT_PORT", "9437") }
-    // A debug build talks to the desktop's dev profile, never to an installed Relay.
-    buildTypes { debug { buildConfigField("int", "DEFAULT_PORT", "9438") } }
 }
 
 dependencies {

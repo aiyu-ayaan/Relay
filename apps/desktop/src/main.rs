@@ -106,6 +106,7 @@ fn main() {
     };
     let host = host_name();
     window.set_theme_override(env_theme.unwrap_or(0));
+    window.set_dev(p.dev);
     window.set_host_name(host.clone().into());
     window.set_port(p.port as i32);
     tray.set_port(p.port as i32);

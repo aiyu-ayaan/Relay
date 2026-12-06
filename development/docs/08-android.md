@@ -1,6 +1,6 @@
 # Relay: Android app
 
-Package `com.aiyu.relay` (debug: `com.aiyu.relay.dev`, dials port 9438). Kotlin, Jetpack Compose, Material 3
+Package `com.aiyu.relay`; flavors `prod` and `dev` (`com.aiyu.relay.dev`, label "Relay Dev", dials port 9438, browses `_relaydev._tcp`), so a dev build never touches an installed Relay or its data. Kotlin, Jetpack Compose, Material 3
 Expressive, Hilt, Room, DataStore, OkHttp, CameraX plus ML Kit barcode scanning. Modules are split by
 responsibility (D10), extending Worth's three-module layout:
 

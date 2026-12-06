@@ -22,7 +22,11 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 pub use discovery::lan_addresses;
 pub use pairing::{MAX_FAILURES, TTL as PAIRING_TTL};
+pub use relay_core::protocol::MDNS_SERVICE;
 pub use tls::acceptor as tls_acceptor;
+
+/// The desktop's dev profile announces its own type, so prod phones never see it (and dev phones see only it).
+pub const MDNS_SERVICE_DEV: &str = "_relaydev._tcp.local.";
 
 /// What the link tells the service. Data only: the UI owns the words.
 #[derive(Debug, Clone, PartialEq)]
@@ -111,6 +115,7 @@ impl Link {
         store: Arc<Store>,
         port: u16,
         name: String,
+        mdns_service: &'static str,
         features: Vec<Arc<dyn Feature>>,
         events: UnboundedSender<LinkEvent>,
     ) -> anyhow::Result<Arc<Self>> {
@@ -139,7 +144,7 @@ impl Link {
             events,
             feature_events,
             enabled: AtomicBool::new(enabled),
-            advert: Mutex::new(discovery::Advert::new()),
+            advert: Mutex::new(discovery::Advert::new(mdns_service)),
         }))
     }
 

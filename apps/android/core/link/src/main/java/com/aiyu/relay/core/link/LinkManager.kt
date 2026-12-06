@@ -14,6 +14,7 @@ import com.aiyu.relay.core.data.PROTOCOL_VERSION
 import com.aiyu.relay.core.data.cleanName
 import com.aiyu.relay.core.data.fingerprint
 import com.aiyu.relay.core.data.plausibleHost
+import com.aiyu.relay.core.model.AppEnv
 import com.aiyu.relay.core.model.Computer
 import com.aiyu.relay.core.model.ComputerView
 import com.aiyu.relay.core.model.LinkState
@@ -67,6 +68,7 @@ class LinkManager @Inject constructor(
     private val vault: Vault,
     private val handlers: Set<@JvmSuppressWildcards FeatureHandler>,
     private val discovery: Discovery,
+    private val env: AppEnv,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val links = ConcurrentHashMap<String, DeviceLink>()
@@ -99,11 +101,11 @@ class LinkManager @Inject constructor(
         NativeCore.publicKey(sk)?.let(::fingerprint) ?: "—"
     }
 
-    /** The port a computer listens on unless told otherwise (9438 in debug builds, the desktop's dev profile). */
-    val defaultPort: Int = BuildConfig.DEFAULT_PORT
+    /** The port a computer listens on unless told otherwise (9438 in the dev flavor, the desktop's dev profile). */
+    val defaultPort: Int = env.defaultPort
 
-    /** Debug builds prefill loopback (`adb reverse`) in the manual address input; release builds start empty. */
-    val defaultManualAddress: String = if (BuildConfig.DEBUG) "127.0.0.1" else ""
+    /** The dev flavor prefills loopback (`adb reverse`) in the manual address input; prod starts empty. */
+    val defaultManualAddress: String = if (env.dev) "127.0.0.1" else ""
 
     /**
      * Asks a computer at [addr] who it is (`GET /info`), for pairing by typed code

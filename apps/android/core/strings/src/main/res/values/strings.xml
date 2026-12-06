@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Relay</string>
+    <string name="app_name_dev">Relay Dev</string>
 
     <!-- Common -->
     <string name="action_done">Done</string>
@@ -131,7 +132,6 @@
     <string name="notif_pause">Turn off</string>
     <string name="notif_ping_title">Ping from %1$s</string>
     <string name="notif_ping_body">Your computer reached this phone</string>
-    <string name="tile_label">Relay</string>
     <string name="tile_searching">Searching…</string>
     <string name="tile_off">Off</string>
     <string name="tile_add">Add a computer</string>
