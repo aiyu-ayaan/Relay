@@ -67,7 +67,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [x] Share: sealed binary chunks with an 8 MiB window, resume after a drop, name cleaning, desktop Files page (system file chooser; Slint has no external drop), Android share target and direct share, Downloads/<app> on the phone (emulator-verified: 20 MB phone to desktop, 30 MB and 100 MB desktop to phone with a pause at 40 MB, all byte-identical)
 - [ ] Android Files screen (transfer history); phone-side cancel action; received-file resume across an app restart
 - [x] Handoff: "Open on computer" share entry, link opens in the desktop browser (http/https only), other shared text to the desktop clipboard (emulator-verified)
-- [ ] Tray "Send current link" (needs the browser's current URL; the clipboard already carries copied links)
+- [ ] Tray "Send current link" (needs the browser's current URL; the clipboard already carries copied links; the browser extension idea below fixes it)
 - [x] Photos: recent photos grid with live thumbnails, click to save into the received-files folder and open (`photos.*`, chunked and paced; emulator-verified with a 5 MB photo, byte-identical)
 
 ## M4: Media and contacts
@@ -117,6 +117,14 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Presenter mode
 - [ ] Browse phone files
 - [ ] Screensaver inhibit, proximity state
+- [ ] Auto-copy one-time codes from phone notifications (desktop-side detection over `notif.posted`)
+- [ ] Insert from phone: desktop asks for a photo or document scan, file returns over `share.*` (spike S11)
+- [ ] "Send to phone" in Nautilus/Dolphin and Windows Send To (`relay --send`, single-instance channel)
+- [ ] Clipboard images over `share.*`
+- [ ] Lock the computer when the phone leaves (with proximity, spike S13)
+- [ ] Desktop battery on the phone and a Glance widget for Your devices
+- [ ] Wake-on-LAN from the device card and tile (spike S14)
+- [ ] Phone ringer and volume from the tray (spike S12)
 - [ ] Spike S2, then Windows call continuity if it succeeds
 
 ## Later
@@ -124,4 +132,6 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Continuity camera (phone as webcam)
 - [ ] Virtual monitor, drawing tablet, share input devices
 - [ ] Auto unlock (spike S5), instant hotspot helper, photo offers, clipboard history
+- [ ] Browser extension "Send tab" (native messaging host)
+- [ ] Do Not Disturb sync (spike S12), share Wi-Fi networks (spike S14)
 - [ ] macOS desktop

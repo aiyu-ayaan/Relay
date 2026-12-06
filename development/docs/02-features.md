@@ -57,6 +57,17 @@ Feasibility: **Yes**, **Limited** (works with a platform restriction, see the no
 | Phone screen and app mirroring | Yes (`MediaProjection`) | Yes | Yes | Later | Explicitly out of the MVP. Per-app mirroring needs a virtual display that third-party apps may only get for their own content (*verify*, S6) |
 | Photos: latest photo on the desktop | Yes | Yes | Yes | Later | Offer new camera photos for one tap |
 | Shared clipboard history | Yes | Yes | Yes | Later | Last 20 items, local only |
+| Auto-copy one-time codes | Yes | Yes | Yes | 1.0 | A 4 to 8 digit code in a phone notification (or SMS, once SMS lands) goes to the desktop clipboard with a toast. Detection runs on the desktop over `notif.posted` text, so no new message; off for apps on the allow list's mute list. Apple: "AutoFill from Messages" |
+| Insert from phone (photo or document scan) | Yes | Yes | Yes | 1.0 | Desktop asks, the phone opens the camera (`ACTION_IMAGE_CAPTURE`) or the ML Kit document scanner (*verify*, S11), the file comes back over `share.*`. Apple: "Insert from iPhone" |
+| "Send to phone" in the file manager | n/a | Yes | Yes | 1.0 | Nautilus script / Dolphin service menu and Windows "Send To" entry run `relay --send <files>`, handed to the running instance through the single-instance channel (no local control port, hard rule 7) |
+| Browser extension "Send tab" | Yes | Yes | Yes | Later | Native-messaging host is the `relay` binary; fixes the open "Tray Send current link" item, which needs the browser's URL |
+| Clipboard images | Limited | Yes | Yes | 1.0 | Was "images wait for share"; share has landed, so images go as a `share` transfer tagged for the clipboard. Same Android 10+ read limit as text |
+| Do Not Disturb sync | Limited | Spike | Spike | Later | Phone DND on turns desktop DND on and back. Android `setInterruptionFilter` needs `ACCESS_NOTIFICATION_POLICY` (a special access grant); desktop DND has no common API (GNOME `show-banners`, KDE `org.freedesktop.Notifications.Inhibit`, Windows Focus Assist has no public setter) (*verify*, S12). Apple: Focus sharing |
+| Lock the computer when the phone leaves | n/a | Yes | Yes | 1.0 | Part of the proximity row: lock when the bonded phone's Bluetooth link drops or its RSSI stays low (*verify*, S13). Safer than auto unlock: it can only lock |
+| Desktop battery on the phone | Yes | Yes | Yes | 1.0 | `battery.state` desktop to phone (laptop only) and a Glance home-screen widget for Your devices: battery, online, charging |
+| Wake-on-LAN | Yes | Limited | Limited | 1.0 | Desktop sends its MAC once; the phone sends a magic packet from the device card or tile. Needs `ACCESS_LOCAL_NETWORK` on Android 17 (S7) and WoL on in firmware and NIC (*verify*, S14) |
+| Share Wi-Fi networks | Limited | Yes | Spike | Later | Desktop reads a saved network from NetworkManager (`GetSecrets`, needs polkit consent) and the phone offers it via `WifiNetworkSuggestion` (*verify*, S14). Apple: Wi-Fi password sharing |
+| Phone ringer and volume from the tray | Yes | Yes | Yes | 1.0 | Silent, vibrate, normal and media volume; silent needs `ACCESS_NOTIFICATION_POLICY` (S12) |
 
 ## 3. Things Relay will not do
 
