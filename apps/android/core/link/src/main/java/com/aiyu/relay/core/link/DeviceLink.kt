@@ -335,7 +335,7 @@ internal class DeviceLink(
         pendingPings.clear()
         val was = active
         active = emptyList()
-        was.forEach { runCatching { it.onDisconnected(target.id) } }
+        was.forEach { runCatching { it.onDisconnected(this) } }
         synchronized(lock) {
             if (session != 0L) NativeCore.sessionFree(session)
             session = 0

@@ -79,7 +79,8 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Call toast, call bar, Phone page (dialer, contacts search), default device switching and restore
 - [ ] "Continue on computer" notification action on Android (`call.handoff`)
 - [ ] Media pause on call: pause, lower volume, or nothing; resume only what Relay paused
-- [ ] Call history table on desktop
+- [x] Phone page: live recent calls (`calls.recent`, call-log observer, no polling) and a dialer that rings on the phone (`calls.dial`, digits and leading `+` only); emulator-verified both ways
+- [ ] Spike S8: `placeCall` with the app swiped away and on real phones
 
 ## M6: Find, commands, lock
 - [ ] Ring my phone (alarm stream, works on silent), ring this computer

@@ -13,6 +13,7 @@ relay-store.workspace = true
 relay-feature.workspace = true
 relay-link.workspace = true
 relay-feature-battery.workspace = true
+relay-feature-calls.workspace = true
 anyhow.workspace = true
 dirs = "6"
 serde_json.workspace = true

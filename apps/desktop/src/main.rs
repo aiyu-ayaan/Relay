@@ -8,6 +8,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod features;
 mod instance;
 mod notify;
 mod qr;
@@ -186,6 +187,27 @@ fn main() {
         window.on_retry_backend(move || {
             let _ = c.send(UiCommand::Retry);
         });
+        let w = window.as_weak();
+        window.on_dial_backspace(move || {
+            if let Some(w) = w.upgrade() {
+                let mut n = w.get_dial_number().to_string();
+                n.pop();
+                w.set_dial_number(n.into());
+            }
+        });
+        let (c, w) = (cmd.clone(), window.as_weak());
+        window.on_dial(move |number| {
+            let (Some(w), Some((id, name))) = (w.upgrade(), features::current_phone()) else {
+                return;
+            };
+            match relay_feature_calls::dial_frame(&number) {
+                Some(frame) => {
+                    let _ = c.send(UiCommand::Send(id, frame));
+                    w.invoke_snack("dialing".into(), name.into(), 0);
+                }
+                None => w.invoke_snack("bad_number".into(), SharedString::new(), 0),
+            }
+        });
     }
     {
         let w = window.as_weak();
@@ -350,6 +372,11 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             }
             let online: Vec<_> = s.devices.iter().filter(|d| d.online).collect();
             w.set_online_count(online.len() as i32);
+            let ids: Vec<_> = online
+                .iter()
+                .map(|d| (d.id.clone(), d.name.clone()))
+                .collect();
+            features::set_online(w, &ids);
             tray.set_port(s.port as i32);
             tray.set_enabled(s.enabled);
             tray.set_toggle_checked(s.enabled);
@@ -411,6 +438,11 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
         ServiceEvent::PingFailed { name } => {
             w.invoke_snack("ping_failed".into(), name.into(), 0);
         }
+        ServiceEvent::Feature {
+            device_id,
+            feature,
+            data,
+        } => features::apply(w, &device_id, feature, &data),
         ServiceEvent::Fatal { code, port, detail } => {
             tracing::error!("{code} (port {port}): {detail}");
             w.set_port(port as i32);

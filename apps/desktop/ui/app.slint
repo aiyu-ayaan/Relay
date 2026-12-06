@@ -9,8 +9,9 @@ import { Type, Shape, Space, Motion } from "tokens.slint";
 import { ConfirmDialog, Icon, IconButton, Label, NavItem, Snackbar, StateLayer } from "components.slint";
 import { DevicesPage, DeviceRow, SettingsPage, SoonPage, Icons } from "pages.slint";
 import { PairingDialog } from "pairing.slint";
+import { PhonePage, CallRow } from "phone.slint";
 
-export { DeviceRow, Scheme }
+export { DeviceRow, CallRow, Scheme }
 
 export enum Page { devices, phone, notifications, files, media, settings }
 
@@ -81,6 +82,16 @@ export component AppWindow inherits Window {
     callback set-theme(int);
     callback retry-backend();
 
+    // The phone the feature pages show: the first online one (shortcut: no picker until two phones are common).
+    in property <string> phone-name;
+    in property <bool> phone-online;
+    in property <bool> calls-known;
+    in property <bool> calls-denied;
+    in property <[CallRow]> calls;
+    in-out property <string> dial-number;
+    callback dial(string);
+    callback dial-backspace();
+
     // Desktop notification text (all visible words stay inside ui/*.slint via @tr()).
     public pure function notify-title(kind: string, name: string, n: int) -> string {
         kind == "low_battery" ? @tr("{} battery is low", name)
@@ -103,6 +114,8 @@ export component AppWindow inherits Window {
             : kind == "ping_ack" ? @tr("{} answered ({} ms)", name, n)
             : kind == "ping_failed" ? @tr("{} didn't answer the ping.", name)
             : kind == "forgot" ? @tr("Forgot {}", name)
+            : kind == "dialing" ? @tr("Calling on {}…", name)
+            : kind == "bad_number" ? @tr("That number can't be dialled. Use digits and an optional leading +.")
             : kind == "port_in_use" ? @tr("Port {} is in use. Is Relay already running?", n)
             : kind == "keychain" ? @tr("Relay can't read its key from the system keychain. Unlock it and restart Relay.")
             : kind == "store" ? @tr("Relay can't open its data folder.")
@@ -305,10 +318,15 @@ export component AppWindow inherits Window {
                 set-enabled(on) => { root.set-enabled(on); }
                 retry-backend => { root.retry-backend(); }
             }
-            if page == Page.phone: SoonPage {
-                icon: Icons.call;
-                title: @tr("Calls on this computer");
-                body: @tr("Answer and place your phone's calls here over Bluetooth, with music pausing on its own. Arrives with call continuity.");
+            if page == Page.phone: PhonePage {
+                phone-name: phone-name;
+                phone-online: phone-online;
+                calls-known: calls-known;
+                calls-denied: calls-denied;
+                calls: calls;
+                number <=> dial-number;
+                dial(n) => { root.dial(n); }
+                backspace => { root.dial-backspace(); }
             }
             if page == Page.notifications: SoonPage {
                 icon: Icons.notifications;

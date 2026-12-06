@@ -1,0 +1,157 @@
+//! `calls.recent {calls:[...]}` from the phone and `calls.dial {number}` to it
+//! (doc 05 §5). Only call state and commands cross the link: the call itself
+//! rings and runs on the phone (hard rule 1).
+
+use relay_core::protocol::Frame;
+use relay_feature::{Ctx, Feature};
+use serde::Deserialize;
+use serde_json::json;
+
+pub const RECENT: &str = "calls.recent";
+pub const DIAL: &str = "calls.dial";
+/// The phone sends at most this many; anything past it is dropped.
+pub const MAX_CALLS: usize = 100;
+const MAX_TEXT: usize = 64;
+
+#[derive(Deserialize)]
+struct Recent {
+    calls: Vec<Call>,
+    /// The phone has no call-log permission: say so instead of "no calls".
+    #[serde(default)]
+    denied: bool,
+}
+
+#[derive(Deserialize)]
+struct Call {
+    #[serde(default)]
+    number: String,
+    #[serde(default)]
+    name: String,
+    /// `in`, `out`, `missed`, `rejected`.
+    #[serde(default)]
+    kind: String,
+    /// Unix milliseconds.
+    #[serde(default)]
+    time: i64,
+    /// Seconds.
+    #[serde(default)]
+    dur: u32,
+}
+
+pub struct Calls;
+
+impl Feature for Calls {
+    fn cap(&self) -> &'static str {
+        "calls"
+    }
+
+    fn handle(&self, ctx: &Ctx, frame: &Frame) {
+        if frame.t != RECENT {
+            return;
+        }
+        let Some(r) = frame.body::<Recent>() else {
+            return;
+        };
+        // Peer data is untrusted: printable, bounded, known kinds only.
+        let calls: Vec<_> = r
+            .calls
+            .into_iter()
+            .take(MAX_CALLS)
+            .map(|c| {
+                let kind = match c.kind.as_str() {
+                    "in" | "out" | "missed" | "rejected" => c.kind,
+                    _ => "in".into(),
+                };
+                json!({
+                    "number": clean(&c.number),
+                    "name": clean(&c.name),
+                    "kind": kind,
+                    "time": c.time.max(0),
+                    "dur": c.dur,
+                })
+            })
+            .collect();
+        ctx.emit(self.cap(), json!({ "calls": calls, "denied": r.denied }));
+    }
+}
+
+fn clean(s: &str) -> String {
+    s.chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_TEXT)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+/// Digits with an optional leading `+`; separators people type are dropped.
+/// `*` and `#` are refused: a computer must never send MMI/USSD codes to a phone.
+pub fn normalise_number(input: &str) -> Option<String> {
+    let mut out = String::new();
+    for (i, c) in input.trim().chars().enumerate() {
+        match c {
+            '0'..='9' => out.push(c),
+            '+' if i == 0 => out.push(c),
+            ' ' | '-' | '(' | ')' | '.' => {}
+            _ => return None,
+        }
+    }
+    let digits = out.trim_start_matches('+').len();
+    (1..=20).contains(&digits).then_some(out)
+}
+
+/// The `calls.dial` frame, or `None` when the number is not dialable.
+pub fn dial_frame(number: &str) -> Option<Frame> {
+    normalise_number(number).map(|n| Frame::new(DIAL, json!({ "number": n })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::sync::mpsc::unbounded_channel;
+
+    #[test]
+    fn numbers() {
+        assert_eq!(
+            normalise_number("+1 (555) 010-2030").as_deref(),
+            Some("+15550102030")
+        );
+        assert_eq!(normalise_number("112").as_deref(), Some("112"));
+        assert!(normalise_number("*#06#").is_none(), "MMI codes are refused");
+        assert!(normalise_number("12+3").is_none());
+        assert!(normalise_number("tel:123").is_none());
+        assert!(normalise_number("").is_none());
+        assert!(normalise_number("+").is_none());
+        assert!(dial_frame("555 1234").unwrap().b["number"] == "5551234");
+    }
+
+    #[test]
+    fn cleans_recent_calls() {
+        let (out, _o) = unbounded_channel();
+        let (events, mut ev) = unbounded_channel();
+        let ctx = Ctx {
+            device_id: "p".into(),
+            out,
+            events,
+        };
+        let many: Vec<_> = (0..150)
+            .map(|i| json!({"number": "1\u{7}23", "name": "A".repeat(200), "kind": "weird", "time": -5, "dur": i}))
+            .collect();
+        Calls.handle(&ctx, &Frame::new(RECENT, json!({ "calls": many })));
+        let e = ev.try_recv().unwrap();
+        let calls = e.data["calls"].as_array().unwrap();
+        assert_eq!(calls.len(), MAX_CALLS);
+        assert_eq!(calls[0]["number"], "123");
+        assert_eq!(calls[0]["name"].as_str().unwrap().len(), MAX_TEXT);
+        assert_eq!(calls[0]["kind"], "in");
+        assert_eq!(calls[0]["time"], 0);
+        assert_eq!(e.data["denied"], false);
+        Calls.handle(
+            &ctx,
+            &Frame::new(RECENT, json!({ "calls": [], "denied": true })),
+        );
+        assert_eq!(ev.try_recv().unwrap().data["denied"], true);
+        Calls.handle(&ctx, &Frame::new(RECENT, json!({ "calls": 3 })));
+        assert!(ev.try_recv().is_err(), "malformed body is ignored");
+    }
+}

@@ -51,9 +51,9 @@ class BatteryHandler @Inject constructor(@ApplicationContext private val context
         sticky?.let(::read)?.let { last = it; send(link, it) }
     }
 
-    override fun onDisconnected(computerId: String) {
+    override fun onDisconnected(link: FeatureLink) {
         synchronized(this) {
-            if (links.remove(computerId) != null && links.isEmpty()) runCatching { context.unregisterReceiver(receiver) }
+            if (links.remove(link.computerId, link) && links.isEmpty()) runCatching { context.unregisterReceiver(receiver) }
         }
     }
 

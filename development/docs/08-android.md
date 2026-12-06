@@ -62,14 +62,21 @@ battery exemption. Whether a Wi-Fi-only association is possible is *verify* (S3)
 | `CAMERA` | tapping Scan QR | pairing |
 | `NEARBY_WIFI_DEVICES` (13+) / location (≤12) | first discovery, if NSD needs it on that OEM | discovery (*verify*, S3: plain NSD normally needs none) |
 | Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | turning on notification mirroring | notifications, media control of phone players |
-| `READ_PHONE_STATE`, `READ_CALL_LOG`, call screening role | turning on calls | call state; number (screening role for incoming, call log for outgoing; *verify*, S3) |
-| `READ_CONTACTS` | turning on calls or contacts | caller names on desktop |
+| `READ_PHONE_STATE`, call screening role | turning on calls | call state; number (screening role for incoming; *verify*, S3) |
+| `READ_CALL_LOG`, `READ_CONTACTS`, `CALL_PHONE` | right after pairing (all at once), or later from the desktop's "Call history is off" card | recent calls on the desktop, caller names, dialing from the desktop (`placeCall`, *verify* S8) |
 | `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (12+) | Set up calls | bonding, HFP state |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | onboarding (and Settings → Background & permissions) | always-on |
 | `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS` | 1.0, turning on SMS | SMS |
 | `REQUEST_INSTALL_PACKAGES` | About, update | GitHub Releases self-update (as Worth and Switchboard) |
 
 Each feature card shows a **Needs permission** chip until granted. Denied permissions never block other features.
+
+**Right after pairing** (like Phone Link) the pairing flow shows one *Bring your phone to <computer>* screen: every
+runtime permission the installed features declare (`FeatureHandler.permissions`), grouped (Calls and contacts,
+Photos, Notifications), each with its state spelled out, and one **Allow all** button that asks for the missing ones
+together. *Not now* skips it; nothing is blocked. The screen is skipped when everything is already granted. When the
+app comes back to the foreground, every feature gets `onAppForeground()` and resends what a new grant unlocked (the
+desktop's call list fills in without reconnecting).
 
 ## 4. Quick Settings tile and Your devices
 

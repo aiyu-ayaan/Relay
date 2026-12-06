@@ -40,6 +40,8 @@ pub enum UiCommand {
     Wake,
     /// Retry starting the service after a fatal error; no-op when running.
     Retry,
+    /// A feature frame for one phone, built by that feature crate's helpers (never from raw UI text).
+    Send(String, relay_core::protocol::Frame),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,6 +95,12 @@ pub enum ServiceEvent {
         port: u16,
         detail: String,
     },
+    /// Cleaned data from a feature crate (`calls`, `notif`, `media`, `photos`), as JSON.
+    Feature {
+        device_id: String,
+        feature: &'static str,
+        data: serde_json::Value,
+    },
 }
 
 pub struct Config {
@@ -105,7 +113,10 @@ pub struct Config {
 
 /// Every feature the desktop ships. A new feature adds one crate and one line here.
 fn features() -> Vec<Arc<dyn Feature>> {
-    vec![Arc::new(relay_feature_battery::Battery)]
+    vec![
+        Arc::new(relay_feature_battery::Battery),
+        Arc::new(relay_feature_calls::Calls),
+    ]
 }
 
 /// Handle to the running service thread; shuts down the listener and mDNS cleanly.
@@ -458,6 +469,12 @@ async fn run(
                         Ok(())
                     }
                     UiCommand::Retry => Ok(()),
+                    UiCommand::Send(id, frame) => {
+                        if !link.send(&id, frame) {
+                            tracing::info!("feature frame for offline device {id} dropped");
+                        }
+                        Ok(())
+                    }
                 };
                 if let Err(e) = r {
                     tracing::warn!("command failed: {e:#}");
@@ -492,7 +509,12 @@ async fn run(
                     battery.insert(fe.device_id, BatteryState { level, charging });
                     emit(ServiceEvent::State { snapshot: link.snapshot(), battery: battery.clone() });
                 }
-                LinkEvent::Feature(_) => {}
+                // Every other feature hands over cleaned data; the UI owns how it looks.
+                LinkEvent::Feature(fe) => emit(ServiceEvent::Feature {
+                    device_id: fe.device_id,
+                    feature: fe.feature,
+                    data: fe.data,
+                }),
             },
             _ = tick.tick(), if need_tick => {
                 if pairing_shown && link.snapshot().pairing.is_none() {

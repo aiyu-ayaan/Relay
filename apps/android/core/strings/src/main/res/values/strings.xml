@@ -135,4 +135,19 @@
     <string name="tile_searching">Searching…</string>
     <string name="tile_off">Off</string>
     <string name="tile_add">Add a computer</string>
+    <!-- After pairing: one place to allow every feature (doc 08). -->
+    <string name="perm_title">Bring your phone to %1$s</string>
+    <string name="perm_body">Relay asks once for what your computer shows. You can change any of these later in Android settings.</string>
+    <string name="perm_group_calls">Calls and contacts</string>
+    <string name="perm_group_calls_detail">Recent calls with names, and dialing from the computer</string>
+    <string name="perm_group_photos">Photos</string>
+    <string name="perm_group_photos_detail">Your recent photos, ready on the computer</string>
+    <string name="perm_group_notifications">Notifications</string>
+    <string name="perm_group_notifications_detail">Your phone\'s alerts on the computer</string>
+    <string name="perm_group_other">Other</string>
+    <string name="perm_group_other_detail">Needed by a Relay feature</string>
+    <string name="perm_allowed">Allowed</string>
+    <string name="perm_not_allowed">Not allowed</string>
+    <string name="perm_allow_all">Allow all</string>
+    <string name="action_not_now">Not now</string>
 </resources>

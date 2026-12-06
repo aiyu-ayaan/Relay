@@ -1,0 +1,160 @@
+package com.aiyu.relay.feature.calls
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ContentResolver
+import android.content.Context
+import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.provider.CallLog
+import android.telecom.TelecomManager
+import androidx.core.content.ContextCompat
+import com.aiyu.relay.core.link.FeatureHandler
+import com.aiyu.relay.core.link.FeatureLink
+import com.aiyu.relay.core.link.Frame
+import com.aiyu.relay.core.link.frame
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * `calls.recent` (doc 05): the last [LIMIT] calls, sent on connect and again
+ * whenever the call log changes (debounced, no polling). `calls.dial` places a
+ * call on this phone; the audio stays here (hard rule 1).
+ */
+@Singleton
+class CallsHandler @Inject constructor(@ApplicationContext private val context: Context) : FeatureHandler {
+    override val cap = "calls"
+    override val permissions = listOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
+
+    private val links = ConcurrentHashMap<String, FeatureLink>()
+    private val thread = HandlerThread("relay-calls").apply { start() }
+    private val handler = Handler(thread.looper)
+    private val sendAll = Runnable { val f = snapshot(); links.values.forEach { it.send(f) } }
+    private val observer = object : ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean) {
+            handler.removeCallbacks(sendAll)
+            handler.postDelayed(sendAll, DEBOUNCE_MS)
+        }
+    }
+    @Volatile private var observing = false
+
+    override fun onConnected(link: FeatureLink) {
+        links[link.computerId] = link
+        handler.post {
+            observe()
+            link.send(snapshot())
+        }
+    }
+
+    override fun onDisconnected(link: FeatureLink) {
+        if (links.remove(link.computerId, link) && links.isEmpty()) handler.post { unobserve() }
+    }
+
+    override fun onAppForeground() {
+        if (links.isEmpty()) return
+        handler.post {
+            observe()
+            sendAll.run()
+        }
+    }
+
+    override fun onFrame(link: FeatureLink, frame: Frame) {
+        if (frame.t != "calls.dial") return
+        val number = frame.b["number"]?.jsonPrimitive?.contentOrNull ?: return
+        handler.post { dial(number) }
+    }
+
+    private fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+
+    private fun observe() {
+        if (observing || !granted(Manifest.permission.READ_CALL_LOG)) return
+        observing = runCatching { context.contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, observer) }.isSuccess
+    }
+
+    private fun unobserve() {
+        if (!observing) return
+        runCatching { context.contentResolver.unregisterContentObserver(observer) }
+        observing = false
+    }
+
+    private fun snapshot(): Frame {
+        if (!granted(Manifest.permission.READ_CALL_LOG)) {
+            return frame("calls.recent", JsonObject(mapOf("calls" to JsonArray(emptyList()), "denied" to JsonPrimitive(true))))
+        }
+        val calls = mutableListOf<JsonObject>()
+        val args = Bundle().apply {
+            putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(CallLog.Calls.DATE))
+            putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
+            putInt(ContentResolver.QUERY_ARG_LIMIT, LIMIT)
+        }
+        val cols = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION)
+        runCatching {
+            context.contentResolver.query(CallLog.Calls.CONTENT_URI, cols, args, null)?.use { c ->
+                while (c.moveToNext()) {
+                    calls += JsonObject(
+                        mapOf(
+                            "number" to JsonPrimitive(c.getString(0).orEmpty()),
+                            "name" to JsonPrimitive(c.getString(1).orEmpty()),
+                            "kind" to JsonPrimitive(kind(c.getInt(2))),
+                            "time" to JsonPrimitive(c.getLong(3)),
+                            "dur" to JsonPrimitive(c.getLong(4)),
+                        ),
+                    )
+                }
+            }
+        }
+        return frame("calls.recent", JsonObject(mapOf("calls" to JsonArray(calls), "denied" to JsonPrimitive(false))))
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun dial(raw: String) {
+        // The computer is trusted for state, not for commands: rebuild the number here.
+        val number = dialable(raw) ?: return
+        if (!granted(Manifest.permission.CALL_PHONE)) return
+        // *verify* (S8): placeCall from a connectedDevice FGS with the app swiped away shows the in-call UI.
+        runCatching {
+            context.getSystemService(TelecomManager::class.java)?.placeCall(Uri.fromParts("tel", number, null), Bundle())
+        }
+    }
+
+    internal companion object {
+        const val LIMIT = 50
+        const val DEBOUNCE_MS = 500L
+
+        fun kind(type: Int) = when (type) {
+            CallLog.Calls.OUTGOING_TYPE -> "out"
+            CallLog.Calls.MISSED_TYPE -> "missed"
+            CallLog.Calls.REJECTED_TYPE, CallLog.Calls.BLOCKED_TYPE -> "rejected"
+            else -> "in"
+        }
+
+        /** Digits with an optional leading `+`; never `*` or `#` (no MMI/USSD codes from a computer). */
+        fun dialable(raw: String): String? {
+            val n = raw.filterNot { it in " -().".toSet() }
+            return n.takeIf { Regex("""\+?[0-9]{1,20}""").matches(it) }
+        }
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal abstract class CallsModule {
+    @Binds @IntoSet
+    abstract fun handler(h: CallsHandler): FeatureHandler
+}

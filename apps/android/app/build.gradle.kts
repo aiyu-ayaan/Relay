@@ -76,6 +76,7 @@ dependencies {
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:battery"))
+    implementation(project(":feature:calls"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

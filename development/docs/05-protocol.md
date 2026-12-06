@@ -75,6 +75,8 @@ Direction: P = phone to desktop, D = desktop to phone.
 | `media.players` | both | `{players:[{id, name, playing, title, artist, album, pos, len, art?}]}` | pushed on change |
 | `media.cmd` | both | `{player, cmd:"play"|"pause"|"next"|"prev"|"seek"|"volume", value?}` | |
 | `telephony.state` | P | `{state:"ringing"|"offhook"|"idle", number?, name?, dir:"in"|"out"}` | drives media pause and the call toast |
+| `calls.recent` | P | `{calls:[{number, name, kind:"in"|"out"|"missed"|"rejected", time, dur}], denied}` | last 50, on connect, on app resume and on every call-log change (debounced 500 ms); `denied` when the call-log permission is off. Desktop keeps 100, text cleaned and capped at 64 chars |
+| `calls.dial` | D | `{number}` | digits with an optional leading `+`, 1 to 20 digits; never `*` or `#` (no MMI/USSD codes from a computer). Both sides validate. The call rings and is talked on the phone (hard rule 1) |
 | `call.handoff` | P | `{to:"desktop"|"phone"}` | phone-side "Continue on computer" button, see [`07-calls-and-media.md`](07-calls-and-media.md) |
 | `call.bt` | D | `{mac, name}` | desktop Bluetooth address, for guided bonding |
 | `call.bt_status` | both | `{bonded, hfp}` | |

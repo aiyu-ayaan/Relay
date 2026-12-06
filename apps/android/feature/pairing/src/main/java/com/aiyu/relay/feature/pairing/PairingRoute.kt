@@ -62,6 +62,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -112,7 +113,8 @@ fun PairingRoute(offer: PairOffer?, onClose: (paired: Boolean) -> Unit, vm: Pair
     }
     val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    BackHandler { if (!vm.back()) onClose(vm.step is Step.Done) }
+    val ctx = LocalContext.current
+    BackHandler { if (!vm.back()) onClose(vm.step is Step.Done || vm.step is Step.Permissions) }
     AnimatedContent(vm.step, transitionSpec = { fadeIn(enter) togetherWith fadeOut(exit) }, contentKey = { it::class }, label = "pairing") { s ->
         // Steps morph from the option that opened them; the nav scope still drives the FAB-to-screen morph.
         val step: AnimatedVisibilityScope = this
@@ -147,8 +149,11 @@ fun PairingRoute(offer: PairOffer?, onClose: (paired: Boolean) -> Unit, vm: Pair
                 body = stringResource(S.string.pair_success_detail),
                 fingerprint = s.result.phoneFingerprint,
                 positive = true,
-                action = stringResource(S.string.action_done),
-            ) { onClose(true) }
+                action = stringResource(S.string.action_continue),
+            ) {
+                if (missingPermissions(ctx, vm.featurePermissions).isEmpty()) onClose(true) else vm.go(Step.Permissions(s.result.name))
+            }
+            is Step.Permissions -> PermissionsScreen(computer = s.computer, permissions = vm.featurePermissions) { onClose(true) }
             is Step.Failed -> {
                 val canAskLocalNetwork = s.error == PairError.LocalNetworkDenied && Build.VERSION.SDK_INT >= LOCAL_NETWORK_API
                 Result(

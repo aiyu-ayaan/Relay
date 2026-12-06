@@ -29,6 +29,8 @@ sealed interface Step {
     data class Code(val target: PairTarget?) : Step
     data class Working(val name: String) : Step
     data class Done(val result: PairResult.Paired) : Step
+    /** Right after pairing: ask once for everything the features need (like Phone Link). */
+    data class Permissions(val computer: String) : Step
     data class Failed(val error: PairError, val name: String, val back: Step) : Step
 }
 
@@ -47,6 +49,9 @@ class PairingViewModel @Inject constructor(private val links: LinkManager, priva
     val localNetworkPermitted: StateFlow<Boolean> = discovery.permitted
 
     val defaultPort get() = links.defaultPort
+
+    /** Runtime permissions the installed features need. */
+    val featurePermissions: List<String> get() = links.featurePermissions
 
     /** Debug builds prefill loopback (`127.0.0.1`); release builds start blank. */
     val defaultManualAddress: String get() = links.defaultManualAddress
@@ -68,7 +73,7 @@ class PairingViewModel @Inject constructor(private val links: LinkManager, priva
     /** Back within the flow; false when there is nowhere left to go. */
     fun back(): Boolean = when (val s = step) {
         Step.Add -> false
-        is Step.Working, is Step.Done -> false
+        is Step.Working, is Step.Done, is Step.Permissions -> false
         is Step.Failed -> { step = s.back; true }
         else -> { step = Step.Add; true }
     }

@@ -82,7 +82,7 @@ Navigation rail (Material 3) with these destinations:
 | Page | Content |
 |---|---|
 | Devices | Paired phones as cards (battery, network, connection), Pair a phone, per-device feature switches, Forget |
-| Phone | Dialer, contacts search, recent calls from this desktop, call setup status (Bluetooth bond, HFP, PipeWire) |
+| Phone | The phone's recent calls, live (`calls.recent`), and a dialer (digits and a leading `+` only) that starts the call on the phone (`calls.dial`). States: no phone, call history off, loading, empty. Later: contacts search, call setup status (Bluetooth bond, HFP, PipeWire) |
 | Notifications | Mirrored notifications with reply and dismiss; per-app allow list |
 | Files | Transfers and history; drop zone ("Drop files to send to Aiyu's Pixel") |
 | Media | Phone's players (control the phone), and which desktop players the phone sees |

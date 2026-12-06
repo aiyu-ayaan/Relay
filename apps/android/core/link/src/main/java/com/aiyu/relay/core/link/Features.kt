@@ -15,9 +15,14 @@ interface FeatureLink {
  */
 interface FeatureHandler {
     val cap: String
+    /** Runtime permissions this feature needs; asked together right after pairing. */
+    val permissions: List<String> get() = emptyList()
     fun onConnected(link: FeatureLink) {}
+    /** Relay came to the foreground: permissions may have changed, resend what depends on them. */
+    fun onAppForeground() {}
     fun onFrame(link: FeatureLink, frame: Frame) {}
-    fun onDisconnected(computerId: String) {}
+    /** [link] closed. A newer link to the same computer may already be connected: forget only this one. */
+    fun onDisconnected(link: FeatureLink) {}
 }
 
 fun frame(t: String, body: JsonObject) = Frame(t, body)

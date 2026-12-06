@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // Reset reconnect backoff on app resume (doc 05 §2).
-        links.reconnectOffline()
+        links.onAppForeground()
     }
 
     override fun onNewIntent(intent: Intent) {

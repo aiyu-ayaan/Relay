@@ -197,6 +197,15 @@ class LinkManager @Inject constructor(
         links[id]?.retry()
     }
 
+    /** Every runtime permission the installed features ask for, in a stable order. */
+    val featurePermissions: List<String> by lazy { handlers.flatMap { it.permissions }.distinct().sorted() }
+
+    /** App resume: reset backoff and let features resend permission-dependent data. */
+    fun onAppForeground() {
+        reconnectOffline()
+        scope.launch { handlers.forEach { runCatching { it.onAppForeground() } } }
+    }
+
     /** Retry any offline/paused links immediately (on app resume or network change, doc 05 §2). */
     fun reconnectOffline() {
         if (!_running.value) return

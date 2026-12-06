@@ -1,0 +1,297 @@
+// Phone page: the phone's recent calls, live, and a dialer that rings on the phone
+// (development/docs/09-desktop.md §4). Audio never crosses the link (hard rule 1).
+import { ScrollView } from "std-widgets.slint";
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space } from "tokens.slint";
+import { Button, ButtonKind, Icon, IconButton, Label, ShapeIcon, StateLayer } from "components.slint";
+import { Icons } from "pages.slint";
+
+export struct CallRow {
+    number: string,
+    name: string,
+    // in, out, missed, rejected
+    kind: string,
+    // 0 today, 1 yesterday, n days ago
+    day-offset: int,
+    // "14:32", digits only: words stay in the UI
+    clock: string,
+    seconds: int,
+}
+
+export global PhoneIcons {
+    out property <image> incoming: @image-url("icons/call_received.svg");
+    out property <image> outgoing: @image-url("icons/call_made.svg");
+    out property <image> missed: @image-url("icons/call_missed.svg");
+    out property <image> backspace: @image-url("icons/backspace.svg");
+    out property <image> dialpad: @image-url("icons/dialpad.svg");
+}
+
+component CallItem inherits Rectangle {
+    in property <CallRow> call;
+    callback pick();
+    callback call-back();
+    property <bool> bad: call.kind == "missed" || call.kind == "rejected";
+    property <string> kind-text: call.kind == "missed" ? @tr("Missed")
+        : call.kind == "rejected" ? @tr("Declined")
+        : call.kind == "out" ? @tr("Outgoing")
+        : @tr("Incoming");
+    property <string> when: call.day-offset == 0 ? call.clock
+        : call.day-offset == 1 ? @tr("Yesterday")
+        : @tr("{} days ago", call.day-offset);
+    property <string> length: call.seconds <= 0 ? ""
+        : call.seconds < 60 ? @tr(" · {} s", call.seconds)
+        : @tr(" · {} min", Math.round(call.seconds / 60));
+    height: 64px;
+    border-radius: Shape.large;
+    accessible-role: button;
+    accessible-label: (call.name != "" ? call.name : call.number) + ", " + kind-text;
+    accessible-action-default => { pick(); }
+    ta := TouchArea { clicked => { pick(); } mouse-cursor: pointer; }
+    StateLayer { border-radius: parent.border-radius; hovered: ta.has-hover; pressed: ta.pressed; }
+    HorizontalLayout {
+        padding-left: Space.md;
+        padding-right: Space.sm;
+        spacing: Space.md;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: Shape.full;
+                background: bad ? Scheme.error-container : Scheme.secondary-container;
+                Icon {
+                    source: call.kind == "out" ? PhoneIcons.outgoing : bad ? PhoneIcons.missed : PhoneIcons.incoming;
+                    tint: bad ? Scheme.on-error-container : Scheme.on-secondary-container;
+                    width: 20px;
+                    height: 20px;
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Space.xxs;
+            Label {
+                text: call.name != "" ? call.name : call.number;
+                font-size: Type.body-large;
+                font-weight: bad ? Type.semibold : Type.medium;
+                color: bad ? Scheme.error : Scheme.on-surface;
+                overflow: elide;
+            }
+            Label {
+                // Status is never colour alone: the kind is spelled out.
+                text: kind-text + " · " + when + length;
+                color: Scheme.on-surface-variant;
+                font-size: Type.body-medium;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.call;
+                label: @tr("Call {}", call.name != "" ? call.name : call.number);
+                tint: Scheme.primary;
+                clicked => { call-back(); }
+            }
+        }
+    }
+}
+
+component Key inherits Rectangle {
+    in property <string> digit;
+    in property <string> letters;
+    callback pressed-key(string);
+    width: 72px;
+    height: 56px;
+    border-radius: Shape.full;
+    background: Scheme.surface-container-high;
+    accessible-role: button;
+    accessible-label: digit;
+    accessible-action-default => { pressed-key(digit); }
+    ta := TouchArea { clicked => { pressed-key(digit); } mouse-cursor: pointer; }
+    StateLayer { border-radius: parent.border-radius; hovered: ta.has-hover; pressed: ta.pressed; }
+    VerticalLayout {
+        alignment: center;
+        Label { text: digit; horizontal-alignment: center; font-size: Type.title-large; font-weight: Type.medium; }
+        if letters != "": Label { text: letters; horizontal-alignment: center; font-size: 10px; color: Scheme.on-surface-variant; }
+    }
+}
+
+component EmptyState inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> body;
+    alignment: center;
+    spacing: Space.md;
+    padding: Space.xl;
+    HorizontalLayout { alignment: center; ShapeIcon { size: 88px; icon: icon; container: Scheme.secondary-container; tint: Scheme.on-secondary-container; } }
+    Label { text: title; horizontal-alignment: center; font-size: Type.title-large; font-weight: Type.bold; wrap: word-wrap; }
+    Label { text: body; horizontal-alignment: center; color: Scheme.on-surface-variant; wrap: word-wrap; }
+}
+
+export component PhonePage inherits Rectangle {
+    in property <string> phone-name;
+    in property <bool> phone-online;
+    // Has the phone sent its call history yet; did it refuse (permission off).
+    in property <bool> calls-known;
+    in property <bool> calls-denied;
+    in property <[CallRow]> calls;
+    in-out property <string> number;
+    callback dial(string);
+    callback backspace();
+
+    VerticalLayout {
+        padding: Space.xl;
+        padding-top: Space.lg;
+        spacing: Space.lg;
+        VerticalLayout {
+            spacing: Space.xs;
+            Label { text: @tr("Phone"); font-size: Type.headline-medium; font-weight: Type.bold; }
+            Label {
+                text: phone-online ? @tr("Calls ring on {}. Talk on your phone until Bluetooth calling arrives.", phone-name)
+                    : @tr("Connect your phone to see its calls and dial from here.");
+                color: Scheme.on-surface-variant;
+                font-size: Type.body-large;
+                wrap: word-wrap;
+            }
+        }
+        HorizontalLayout {
+            spacing: Space.lg;
+            vertical-stretch: 1;
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: Shape.extra-large;
+                background: Scheme.surface-container-low;
+                VerticalLayout {
+                    padding: Space.md;
+                    spacing: Space.sm;
+                    Label { text: @tr("Recent"); font-size: Type.title-medium; font-weight: Type.semibold; }
+                    if !phone-online: EmptyState {
+                        vertical-stretch: 1;
+                        icon: Icons.phone;
+                        title: @tr("No phone connected");
+                        body: @tr("Open Relay on your phone, or pair one from Devices.");
+                    }
+                    if phone-online && calls-denied: EmptyState {
+                        vertical-stretch: 1;
+                        icon: Icons.shield;
+                        title: @tr("Call history is off");
+                        body: @tr("Allow Phone and Call log for Relay on {}, then calls show up here.", phone-name);
+                    }
+                    if phone-online && !calls-denied && !calls-known: EmptyState {
+                        vertical-stretch: 1;
+                        icon: Icons.sync;
+                        title: @tr("Getting your calls");
+                        body: @tr("{} is sending its recent calls.", phone-name);
+                    }
+                    if phone-online && calls-known && !calls-denied && calls.length == 0: EmptyState {
+                        vertical-stretch: 1;
+                        icon: Icons.call;
+                        title: @tr("No recent calls");
+                        body: @tr("Calls you make or get on {} appear here as they happen.", phone-name);
+                    }
+                    if phone-online && !calls-denied && calls.length > 0: ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            spacing: Space.xxs;
+                            for c in calls: CallItem {
+                                call: c;
+                                pick => { number = c.number; }
+                                call-back => { dial(c.number); }
+                            }
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                width: 300px;
+                border-radius: Shape.extra-large;
+                background: Scheme.surface-container-low;
+                VerticalLayout {
+                    padding: Space.lg;
+                    spacing: Space.md;
+                    alignment: start;
+                    HorizontalLayout {
+                        spacing: Space.sm;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 56px;
+                            border-radius: Shape.large;
+                            background: Scheme.surface-container-highest;
+                            TextInput {
+                                x: Space.md;
+                                width: parent.width - 2 * Space.md;
+                                text <=> number;
+                                font-size: Type.title-large;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                color: Scheme.on-surface;
+                                single-line: true;
+                                accessible-label: @tr("Number");
+                                accepted => { if number != "" && phone-online { dial(number); } }
+                            }
+                            if number == "": Label {
+                                text: @tr("Enter a number");
+                                color: Scheme.on-surface-variant;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                icon: PhoneIcons.backspace;
+                                label: @tr("Delete");
+                                clicked => { backspace(); }
+                            }
+                        }
+                    }
+                    GridLayout {
+                        spacing: Space.sm;
+                        Row {
+                            Key { digit: "1"; pressed-key(d) => { number += d; } }
+                            Key { digit: "2"; letters: "ABC"; pressed-key(d) => { number += d; } }
+                            Key { digit: "3"; letters: "DEF"; pressed-key(d) => { number += d; } }
+                        }
+                        Row {
+                            Key { digit: "4"; letters: "GHI"; pressed-key(d) => { number += d; } }
+                            Key { digit: "5"; letters: "JKL"; pressed-key(d) => { number += d; } }
+                            Key { digit: "6"; letters: "MNO"; pressed-key(d) => { number += d; } }
+                        }
+                        Row {
+                            Key { digit: "7"; letters: "PQRS"; pressed-key(d) => { number += d; } }
+                            Key { digit: "8"; letters: "TUV"; pressed-key(d) => { number += d; } }
+                            Key { digit: "9"; letters: "WXYZ"; pressed-key(d) => { number += d; } }
+                        }
+                        Row {
+                            // `+` only leads a number; `*` and `#` are not offered (no MMI codes from a computer).
+                            Key { digit: "+"; pressed-key(d) => { if number == "" { number = d; } } }
+                            Key { digit: "0"; pressed-key(d) => { number += d; } }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        Button {
+                            width: 240px;
+                            height: 52px;
+                            kind: ButtonKind.filled;
+                            text: @tr("Call");
+                            icon: Icons.call;
+                            has-icon: true;
+                            enabled: phone-online && number != "";
+                            clicked => { dial(number); }
+                        }
+                    }
+                    Label {
+                        text: @tr("The call starts on your phone. Relay never sends call audio over the network.");
+                        color: Scheme.on-surface-variant;
+                        font-size: Type.label-medium;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}
