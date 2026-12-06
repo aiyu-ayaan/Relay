@@ -1,0 +1,218 @@
+// Relay desktop: window and tray (development/docs/09-desktop.md).
+import "fonts/Inter.ttf";
+import { Palette } from "std-widgets.slint";
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space, Motion } from "tokens.slint";
+import { Label, NavItem, Snackbar, Icon } from "components.slint";
+import { DevicesPage, DeviceRow, SettingsPage, SoonPage, Icons } from "pages.slint";
+import { PairingDialog } from "pairing.slint";
+
+export { DeviceRow, Scheme }
+
+export enum Page { devices, phone, notifications, files, media, settings }
+
+export component AppWindow inherits Window {
+    title: @tr("Relay");
+    icon: @image-url("icons/brand.svg");
+    min-width: 720px;
+    min-height: 520px;
+    preferred-width: 1040px;
+    preferred-height: 700px;
+    background: Scheme.surface;
+    default-font-family: Type.family;
+
+    // Follows the OS unless Rust forces a scheme (RELAY_THEME).
+    in property <int> theme-override: 0; // 0 system, 1 light, 2 dark
+    property <bool> os-dark: Palette.color-scheme == ColorScheme.dark;
+    init => { Scheme.dark = theme-override == 0 ? os-dark : theme-override == 2; }
+    changed os-dark => { Scheme.dark = theme-override == 0 ? os-dark : theme-override == 2; }
+    changed theme-override => { Scheme.dark = theme-override == 0 ? os-dark : theme-override == 2; }
+
+    in-out property <Page> page: Page.devices;
+    in property <[DeviceRow]> devices;
+    in property <string> host-name;
+    in property <string> fingerprint;
+    in property <int> port;
+    in property <string> addresses;
+    in property <bool> enabled: true;
+
+    in-out property <bool> pairing-open;
+    in property <string> pairing-code;
+    in property <string> pairing-qr;
+    in property <int> pairing-qr-size: 1;
+    in property <int> pairing-seconds;
+    in property <int> pairing-failures;
+    in property <string> paired-name;
+    in property <string> paired-fingerprint;
+
+    callback pair();
+    callback cancel-pairing();
+    callback forget(string);
+    callback set-enabled(bool);
+
+    // Snackbars: Rust sends a kind and arguments; the words live here.
+    property <string> snack-text;
+    property <bool> snack-shown;
+    public function snack(kind: string, name: string, n: int) {
+        snack-text = kind == "pair_failed" ? @tr("Pairing with {} failed. Check the code.", name)
+            : kind == "low_battery" ? @tr("{} battery is low ({}%)", name, n)
+            : kind == "forgot" ? @tr("Forgot {}", name)
+            : kind == "port_in_use" ? @tr("Port {} is in use. Is Relay already running?", n)
+            : kind == "keychain" ? @tr("Relay can't read its key from the system keychain. Unlock it and restart Relay.")
+            : kind == "store" ? @tr("Relay can't open its data folder.")
+            : name;
+        snack-shown = true;
+        snack-timer.running = false;
+        snack-timer.running = true;
+    }
+    snack-timer := Timer {
+        interval: 4s;
+        running: false;
+        triggered => { snack-shown = false; self.running = false; }
+    }
+
+    HorizontalLayout {
+        // Navigation rail on surface-container (doc 10 §1).
+        rail := Rectangle {
+            width: 96px;
+            background: Scheme.surface-container;
+            VerticalLayout {
+                padding-top: Space.xl;
+                padding-bottom: Space.xl;
+                spacing: Space.md;
+                alignment: start;
+                HorizontalLayout {
+                    alignment: center;
+                    Icon { source: Icons.brand; tint: Scheme.primary; width: 36px; height: 36px; accessible-role: image; accessible-label: @tr("Relay"); }
+                }
+                Rectangle { height: Space.lg; }
+                // Primary action: pair, as a FAB-shaped tile.
+                HorizontalLayout {
+                    alignment: center;
+                    fab := Rectangle {
+                        width: 56px;
+                        height: 56px;
+                        border-radius: Shape.large;
+                        background: fab-ta.pressed ? Scheme.primary-container.darker(0.08) : fab-ta.has-hover ? Scheme.primary-container.darker(0.04) : Scheme.primary-container;
+                        accessible-role: button;
+                        accessible-label: @tr("Pair a phone");
+                        accessible-action-default => { pair(); }
+                        Icon { source: Icons.add; tint: Scheme.on-primary-container; }
+                        fab-ta := TouchArea { mouse-cursor: pointer; clicked => { pair(); } }
+                    }
+                }
+                Rectangle { height: Space.md; }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.devices; text: @tr("Devices"); selected: page == Page.devices; clicked => { page = Page.devices; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.call; text: @tr("Phone"); selected: page == Page.phone; clicked => { page = Page.phone; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.notifications; text: @tr("Alerts"); selected: page == Page.notifications; clicked => { page = Page.notifications; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.files; text: @tr("Files"); selected: page == Page.files; clicked => { page = Page.files; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.media; text: @tr("Media"); selected: page == Page.media; clicked => { page = Page.media; } } }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout { alignment: center; NavItem { icon: Icons.settings; text: @tr("Settings"); selected: page == Page.settings; clicked => { page = Page.settings; } } }
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            if page == Page.devices: DevicesPage {
+                devices: devices;
+                host-name: host-name;
+                enabled: enabled;
+                pair => { root.pair(); }
+                forget(id) => { root.forget(id); }
+                set-enabled(on) => { root.set-enabled(on); }
+            }
+            if page == Page.phone: SoonPage {
+                icon: Icons.call;
+                title: @tr("Calls on this computer");
+                body: @tr("Answer and place your phone's calls here over Bluetooth, with music pausing on its own. Arrives with call continuity.");
+            }
+            if page == Page.notifications: SoonPage {
+                icon: Icons.notifications;
+                title: @tr("Your phone's notifications");
+                body: @tr("Read, reply to and dismiss phone notifications from your desktop. Arrives with notification mirroring.");
+            }
+            if page == Page.files: SoonPage {
+                icon: Icons.files;
+                title: @tr("Send files both ways");
+                body: @tr("Drop files here to send them to your phone; files from your phone land in Downloads/Relay.");
+            }
+            if page == Page.media: SoonPage {
+                icon: Icons.media;
+                title: @tr("Control music on either device");
+                body: @tr("Play, pause and skip your phone's player from here, and this computer's player from your phone.");
+            }
+            if page == Page.settings: SettingsPage {
+                host-name: host-name;
+                fingerprint: fingerprint;
+                port: port;
+                addresses: addresses;
+                enabled: enabled;
+                set-enabled(on) => { root.set-enabled(on); }
+            }
+
+            Snackbar {
+                text: snack-text;
+                shown: snack-shown;
+                x: (parent.width - self.width) / 2;
+                y: parent.height - self.height - Space.xl;
+            }
+        }
+    }
+
+    PairingDialog {
+        width: root.width;
+        height: root.height;
+        open: pairing-open;
+        code: pairing-code;
+        qr-path: pairing-qr;
+        qr-size: pairing-qr-size;
+        seconds: pairing-seconds;
+        failures: pairing-failures;
+        addresses: addresses;
+        paired-name: paired-name;
+        paired-fingerprint: paired-fingerprint;
+        close => { cancel-pairing(); }
+        restart => { pair(); }
+    }
+}
+
+// Tray: icon state, one-glance status, and the toggle that mirrors the Android tile.
+export component RelayTray inherits SystemTrayIcon {
+    in property <bool> enabled: true;
+    in property <bool> connected;
+    in property <string> phone-name;
+    in property <int> online-count;
+    in property <bool> has-battery;
+    in property <int> battery;
+    in-out property <bool> toggle-checked: enabled;
+    property <string> status: !enabled ? @tr("Relay is paused")
+        : online-count == 0 ? @tr("Searching for your phone")
+        : online-count > 1 ? @tr("{} phones connected", online-count)
+        : has-battery ? @tr("{} · {}% · Connected", phone-name, battery)
+        : @tr("{} · Connected", phone-name);
+    callback open-window();
+    callback pair();
+    callback set-enabled(bool);
+    callback quit();
+
+    icon: connected ? @image-url("icons/tray-on.svg") : @image-url("icons/tray-searching.svg");
+    tooltip: status;
+    title: @tr("Relay");
+    clicked => { open-window(); }
+
+    Menu {
+        MenuItem { title: status; enabled: false; }
+        MenuSeparator { }
+        MenuItem {
+            title: @tr("Relay is on");
+            checkable: true;
+            checked <=> root.toggle-checked;
+            activated => { set-enabled(root.toggle-checked); }
+        }
+        MenuItem { title: @tr("Pair a phone…"); activated => { pair(); } }
+        MenuSeparator { }
+        MenuItem { title: @tr("Open Relay"); activated => { open-window(); } }
+        MenuItem { title: @tr("Quit"); activated => { quit(); } }
+    }
+}

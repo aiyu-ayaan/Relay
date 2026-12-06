@@ -1,0 +1,24 @@
+[package]
+name = "relay-desktop"
+description = "Relay desktop app: Slint window and tray"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "relay"
+path = "src/main.rs"
+
+[dependencies]
+relay-service.workspace = true
+slint = { version = "1.19", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "system-tray"] }
+qrcode = { version = "0.14", default-features = false }
+gethostname = "1"
+dirs = "6"
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[build-dependencies]
+slint-build = "1.19"

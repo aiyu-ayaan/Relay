@@ -1,0 +1,311 @@
+// Window pages (development/docs/09-desktop.md §4). Every visible word is @tr().
+import { ScrollView } from "std-widgets.slint";
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space, Motion } from "tokens.slint";
+import { Button, ButtonKind, Chip, Icon, IconButton, Label, ListRow, ShapeIcon, StatusPill, Switch } from "components.slint";
+
+export struct DeviceRow {
+    id: string,
+    name: string,
+    online: bool,
+    os: string,
+    fingerprint: string,
+    minutes-ago: int,
+    has-battery: bool,
+    battery: int,
+    charging: bool,
+}
+
+export global Icons {
+    out property <image> devices: @image-url("icons/devices.svg");
+    out property <image> phone: @image-url("icons/smartphone.svg");
+    out property <image> call: @image-url("icons/call.svg");
+    out property <image> notifications: @image-url("icons/notifications.svg");
+    out property <image> files: @image-url("icons/folder_open.svg");
+    out property <image> media: @image-url("icons/music_note.svg");
+    out property <image> settings: @image-url("icons/settings.svg");
+    out property <image> add: @image-url("icons/add.svg");
+    out property <image> close: @image-url("icons/close.svg");
+    out property <image> check: @image-url("icons/check.svg");
+    out property <image> battery: @image-url("icons/battery_5_bar.svg");
+    out property <image> charging: @image-url("icons/battery_charging_full.svg");
+    out property <image> wifi: @image-url("icons/wifi.svg");
+    out property <image> qr: @image-url("icons/qr_code_2.svg");
+    out property <image> power: @image-url("icons/power_settings_new.svg");
+    out property <image> unlink: @image-url("icons/link_off.svg");
+    out property <image> shield: @image-url("icons/shield_lock.svg");
+    out property <image> computer: @image-url("icons/computer.svg");
+    out property <image> info: @image-url("icons/info.svg");
+    out property <image> brand: @image-url("icons/brand.svg");
+    out property <image> sync: @image-url("icons/sync_alt.svg");
+}
+
+component PageHeader inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: Space.lg;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: Space.xs;
+        Label { text: title; font-size: Type.headline-medium; font-weight: Type.semibold; }
+        Label { text: subtitle; color: Scheme.on-surface-variant; font-size: Type.body-large; }
+    }
+    @children
+}
+
+component DeviceCard inherits Rectangle {
+    in property <DeviceRow> device;
+    callback forget();
+    property <bool> hovered: ta.has-hover;
+    function last-seen(minutes: int) -> string {
+        if minutes < 1 { return @tr("Seen just now"); }
+        if minutes < 60 { return @tr("Last seen {n} minute ago" | "Last seen {n} minutes ago" % minutes); }
+        if minutes < 1440 { return @tr("Last seen {n} hour ago" | "Last seen {n} hours ago" % (minutes / 60).floor()); }
+        return @tr("Last seen {n} day ago" | "Last seen {n} days ago" % (minutes / 1440).floor());
+    }
+
+    min-height: 168px;
+    border-radius: Shape.extra-large;
+    background: device.online ? Scheme.surface-container : Scheme.surface-container-low;
+    border-width: 1px;
+    border-color: device.online ? Scheme.primary.with-alpha(0.18) : Scheme.outline-variant.with-alpha(0.6);
+    animate background, border-color { duration: Motion.medium; }
+    accessible-role: groupbox;
+    accessible-label: device.name;
+    ta := TouchArea { }
+
+    VerticalLayout {
+        padding: Space.xl;
+        spacing: Space.lg;
+        HorizontalLayout {
+            spacing: Space.lg;
+            ShapeIcon {
+                icon: Icons.phone;
+                size: 56px;
+                container: device.online ? Scheme.primary-container : Scheme.surface-container-highest;
+                tint: device.online ? Scheme.on-primary-container : Scheme.on-surface-variant;
+                spin: hovered ? 1 : 0;
+                animate spin { duration: Motion.long; easing: Motion.emphasized-decelerate; }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: Space.xs;
+                Label { text: device.name; font-size: Type.title-large; font-weight: Type.semibold; overflow: elide; }
+                Label {
+                    text: device.online ? (device.os == "" ? @tr("Android") : device.os) + " · " + @tr("Wi-Fi") : last-seen(device.minutes-ago);
+                    color: Scheme.on-surface-variant;
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                StatusPill {
+                    text: device.online ? @tr("Connected") : @tr("Offline");
+                    positive: device.online;
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: Space.sm;
+            alignment: start;
+            if device.has-battery: Chip {
+                icon: device.charging ? Icons.charging : Icons.battery;
+                text: device.charging ? @tr("{}% · Charging", device.battery) : @tr("{}%", device.battery);
+            }
+            Chip {
+                icon: Icons.shield;
+                text: device.fingerprint;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                kind: ButtonKind.text;
+                text: @tr("Forget");
+                clicked => { forget(); }
+            }
+        }
+    }
+}
+
+// The first-run state: no slop illustration, just the mark doing its job.
+component EmptyDevices inherits VerticalLayout {
+    callback pair();
+    alignment: center;
+    spacing: Space.xl;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 168px;
+            height: 168px;
+            ShapeIcon {
+                size: 168px;
+                icon: Icons.brand;
+                container: Scheme.primary-container;
+                tint: Scheme.primary;
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: Space.sm;
+        Label {
+            text: @tr("Pair your phone");
+            horizontal-alignment: center;
+            font-size: Type.headline-small;
+            font-weight: Type.semibold;
+        }
+        HorizontalLayout {
+            alignment: center;
+            Label {
+                text: @tr("Open Relay on Android, tap Add a computer, then scan the code this computer shows. Calls, files and your clipboard follow you across.");
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                color: Scheme.on-surface-variant;
+                font-size: Type.body-large;
+                width: min(440px, root.width - 2 * Space.xxl);
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        Button {
+            text: @tr("Pair a phone");
+            icon: Icons.qr;
+            has-icon: true;
+            clicked => { pair(); }
+        }
+    }
+}
+
+export component DevicesPage inherits Rectangle {
+    in property <[DeviceRow]> devices;
+    in property <string> host-name;
+    in property <bool> enabled;
+    callback pair();
+    callback forget(string);
+    callback set-enabled(bool);
+
+    VerticalLayout {
+        padding: Space.xxl;
+        padding-bottom: 0;
+        spacing: Space.xl;
+        PageHeader {
+            title: @tr("Devices");
+            subtitle: enabled ? @tr("{} is visible to your phones", host-name) : @tr("Relay is paused on {}", host-name);
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                HorizontalLayout {
+                    spacing: Space.md;
+                    Label { text: enabled ? @tr("On") : @tr("Off"); color: Scheme.on-surface-variant; font-weight: Type.medium; }
+                    Switch {
+                        checked: enabled;
+                        label: @tr("Relay is on");
+                        check-icon: Icons.check;
+                        toggled(on) => { set-enabled(on); }
+                    }
+                }
+            }
+            if devices.length > 0: VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                Button {
+                    text: @tr("Pair a phone");
+                    kind: ButtonKind.tonal;
+                    icon: Icons.add;
+                    has-icon: true;
+                    clicked => { pair(); }
+                }
+            }
+        }
+        if devices.length == 0: EmptyDevices {
+            vertical-stretch: 1;
+            pair => { root.pair(); }
+        }
+        if devices.length > 0: ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                spacing: Space.lg;
+                padding-bottom: Space.xxl;
+                for d in devices: DeviceCard {
+                    device: d;
+                    forget => { root.forget(d.id); }
+                }
+            }
+        }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    in property <string> host-name;
+    in property <string> fingerprint;
+    in property <int> port;
+    in property <string> addresses;
+    in property <bool> enabled;
+    callback set-enabled(bool);
+
+    ScrollView {
+        VerticalLayout {
+            padding: Space.xxl;
+            spacing: Space.xl;
+            PageHeader { title: @tr("Settings"); subtitle: @tr("This computer, as your phones see it"); }
+            Label { text: @tr("General"); color: Scheme.primary; font-weight: Type.semibold; }
+            VerticalLayout {
+                spacing: Space.xxs;
+                ListRow {
+                    first: true;
+                    icon: Icons.power;
+                    title: @tr("Relay is on");
+                    supporting: @tr("Turn off to stop phones from connecting. Paired phones wait instead of retrying.");
+                    VerticalLayout {
+                        alignment: center;
+                        Switch { checked: enabled; label: @tr("Relay is on"); check-icon: Icons.check; toggled(on) => { set-enabled(on); } }
+                    }
+                }
+                ListRow { icon: Icons.computer; title: host-name; supporting: @tr("Computer name shown on your phone"); }
+                ListRow {
+                    last: true;
+                    icon: Icons.shield;
+                    title: fingerprint;
+                    supporting: @tr("Key fingerprint. It matches the one your phone shows after pairing.");
+                }
+            }
+            Label { text: @tr("Advanced"); color: Scheme.primary; font-weight: Type.semibold; }
+            VerticalLayout {
+                spacing: Space.xxs;
+                ListRow { first: true; icon: Icons.wifi; title: @tr("Port {}", port); supporting: addresses == "" ? @tr("No network found") : addresses; }
+                ListRow {
+                    last: true;
+                    icon: Icons.info;
+                    title: @tr("About Relay");
+                    supporting: @tr("Free software under the GNU GPL v3. Built with Slint. Icons: Material Symbols (Apache 2.0).");
+                }
+            }
+        }
+    }
+}
+
+// A destination that lands in a later milestone: say what it will do, not "coming soon".
+export component SoonPage inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> body;
+    VerticalLayout {
+        padding: Space.xxl;
+        alignment: center;
+        spacing: Space.xl;
+        HorizontalLayout {
+            alignment: center;
+            ShapeIcon { size: 112px; icon: icon; container: Scheme.tertiary-container; tint: Scheme.on-tertiary-container; }
+        }
+        Label { text: title; horizontal-alignment: center; font-size: Type.headline-small; font-weight: Type.semibold; }
+        HorizontalLayout {
+            alignment: center;
+            Label {
+                text: body;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                color: Scheme.on-surface-variant;
+                font-size: Type.body-large;
+                width: min(460px, root.width - 2 * Space.xxl);
+            }
+        }
+    }
+}

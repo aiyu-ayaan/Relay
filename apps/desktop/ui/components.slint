@@ -1,0 +1,356 @@
+// Relay's Material 3 components for Slint (decision D11). Colours only from
+// Scheme, sizes from tokens.slint. State layers: 8 % hover, 12 % press.
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space, Motion, Shapes } from "tokens.slint";
+
+export enum ButtonKind { filled, tonal, outlined, text, danger }
+
+export component Icon inherits Image {
+    in property <color> tint: Scheme.on-surface;
+    width: 24px;
+    height: 24px;
+    colorize: tint;
+    image-fit: contain;
+    accessible-role: none;
+}
+
+// Text in the type scale.
+export component Label inherits Text {
+    font-family: Type.family;
+    color: Scheme.on-surface;
+    font-size: Type.body-medium;
+    vertical-alignment: center;
+}
+
+component StateLayer inherits Rectangle {
+    in property <bool> hovered;
+    in property <bool> pressed;
+    in property <color> on: Scheme.on-surface;
+    background: pressed ? on.with-alpha(0.12) : hovered ? on.with-alpha(0.08) : transparent;
+    animate background { duration: Motion.fade; }
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <ButtonKind> kind: ButtonKind.filled;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    property <color> fg: !enabled ? Scheme.on-surface.with-alpha(0.38)
+        : kind == ButtonKind.filled ? Scheme.on-primary
+        : kind == ButtonKind.tonal ? Scheme.on-secondary-container
+        : kind == ButtonKind.danger ? Scheme.on-error-container
+        : Scheme.primary;
+    property <color> bg: !enabled && (kind == ButtonKind.filled || kind == ButtonKind.tonal) ? Scheme.on-surface.with-alpha(0.12)
+        : kind == ButtonKind.filled ? Scheme.primary
+        : kind == ButtonKind.tonal ? Scheme.secondary-container
+        : kind == ButtonKind.danger ? Scheme.error-container
+        : transparent;
+
+    height: 40px;
+    min-width: 64px;
+    border-radius: Shape.full;
+    background: bg;
+    border-width: kind == ButtonKind.outlined ? 1px : 0;
+    border-color: Scheme.outline;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { if enabled { clicked(); } }
+    forward-focus: fs;
+
+    StateLayer {
+        border-radius: parent.border-radius;
+        on: fg;
+        hovered: ta.has-hover && enabled;
+        pressed: ta.pressed && enabled;
+    }
+
+    HorizontalLayout {
+        padding-left: has-icon ? Space.lg : Space.xl;
+        padding-right: Space.xl;
+        spacing: Space.sm;
+        alignment: center;
+        if has-icon: Icon {
+            source: icon;
+            tint: fg;
+            width: 18px;
+            height: 18px;
+            y: (parent.height - self.height) / 2;
+        }
+        Label {
+            text: text;
+            color: fg;
+            font-size: Type.label-large;
+            font-weight: Type.semibold;
+        }
+    }
+
+    // Keyboard: Space or Enter activates.
+    fs := FocusScope {
+        enabled: enabled;
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" { root.clicked(); return accept; }
+            reject
+        }
+    }
+
+    ta := TouchArea {
+        enabled: enabled;
+        mouse-cursor: pointer;
+        clicked => { fs.focus(); root.clicked(); }
+    }
+
+    // Focus ring for keyboard users.
+    if fs.has-focus && !ta.has-hover: Rectangle {
+        x: -3px; y: -3px;
+        width: parent.width + 6px; height: parent.height + 6px;
+        border-radius: Shape.full;
+        border-width: 2px;
+        border-color: Scheme.primary;
+    }
+}
+
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <color> tint: Scheme.on-surface-variant;
+    callback clicked;
+    width: 40px;
+    height: 40px;
+    border-radius: Shape.full;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+    StateLayer {
+        border-radius: parent.border-radius;
+        on: tint;
+        hovered: ta.has-hover;
+        pressed: ta.pressed;
+    }
+    Icon { source: icon; tint: tint; }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// M3 switch: 52x32 track, thumb grows when on and shows a check.
+export component Switch inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> label;
+    in property <image> check-icon;
+    callback toggled(bool);
+    width: 52px;
+    height: 32px;
+    border-radius: Shape.full;
+    background: checked ? Scheme.primary : Scheme.surface-container-highest;
+    border-width: checked ? 0 : 2px;
+    border-color: Scheme.outline;
+    accessible-role: switch;
+    accessible-label: label;
+    accessible-checked: checked;
+    accessible-action-default => { checked = !checked; toggled(checked); }
+    animate background { duration: Motion.medium; easing: Motion.standard; }
+
+    thumb := Rectangle {
+        property <length> size: ta.pressed ? 28px : checked ? 24px : 16px;
+        width: size;
+        height: size;
+        x: checked ? parent.width - self.width - 4px : (ta.pressed ? 2px : 8px);
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: checked ? Scheme.on-primary : Scheme.outline;
+        animate x, width, height { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
+        if checked: Icon {
+            source: check-icon;
+            tint: Scheme.on-primary-container;
+            width: 16px;
+            height: 16px;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { checked = !checked; toggled(checked); }
+    }
+}
+
+// Status is never colour alone: a dot, and a word.
+export component StatusPill inherits Rectangle {
+    in property <string> text;
+    in property <bool> positive;
+    height: 28px;
+    width: row.preferred-width;
+    border-radius: Shape.full;
+    background: positive ? Scheme.success-container : Scheme.surface-container-highest;
+    animate background { duration: Motion.medium; }
+    row := HorizontalLayout {
+        padding-left: Space.md;
+        padding-right: Space.md;
+        spacing: Space.sm;
+        alignment: center;
+        Rectangle {
+            width: 8px; height: 8px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 4px;
+            background: positive ? Scheme.success : Scheme.outline;
+            border-width: positive ? 0 : 1.5px;
+            border-color: Scheme.on-surface-variant;
+        }
+        Label {
+            text: text;
+            font-size: Type.label-medium;
+            font-weight: Type.semibold;
+            color: positive ? Scheme.on-success-container : Scheme.on-surface-variant;
+        }
+    }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: true;
+    height: 32px;
+    width: row.preferred-width;
+    border-radius: Shape.small;
+    background: Scheme.surface-container-high;
+    row := HorizontalLayout {
+        padding-left: has-icon ? Space.sm : Space.md;
+        padding-right: Space.md;
+        spacing: Space.xs + Space.xxs;
+        alignment: center;
+        if has-icon: Icon { source: icon; tint: Scheme.on-surface-variant; width: 18px; height: 18px; y: (parent.height - self.height) / 2; }
+        Label { text: text; font-size: Type.label-large; font-weight: Type.medium; color: Scheme.on-surface-variant; }
+    }
+}
+
+// MaterialShapes icon container (Cookie9Sided), Relay's device marker.
+export component ShapeIcon inherits Rectangle {
+    in property <image> icon;
+    in property <color> container: Scheme.primary-container;
+    in property <color> tint: Scheme.on-primary-container;
+    in property <length> size: 56px;
+    in property <float> spin: 0;
+    width: size;
+    height: size;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        commands: Shapes.cookie9;
+        fill: container;
+        stroke-width: 0;
+        transform-rotation: spin * 40deg;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+    }
+    Icon { source: icon; tint: tint; width: size * 0.46; height: size * 0.46; }
+}
+
+export component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+    width: 80px;
+    height: 64px;
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-item-selected: selected;
+    accessible-action-default => { clicked(); }
+    VerticalLayout {
+        alignment: center;
+        spacing: Space.xs;
+        HorizontalLayout {
+            alignment: center;
+            indicator := Rectangle {
+                width: selected ? 56px : 32px;
+                height: 32px;
+                border-radius: Shape.full;
+                background: selected ? Scheme.secondary-container : transparent;
+                animate width, background { duration: Motion.medium; easing: Motion.emphasized-decelerate; }
+                StateLayer {
+                    width: 56px;
+                    border-radius: parent.border-radius;
+                    hovered: ta.has-hover && !selected;
+                    pressed: ta.pressed;
+                }
+                Icon { source: icon; tint: selected ? Scheme.on-secondary-container : Scheme.on-surface-variant; }
+            }
+        }
+        Label {
+            text: text;
+            horizontal-alignment: center;
+            font-size: Type.label-medium;
+            font-weight: selected ? Type.bold : Type.medium;
+            color: selected ? Scheme.on-surface : Scheme.on-surface-variant;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Grouped list row (16 px outer, 4 px inner corners; Findex rule).
+export component ListRow inherits Rectangle {
+    in property <string> title;
+    in property <string> supporting;
+    in property <image> icon;
+    in property <bool> first;
+    in property <bool> last;
+    min-height: supporting == "" ? 56px : 72px;
+    background: Scheme.surface-container-low;
+    border-top-left-radius: first ? Shape.large : Shape.extra-small;
+    border-top-right-radius: first ? Shape.large : Shape.extra-small;
+    border-bottom-left-radius: last ? Shape.large : Shape.extra-small;
+    border-bottom-right-radius: last ? Shape.large : Shape.extra-small;
+    HorizontalLayout {
+        padding-left: Space.lg;
+        padding-right: Space.lg;
+        padding-top: Space.md;
+        padding-bottom: Space.md;
+        spacing: Space.lg;
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            y: (parent.height - self.height) / 2 - Space.md;
+            border-radius: Shape.medium;
+            background: Scheme.secondary-container;
+            Icon { source: icon; tint: Scheme.on-secondary-container; width: 20px; height: 20px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: Space.xxs;
+            Label { text: title; font-size: Type.body-large; font-weight: Type.medium; }
+            if supporting != "": Label {
+                text: supporting;
+                color: Scheme.on-surface-variant;
+                wrap: word-wrap;
+            }
+        }
+        @children
+    }
+}
+
+export component Snackbar inherits Rectangle {
+    in property <string> text;
+    in property <bool> shown;
+    height: 48px;
+    width: min(row.preferred-width, 560px);
+    border-radius: Shape.extra-small;
+    background: Scheme.inverse-surface;
+    opacity: shown ? 1 : 0;
+    animate opacity { duration: Motion.fade; }
+    drop-shadow-blur: 12px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: #00000030;
+    accessible-role: AccessibleRole.text;
+    accessible-label: text;
+    row := HorizontalLayout {
+        padding-left: Space.lg;
+        padding-right: Space.lg;
+        Label { text: text; color: Scheme.inverse-on-surface; }
+    }
+}

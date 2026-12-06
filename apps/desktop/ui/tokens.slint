@@ -1,0 +1,60 @@
+// Type, shape, spacing and motion tokens (development/docs/10-design-system.md).
+// Colours come from the generated theme.slint; nothing here is a colour.
+
+export global Type {
+    out property <string> family: "Inter";
+    // M3 type scale (px). Emphasized roles bump the weight, as on Android.
+    out property <length> display-small: 36px;
+    out property <length> headline-medium: 28px;
+    out property <length> headline-small: 24px;
+    out property <length> title-large: 22px;
+    out property <length> title-medium: 16px;
+    out property <length> body-large: 16px;
+    out property <length> body-medium: 14px;
+    out property <length> label-large: 14px;
+    out property <length> label-medium: 12px;
+    out property <int> regular: 400;
+    out property <int> medium: 500;
+    out property <int> semibold: 600;
+    out property <int> bold: 700;
+}
+
+export global Shape {
+    out property <length> extra-small: 4px;
+    out property <length> small: 8px;
+    out property <length> medium: 12px;
+    out property <length> large: 16px;
+    out property <length> large-increased: 20px;
+    out property <length> extra-large: 28px;
+    out property <length> extra-large-increased: 32px;
+    out property <length> full: 999px;
+}
+
+// 8 px grid (Worth's Dimens).
+export global Space {
+    out property <length> xxs: 2px;
+    out property <length> xs: 4px;
+    out property <length> sm: 8px;
+    out property <length> md: 12px;
+    out property <length> lg: 16px;
+    out property <length> xl: 24px;
+    out property <length> xxl: 32px;
+    out property <length> xxxl: 48px;
+}
+
+// M3 easing/duration; `reduced` turns spatial motion into plain fades.
+export global Motion {
+    in-out property <bool> reduced: false;
+    out property <duration> short: reduced ? 0ms : 150ms;
+    out property <duration> medium: reduced ? 0ms : 250ms;
+    out property <duration> long: reduced ? 0ms : 400ms;
+    out property <duration> fade: 150ms;
+    out property <easing> emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+    out property <easing> emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+    out property <easing> standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+// MaterialShapes stand-ins drawn as paths (viewbox 100).
+export global Shapes {
+    out property <string> cookie9: "M 50.00 0.00 L 51.74 0.28 L 53.42 1.07 L 55.01 2.32 L 56.48 3.91 L 57.81 5.68 L 59.03 7.49 L 60.18 9.19 L 61.29 10.63 L 62.44 11.72 L 63.68 12.41 L 65.08 12.69 L 66.66 12.59 L 68.44 12.20 L 70.40 11.63 L 72.50 11.03 L 74.67 10.53 L 76.81 10.26 L 78.83 10.32 L 80.63 10.79 L 82.14 11.70 L 83.29 13.02 L 84.07 14.72 L 84.48 16.70 L 84.59 18.86 L 84.47 21.07 L 84.24 23.25 L 84.03 25.28 L 83.95 27.10 L 84.13 28.67 L 84.64 30.00 L 85.53 31.11 L 86.81 32.05 L 88.42 32.89 L 90.29 33.72 L 92.29 34.61 L 94.27 35.62 L 96.08 36.79 L 97.59 38.13 L 98.67 39.66 L 99.24 41.32 L 99.27 43.08 L 98.78 44.87 L 97.82 46.66 L 96.52 48.38 L 95.00 50.00 L 93.43 51.52 L 91.96 52.93 L 90.73 54.28 L 89.85 55.60 L 89.39 56.95 L 89.37 58.37 L 89.74 59.91 L 90.43 61.59 L 91.33 63.43 L 92.29 65.39 L 93.16 67.44 L 93.79 69.50 L 94.08 71.50 L 93.93 73.36 L 93.30 75.00 L 92.19 76.37 L 90.66 77.43 L 88.78 78.18 L 86.68 78.66 L 84.47 78.93 L 82.29 79.08 L 80.26 79.22 L 78.45 79.46 L 76.93 79.91 L 75.71 80.64 L 74.78 81.71 L 74.07 83.13 L 73.52 84.87 L 73.03 86.85 L 72.50 88.97 L 71.85 91.10 L 71.02 93.09 L 69.95 94.80 L 68.64 96.13 L 67.10 96.98 L 65.38 97.32 L 63.52 97.15 L 61.60 96.51 L 59.68 95.53 L 57.81 94.32 L 56.05 93.03 L 54.40 91.83 L 52.86 90.86 L 51.40 90.22 L 50.00 90.00 L 48.60 90.22 L 47.14 90.86 L 45.60 91.83 L 43.95 93.03 L 42.19 94.32 L 40.32 95.53 L 38.40 96.51 L 36.48 97.15 L 34.62 97.32 L 32.90 96.98 L 31.36 96.13 L 30.05 94.80 L 28.98 93.09 L 28.15 91.10 L 27.50 88.97 L 26.97 86.85 L 26.48 84.87 L 25.93 83.13 L 25.22 81.71 L 24.29 80.64 L 23.07 79.91 L 21.55 79.46 L 19.74 79.22 L 17.71 79.08 L 15.53 78.93 L 13.32 78.66 L 11.22 78.18 L 9.34 77.43 L 7.81 76.37 L 6.70 75.00 L 6.07 73.36 L 5.92 71.50 L 6.21 69.50 L 6.84 67.44 L 7.71 65.39 L 8.67 63.43 L 9.57 61.59 L 10.26 59.91 L 10.63 58.37 L 10.61 56.95 L 10.15 55.60 L 9.27 54.28 L 8.04 52.93 L 6.57 51.52 L 5.00 50.00 L 3.48 48.38 L 2.18 46.66 L 1.22 44.87 L 0.73 43.08 L 0.76 41.32 L 1.33 39.66 L 2.41 38.13 L 3.92 36.79 L 5.73 35.62 L 7.71 34.61 L 9.71 33.72 L 11.58 32.89 L 13.19 32.05 L 14.47 31.11 L 15.36 30.00 L 15.87 28.67 L 16.05 27.10 L 15.97 25.28 L 15.76 23.25 L 15.53 21.07 L 15.41 18.86 L 15.52 16.70 L 15.93 14.72 L 16.71 13.02 L 17.86 11.70 L 19.37 10.79 L 21.17 10.32 L 23.19 10.26 L 25.33 10.53 L 27.50 11.03 L 29.60 11.63 L 31.56 12.20 L 33.34 12.59 L 34.92 12.69 L 36.32 12.41 L 37.56 11.72 L 38.71 10.63 L 39.82 9.19 L 40.97 7.49 L 42.19 5.68 L 43.52 3.91 L 44.99 2.32 L 46.58 1.07 L 48.26 0.28 Z";
+}
