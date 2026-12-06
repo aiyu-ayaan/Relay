@@ -101,9 +101,10 @@ clipboard sharing **off** (`clipboardSharing=false` in `~/.config/Android Open S
 restart the emulator; set it back to `true` afterwards): desktop to phone (pasted into a phone text field), phone to
 desktop through the Quick Settings tile, and the desktop snack "Copied text from {phone}".
 
-Open follow-up: honour password-manager hints (`x-kde-passwordManagerHint` on X11,
-`ExcludeClipboardContentFromMonitorProcessing` on Windows). The watcher sends every copy, secrets included, and any
-desktop app that writes the clipboard (a terminal status line did during testing) reaches the phone.
+Password-manager hints are honoured: a copy whose owner offers `x-kde-passwordManagerHint` (X11, KeePassXC and
+KWallet) or `ExcludeClipboardContentFromMonitorProcessing` (Windows) stays on the computer. Verified on X11 with a
+test owner that offers the hint (hinted copies did not reach the phone, plain ones did); Windows untested. Any other
+desktop app that writes the clipboard (a terminal status line did during testing) still reaches the phone.
 
 ## Regression pass, 2026-12-06 (API 37 emulator + Linux desktop, `63457d1`)
 

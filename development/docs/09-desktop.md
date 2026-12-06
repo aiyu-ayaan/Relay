@@ -101,7 +101,7 @@ success) and the **call toast** (always-on-top, bottom-right; see [`07-calls-and
 | Call continuity | PipeWire `org.pipewire.Telephony` | `Windows.ApplicationModel.Calls` (spike S2) |
 | Bluetooth adapter info and discoverable | BlueZ `org.bluez.Adapter1` | `Windows.Devices.Bluetooth` |
 | Default audio device switch for calls | `wpctl set-default` / PipeWire metadata | `IPolicyConfig` (undocumented; *verify*, S2) or leave to Windows |
-| Clipboard | `arboard`, one long-lived handle; watched with XFixes `SelectionNotify` (no polling). Wayland sessions rely on XWayland mirroring the clipboard (*verify* on KDE and Hyprland, S3); pure Wayland without XWayland has no watcher, the tray item still sends | `arboard`; `GetClipboardSequenceNumber` checked once a second (cheap counter; move to `AddClipboardFormatListener` if idle CPU shows it) |
+| Clipboard | `arboard`, one long-lived handle; watched with XFixes `SelectionNotify` (no polling). Wayland sessions rely on XWayland mirroring the clipboard (*verify* on KDE and Hyprland, S3); pure Wayland without XWayland has no watcher, the tray item still sends. A copy offering `x-kde-passwordManagerHint` in its targets is not sent | `arboard`; `GetClipboardSequenceNumber` checked once a second (cheap counter; move to `AddClipboardFormatListener` if idle CPU shows it); a copy carrying `ExcludeClipboardContentFromMonitorProcessing` is not sent |
 | Notifications out | freedesktop Notifications | WinRT toast |
 | Lock | `loginctl lock-session` | `LockWorkStation` |
 | Find this computer | Play a sound with `rodio` at the sink's volume | same |

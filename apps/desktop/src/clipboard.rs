@@ -48,7 +48,11 @@ pub fn watch(on_change: impl Fn(String) + Send + 'static) {
             if let Some(t) = read() {
                 *LAST.lock().unwrap() = t;
             }
-            if let Err(e) = wait_loop(&|| {
+            if let Err(e) = wait_loop(&|secret| {
+                // A password manager marked this copy as secret: it stays on this computer.
+                if secret {
+                    return;
+                }
                 if let Some(t) = changed() {
                     on_change(t);
                 }
@@ -60,43 +64,95 @@ pub fn watch(on_change: impl Fn(String) + Send + 'static) {
 }
 
 /// X11, and Wayland desktops through XWayland, which mirror the clipboard to X11.
+/// `tick(secret)`: `secret` when the owner offers `x-kde-passwordManagerHint` (KeePassXC, KWallet).
 #[cfg(target_os = "linux")]
-fn wait_loop(tick: &dyn Fn()) -> Result<(), Box<dyn std::error::Error>> {
+fn wait_loop(tick: &dyn Fn(bool)) -> Result<(), Box<dyn std::error::Error>> {
     use x11rb::connection::Connection;
     use x11rb::protocol::Event;
     use x11rb::protocol::xfixes::{ConnectionExt as _, SelectionEventMask};
-    use x11rb::protocol::xproto::ConnectionExt as _;
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, CreateWindowAux, WindowClass};
 
     let (conn, screen) = x11rb::connect(None)?;
     conn.xfixes_query_version(5, 0)?.reply()?;
     let root = conn.setup().roots[screen].root;
-    let clipboard = conn.intern_atom(false, b"CLIPBOARD")?.reply()?.atom;
+    let atom = |name: &[u8]| -> Result<u32, Box<dyn std::error::Error>> {
+        Ok(conn.intern_atom(false, name)?.reply()?.atom)
+    };
+    let (clipboard, targets, hint, prop) = (
+        atom(b"CLIPBOARD")?,
+        atom(b"TARGETS")?,
+        atom(b"x-kde-passwordManagerHint")?,
+        atom(b"RELAY_TARGETS")?,
+    );
+    // A hidden window to receive the owner's list of targets.
+    let win = conn.generate_id()?;
+    conn.create_window(
+        0,
+        win,
+        root,
+        0,
+        0,
+        1,
+        1,
+        0,
+        WindowClass::INPUT_ONLY,
+        0,
+        &CreateWindowAux::new(),
+    )?;
     conn.xfixes_select_selection_input(root, clipboard, SelectionEventMask::SET_SELECTION_OWNER)?;
     conn.flush()?;
     loop {
-        if let Event::XfixesSelectionNotify(_) = conn.wait_for_event()? {
-            tick();
+        let Event::XfixesSelectionNotify(e) = conn.wait_for_event()? else {
+            continue;
+        };
+        conn.convert_selection(win, clipboard, targets, prop, e.selection_timestamp)?;
+        conn.flush()?;
+        // The owner answers with SelectionNotify; give up on a silent owner after 300 ms.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(300);
+        let mut secret = false;
+        while std::time::Instant::now() < deadline {
+            match conn.poll_for_event()? {
+                Some(Event::SelectionNotify(n)) if n.requestor == win => {
+                    if n.property == prop {
+                        let r = conn
+                            .get_property(true, win, prop, AtomEnum::ATOM, 0, 1024)?
+                            .reply()?;
+                        secret = r.value32().is_some_and(|mut a| a.any(|t| t == hint));
+                    }
+                    break;
+                }
+                Some(_) => {}
+                None => std::thread::sleep(std::time::Duration::from_millis(5)),
+            }
         }
+        tick(secret);
     }
 }
 
 // shortcut: polls the clipboard sequence number (a cheap counter, no IPC) each second;
 // switch to AddClipboardFormatListener if Windows idle CPU shows it.
 #[cfg(windows)]
-fn wait_loop(tick: &dyn Fn()) -> Result<(), Box<dyn std::error::Error>> {
-    use windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber;
+fn wait_loop(tick: &dyn Fn(bool)) -> Result<(), Box<dyn std::error::Error>> {
+    use windows_sys::Win32::System::DataExchange::{
+        GetClipboardSequenceNumber, IsClipboardFormatAvailable, RegisterClipboardFormatW,
+    };
+    // Password managers mark secret copies with this format (Windows clipboard history honours it too).
+    let name: Vec<u16> = "ExcludeClipboardContentFromMonitorProcessing\0"
+        .encode_utf16()
+        .collect();
+    let exclude = unsafe { RegisterClipboardFormatW(name.as_ptr()) };
     let mut seen = unsafe { GetClipboardSequenceNumber() };
     loop {
         std::thread::sleep(std::time::Duration::from_secs(1));
         let now = unsafe { GetClipboardSequenceNumber() };
         if now != seen {
             seen = now;
-            tick();
+            tick(exclude != 0 && unsafe { IsClipboardFormatAvailable(exclude) } != 0);
         }
     }
 }
 
 #[cfg(not(any(target_os = "linux", windows)))]
-fn wait_loop(_: &dyn Fn()) -> Result<(), Box<dyn std::error::Error>> {
+fn wait_loop(_: &dyn Fn(bool)) -> Result<(), Box<dyn std::error::Error>> {
     Err("no clipboard watcher on this platform".into())
 }
