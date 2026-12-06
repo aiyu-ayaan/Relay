@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
@@ -51,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,6 +66,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.aiyu.relay.core.listener.Listener
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.aiyu.relay.core.data.NotifRulesRepository
 import com.aiyu.relay.core.data.Vault
 import com.aiyu.relay.core.designsystem.component.ShapeIcon
 import com.aiyu.relay.core.designsystem.theme.Dimens
@@ -80,8 +84,13 @@ import javax.inject.Inject
 import com.aiyu.relay.core.strings.R as S
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val vault: Vault, private val links: LinkManager) : ViewModel() {
+class SettingsViewModel @Inject constructor(
+    private val vault: Vault,
+    private val links: LinkManager,
+    private val notifRules: NotifRulesRepository,
+) : ViewModel() {
     val dynamicColor = vault.data.map { it?.dynamicColor ?: false }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val blockedNotifCount = notifRules.rules.map { it.blocked.size }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), notifRules.current().blocked.size)
     val phoneName = links.deviceName
     val phoneKey = MutableStateFlow("")
 
@@ -96,8 +105,14 @@ class SettingsViewModel @Inject constructor(private val vault: Vault, private va
 
 @SuppressLint("BatteryLife")
 @Composable
-fun SettingsScreen(version: String, onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    version: String,
+    onBack: () -> Unit,
+    onNotifApps: () -> Unit = {},
+    vm: SettingsViewModel = hiltViewModel(),
+) {
     val dynamic by vm.dynamicColor.collectAsStateWithLifecycle()
+    val blockedNotifCount by vm.blockedNotifCount.collectAsStateWithLifecycle()
     val key by vm.phoneKey.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val pm = remember(ctx) { ctx.getSystemService(PowerManager::class.java) }
@@ -161,6 +176,18 @@ fun SettingsScreen(version: String, onBack: () -> Unit, vm: SettingsViewModel = 
                     runCatching { ctx.startActivity(detail) }
                 },
             )
+            Row(
+                Icons.Rounded.Apps,
+                stringResource(S.string.settings_notif_apps),
+                if (blockedNotifCount == 0) {
+                    stringResource(S.string.settings_notif_apps_all)
+                } else {
+                    pluralStringResource(S.plurals.settings_notif_apps_blocked, blockedNotifCount, blockedNotifCount)
+                },
+                modifier = Modifier.clickable(onClick = onNotifApps),
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+            }
             Row(
                 Icons.Rounded.BatterySaver,
                 stringResource(S.string.settings_battery),

@@ -61,7 +61,8 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 
 ## M3: Notifications, clipboard, share, handoff
 - [x] Notification listener (`:core:listener`), `notif.*` messages, toolbar bell and panel with dismiss, actions and inline reply, desktop popups; access asked after pairing and in Settings (emulator-verified: live post, dismiss, SMS reply, access off/on)
-- [ ] Per-app allow list, notification icons, spike S9 on real phones
+- [x] Per-app allow list (default allow-all with per-app opt-out, Settings › Allowed apps with search and All/Allowed/Muted filters, listener filtering) and notification icons (bounded 64 px PNGs from the phone, decoded off the UI thread on the desktop for the panel and popups); emulator-verified: icons in the panel, muting Shell hides its notifications
+- [ ] Spike S9: notification icons and allow list on real phones
 - [x] Clipboard sync, text (`clip.set`): desktop XFixes watcher sends every copy, tray "Send clipboard to phone"; phone notification action and Send clipboard tile through a one-frame activity (emulator-verified both ways with host clipboard sharing off, tile included). Images wait for share
 - [x] Share: sealed binary chunks with an 8 MiB window, resume after a drop, name cleaning, desktop Files page (system file chooser; Slint has no external drop), Android share target and direct share, Downloads/<app> on the phone (emulator-verified: 20 MB phone to desktop, 30 MB and 100 MB desktop to phone with a pause at 40 MB, all byte-identical)
 - [ ] Android Files screen (transfer history); phone-side cancel action; received-file resume across an app restart

@@ -9,4 +9,5 @@ android {
 dependencies {
     implementation(project(":core:strings"))
     implementation(libs.androidx.core.ktx)
+    testImplementation(libs.junit)
 }

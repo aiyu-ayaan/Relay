@@ -20,4 +20,8 @@
         <item quantity="one">%d device</item>
         <item quantity="other">%d devices</item>
     </plurals>
+    <plurals name="settings_notif_apps_blocked">
+        <item quantity="one">%d app muted</item>
+        <item quantity="other">%d apps muted</item>
+    </plurals>
 </resources>

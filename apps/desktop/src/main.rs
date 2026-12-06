@@ -646,13 +646,13 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             feature,
             data,
         } => match features::apply(w, &device_id, feature, &data) {
-            features::Effect::Popup(title, text) => {
+            features::Effect::Popup(title, text, icon) => {
                 let summary = if title.is_empty() {
                     w.get_phone_name().to_string()
                 } else {
                     title
                 };
-                notify::send(w.get_app_name().to_string(), summary, text, false);
+                notify::send_with_icon(w.get_app_name().to_string(), summary, text, false, icon);
             }
             features::Effect::Saved(path, name) => {
                 w.invoke_snack("photo_saved".into(), name.into(), 0);

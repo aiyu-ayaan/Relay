@@ -17,6 +17,13 @@ pub const MAX_ITEMS: usize = 100;
 const MAX_ACTIONS: usize = 3;
 const MAX_KEY: usize = 256;
 const MAX_REPLY: usize = 1024;
+/// Maximum length of an icon content identifier.
+pub const MAX_ICON_ID: usize = 64;
+/// Maximum decoded PNG icon payload size (bytes).
+pub const MAX_ICON_BYTES: usize = 36 * 1024;
+/// Maximum unpadded base64url-encoded PNG icon payload size (bytes).
+pub const MAX_ICON_B64: usize = 48 * 1024;
+const PNG_MAGIC: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
 
 #[derive(Deserialize)]
 struct Snapshot {
@@ -45,6 +52,12 @@ struct Item {
     /// An update that should not alert again (Android `FLAG_ONLY_ALERT_ONCE`).
     #[serde(default)]
     silent: bool,
+    /// Icon content identifier; `icon` carries the PNG bytes only once per connection.
+    #[serde(default, rename = "iconId")]
+    icon_id: String,
+    /// Unpadded base64url PNG icon, bounded to `MAX_ICON_B64`.
+    #[serde(default)]
+    icon: String,
 }
 
 #[derive(Deserialize)]
@@ -112,6 +125,8 @@ fn clean_item(i: Item) -> Option<Value> {
             (!title.is_empty()).then(|| json!({ "id": a.id, "title": title, "reply": a.reply }))
         })
         .collect();
+    let icon_id = clean_icon_id(&i.icon_id);
+    let icon = clean_icon(&icon_id, &i.icon);
     Some(json!({
         "key": key,
         "app": clean(&i.app, 128),
@@ -121,7 +136,41 @@ fn clean_item(i: Item) -> Option<Value> {
         "time": i.time.max(0),
         "actions": actions,
         "silent": i.silent,
+        "iconId": icon_id,
+        "icon": icon,
     }))
+}
+
+fn clean_icon_id(id: &str) -> String {
+    let trimmed = id.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > MAX_ICON_ID
+        || !trimmed
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
+    {
+        return String::new();
+    }
+    trimmed.to_string()
+}
+
+fn clean_icon(icon_id: &str, b64: &str) -> String {
+    if icon_id.is_empty() || b64.is_empty() || b64.len() > MAX_ICON_B64 {
+        return String::new();
+    }
+    if !b64
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return String::new();
+    }
+    let Some(bytes) = relay_core::unb64(b64) else {
+        return String::new();
+    };
+    if bytes.len() > MAX_ICON_BYTES || !bytes.starts_with(PNG_MAGIC) {
+        return String::new();
+    }
+    b64.to_string()
 }
 
 fn clean_key(k: &str) -> Option<String> {
@@ -221,5 +270,95 @@ mod tests {
             (Some(2), Some("ok"))
         );
         assert!(action_frame("k", 1, None).unwrap().b.get("reply").is_none());
+    }
+
+    #[test]
+    fn icon_bounds_and_round_trip() {
+        let (ctx, mut ev) = ctx();
+        let mut png = PNG_MAGIC.to_vec();
+        png.extend_from_slice(&[0u8; 32]);
+        let valid_b64 = relay_core::b64(&png);
+
+        // Valid PNG icon passes through on posted and snapshot.
+        Notifications.handle(
+            &ctx,
+            &Frame::new(
+                POSTED,
+                json!({
+                    "key": "k1",
+                    "title": "Hi",
+                    "iconId": "deadbeef01234567",
+                    "icon": valid_b64,
+                }),
+            ),
+        );
+        let d = ev.try_recv().unwrap().data;
+        assert_eq!(d["item"]["iconId"], "deadbeef01234567");
+        assert_eq!(d["item"]["icon"], valid_b64);
+
+        // Cached reference (iconId without icon bytes) is preserved.
+        Notifications.handle(
+            &ctx,
+            &Frame::new(
+                SNAPSHOT,
+                json!({
+                    "items": [{"key": "k2", "title": "Cached", "iconId": "deadbeef01234567"}],
+                    "denied": false,
+                }),
+            ),
+        );
+        let d = ev.try_recv().unwrap().data;
+        assert_eq!(d["items"][0]["iconId"], "deadbeef01234567");
+        assert_eq!(d["items"][0]["icon"], "");
+
+        // Non-PNG bytes are dropped while valid iconId stays intact.
+        let not_png = relay_core::b64(b"not-a-png-header");
+        Notifications.handle(
+            &ctx,
+            &Frame::new(
+                POSTED,
+                json!({"key": "k3", "title": "Bad", "iconId": "abc123", "icon": not_png}),
+            ),
+        );
+        let d = ev.try_recv().unwrap().data;
+        assert_eq!(d["item"]["iconId"], "abc123");
+        assert_eq!(d["item"]["icon"], "");
+
+        // Oversized PNG payload is rejected.
+        let mut huge = PNG_MAGIC.to_vec();
+        huge.resize(MAX_ICON_BYTES + 1, 0);
+        let huge_b64 = relay_core::b64(&huge);
+        Notifications.handle(
+            &ctx,
+            &Frame::new(
+                POSTED,
+                json!({"key": "k4", "title": "Huge", "iconId": "abc123", "icon": huge_b64}),
+            ),
+        );
+        let d = ev.try_recv().unwrap().data;
+        assert_eq!(d["item"]["icon"], "");
+
+        // Icon without iconId or with unsafe iconId is rejected.
+        Notifications.handle(
+            &ctx,
+            &Frame::new(
+                POSTED,
+                json!({"key": "k5", "title": "NoId", "icon": valid_b64}),
+            ),
+        );
+        let d = ev.try_recv().unwrap().data;
+        assert_eq!(d["item"]["iconId"], "");
+        assert_eq!(d["item"]["icon"], "");
+
+        Notifications.handle(
+            &ctx,
+            &Frame::new(
+                POSTED,
+                json!({"key": "k6", "title": "BadId", "iconId": "../evil", "icon": valid_b64}),
+            ),
+        );
+        let d = ev.try_recv().unwrap().data;
+        assert_eq!(d["item"]["iconId"], "");
+        assert_eq!(d["item"]["icon"], "");
     }
 }

@@ -125,7 +125,7 @@ setup, fingerprint, rename, **Forget this computer**.
 | Media remote | Desktop player control with artwork, seek, volume |
 | Files | Transfers in progress and history |
 | Run commands | Commands from `cmd.list`, plus Lock |
-| Settings | Theme (dynamic colour), Background & permissions (notifications, local network on API 37+, battery exemption), received-files folder, notification allow list, auto-update, about |
+| Settings | Theme (dynamic colour), Background & permissions (notifications, allowed apps list with search/filter and M3 switches, local network on API 37+, battery exemption), received-files folder, auto-update, about |
 
 Screen specs follow [`10-design-system.md`](10-design-system.md).
 
@@ -137,7 +137,7 @@ Screen specs follow [`10-design-system.md`](10-design-system.md).
   clipboard. With several computers online it asks which one. The file is opened while the share grant is alive and
   kept open until sent, so a resume after a drop reads the same descriptor (a non-seekable stream cannot resume).
   Received files resume only while the app process lives (the pending entry is remembered in memory).
-- `RelayNotificationListener`: posts, removals, `RemoteInput` replies, `MediaSessionManager` sessions.
+- `RelayListener`: posts (filtered by the per-app allow list, default allow-all with per-app opt-out; records seen packages for Settings alongside `<queries>` launcher apps; extracts bounded 64 px PNG icons off the main thread), removals, `RemoteInput` replies, `MediaSessionManager` sessions.
 - `TelephonyCallback.CallStateListener` registered by `RelayService` (state only).
 - `RelayCallScreeningService`: reads the incoming number and always allows the call unchanged.
 - `ClipboardHelper`: reads the clipboard only when Relay is in the foreground (tile tap opens a transparent

@@ -2,30 +2,92 @@
 //! session D-Bus on Linux, or WinRT toast notifications on Windows, off the
 //! main thread. All displayed text comes from Slint `@tr()` (hard rule 7).
 
+use std::sync::Arc;
+
 #[cfg(windows)]
 const AUMID: &str = "com.aiyu.relay";
 
+/// Hard upper bound on decoded notification icon dimensions (pixels).
+pub const MAX_ICON_DIM: u32 = 128;
+
+/// Decoded RGBA8 notification icon ready for Slint and desktop popups.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DecodedIcon {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+/// Optional icon payload passed off the UI thread to desktop notification popups.
+pub enum PopupIcon {
+    Cached(Arc<DecodedIcon>),
+    EncodedPng(String),
+}
+
+/// Safely decodes a bounded unpadded base64url PNG icon off the UI thread.
+pub fn decode_png_icon(b64: &str) -> Option<DecodedIcon> {
+    use image::{ImageFormat, ImageReader, Limits};
+    if b64.is_empty() || b64.len() > relay_feature_notifications::MAX_ICON_B64 {
+        return None;
+    }
+    let bytes = relay_core::unb64(b64)?;
+    if bytes.len() > relay_feature_notifications::MAX_ICON_BYTES {
+        return None;
+    }
+    let mut r = ImageReader::with_format(std::io::Cursor::new(bytes), ImageFormat::Png);
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_ICON_DIM);
+    limits.max_image_height = Some(MAX_ICON_DIM);
+    limits.max_alloc = Some(1 << 20);
+    r.limits(limits);
+    let rgba = r.decode().ok()?.to_rgba8();
+    let (width, height) = (rgba.width(), rgba.height());
+    if width == 0 || height == 0 || width > MAX_ICON_DIM || height > MAX_ICON_DIM {
+        return None;
+    }
+    Some(DecodedIcon {
+        width,
+        height,
+        rgba: rgba.into_raw(),
+    })
+}
+
 /// Fire-and-forget desktop notification; never blocks the UI thread.
 pub fn send(app_name: String, summary: String, body: String, urgent: bool) {
+    send_with_icon(app_name, summary, body, urgent, None);
+}
+
+/// Fire-and-forget desktop notification with an optional app icon.
+pub fn send_with_icon(
+    app_name: String,
+    summary: String,
+    body: String,
+    urgent: bool,
+    icon: Option<PopupIcon>,
+) {
     if summary.is_empty() && body.is_empty() {
         return;
     }
     #[cfg(target_os = "linux")]
     std::thread::spawn(move || {
-        if let Err(e) = send_linux(&app_name, &summary, &body, urgent) {
+        let decoded = icon.and_then(|ic| match ic {
+            PopupIcon::Cached(d) => Some(d),
+            PopupIcon::EncodedPng(b64) => decode_png_icon(&b64).map(Arc::new),
+        });
+        if let Err(e) = send_linux(&app_name, &summary, &body, urgent, decoded.as_deref()) {
             tracing::debug!("desktop notification skipped: {e}");
         }
     });
     #[cfg(windows)]
     std::thread::spawn(move || {
-        let _ = app_name;
+        let _ = (app_name, icon);
         if let Err(e) = send_windows(&summary, &body, urgent) {
             tracing::debug!("desktop notification skipped: {e}");
         }
     });
     #[cfg(not(any(target_os = "linux", windows)))]
     {
-        let _ = (app_name, summary, body, urgent);
+        let _ = (app_name, summary, body, urgent, icon);
     }
 }
 
@@ -140,7 +202,32 @@ fn send_windows(summary: &str, body: &str, urgent: bool) -> windows::core::Resul
 }
 
 #[cfg(target_os = "linux")]
-fn send_linux(app_name: &str, summary: &str, body: &str, urgent: bool) -> zbus::Result<()> {
+fn freedesktop_image_data(icon: &DecodedIcon) -> Option<zbus::zvariant::Value<'static>> {
+    let w = i32::try_from(icon.width).ok()?;
+    let h = i32::try_from(icon.height).ok()?;
+    let stride = w.checked_mul(4)?;
+    if icon.rgba.len() != (stride as usize).checked_mul(h as usize)? {
+        return None;
+    }
+    Some(zbus::zvariant::Value::from((
+        w,
+        h,
+        stride,
+        true,
+        8i32,
+        4i32,
+        icon.rgba.clone(),
+    )))
+}
+
+#[cfg(target_os = "linux")]
+fn send_linux(
+    app_name: &str,
+    summary: &str,
+    body: &str,
+    urgent: bool,
+    icon: Option<&DecodedIcon>,
+) -> zbus::Result<()> {
     use std::collections::HashMap;
     use zbus::zvariant::Value;
 
@@ -165,6 +252,9 @@ fn send_linux(app_name: &str, summary: &str, body: &str, urgent: bool) -> zbus::
         // Freedesktop urgency: 1 = normal, 2 = critical (low battery).
         let urgency: u8 = if urgent { 2 } else { 1 };
         hints.insert("urgency", Value::from(urgency));
+        if let Some(img) = icon.and_then(freedesktop_image_data) {
+            hints.insert("image-data", img);
+        }
         let actions: Vec<&str> = Vec::new();
         let _: u32 = proxy
             .call(
@@ -188,7 +278,15 @@ fn send_linux(app_name: &str, summary: &str, body: &str, urgent: bool) -> zbus::
 
 #[cfg(test)]
 mod tests {
-    use super::build_toast_xml;
+    use super::{MAX_ICON_DIM, build_toast_xml, decode_png_icon};
+
+    fn make_png_b64(width: u32, height: u32) -> String {
+        use image::{ImageFormat, RgbaImage};
+        let img = RgbaImage::from_pixel(width, height, image::Rgba([0x7B, 0x4F, 0xD6, 0xFF]));
+        let mut out = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut out, ImageFormat::Png).unwrap();
+        relay_core::b64(&out.into_inner())
+    }
 
     #[test]
     fn toast_xml_escapes_special_chars_and_handles_urgency() {
@@ -209,5 +307,26 @@ mod tests {
             summary_only,
             r#"<toast><visual><binding template="ToastGeneric"><text>Only title</text></binding></visual></toast>"#
         );
+    }
+
+    #[test]
+    fn png_icon_decode_enforces_bounds() {
+        let b64 = make_png_b64(4, 4);
+        let decoded = decode_png_icon(&b64).expect("valid 4x4 png");
+        assert_eq!((decoded.width, decoded.height), (4, 4));
+        assert_eq!(decoded.rgba.len(), 4 * 4 * 4);
+        assert_eq!(&decoded.rgba[0..4], &[0x7B, 0x4F, 0xD6, 0xFF]);
+
+        #[cfg(target_os = "linux")]
+        assert!(super::freedesktop_image_data(&decoded).is_some());
+
+        // Dimensions above MAX_ICON_DIM are rejected.
+        let too_wide = make_png_b64(MAX_ICON_DIM + 1, 8);
+        assert!(decode_png_icon(&too_wide).is_none());
+
+        // Invalid payloads are rejected cleanly.
+        assert!(decode_png_icon("").is_none());
+        assert!(decode_png_icon("not-valid-base64!!!").is_none());
+        assert!(decode_png_icon(&relay_core::b64(b"plain text")).is_none());
     }
 }

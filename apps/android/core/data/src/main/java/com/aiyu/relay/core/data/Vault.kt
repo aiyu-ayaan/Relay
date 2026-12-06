@@ -38,6 +38,8 @@ data class VaultData(
     val enabled: Boolean = true,
     val dynamicColor: Boolean = false,
     val onboarded: Boolean = false,
+    /** Package names excluded from desktop notification mirroring (doc 11 §2). Empty = allow all. */
+    val blockedNotifApps: Set<String> = emptySet(),
 )
 
 /**

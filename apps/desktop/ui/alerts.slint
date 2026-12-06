@@ -21,6 +21,8 @@ export struct NotifRow {
     day-offset: int,
     clock: string,
     actions: [NotifAction],
+    has-icon: bool,
+    icon: image,
 }
 
 export global AlertIcons {
@@ -78,6 +80,30 @@ component NotifCard inherits Rectangle {
         spacing: Space.xs;
         HorizontalLayout {
             spacing: Space.sm;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 6px;
+                    clip: true;
+                    background: item.has-icon ? transparent : Scheme.secondary-container;
+                    if item.has-icon: Image {
+                        width: 100%;
+                        height: 100%;
+                        source: item.icon;
+                        image-fit: cover;
+                    }
+                    if !item.has-icon: Image {
+                        x: 4px;
+                        y: 4px;
+                        width: 16px;
+                        height: 16px;
+                        source: AlertIcons.bell;
+                        colorize: Scheme.on-secondary-container;
+                    }
+                }
+            }
             Label {
                 horizontal-stretch: 1;
                 text: item.app-name + " · " + when;

@@ -2,23 +2,27 @@
 //! data was already sanitised by the feature crates; this only shapes it.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use chrono::{Local, TimeZone};
 use serde_json::Value;
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use std::path::PathBuf;
 
+use crate::notify::{DecodedIcon, PopupIcon};
 use crate::{AppWindow, CallRow, NotifAction, NotifRow, PhotoRow, PlayerRow, TransferRow};
+
+const MAX_NOTIF_ICONS: usize = 128;
 
 #[derive(Default)]
 struct Phone {
     calls: Option<Vec<CallRow>>,
     calls_denied: bool,
-    /// Newest first, with the phone's post time for ordering.
-    notifs: Option<Vec<(i64, NotifRow)>>,
+    /// Newest first, with the phone's post time and icon id for ordering and async icon hydration.
+    notifs: Option<Vec<(i64, String, NotifRow)>>,
     notifs_denied: bool,
     players: Option<Vec<PlayerRow>>,
     media_denied: bool,
@@ -41,6 +45,10 @@ struct State {
     art: HashMap<String, slint::Image>,
     /// File transfers of this session, newest first, with their byte totals.
     transfers: Vec<(TransferRow, u64)>,
+    /// Decoded notification icons by `iconId` (cached for both panel rows and popups).
+    notif_icons: HashMap<String, (slint::Image, Arc<DecodedIcon>)>,
+    /// Icon ids currently being decoded off the UI thread.
+    pending_notif_icons: HashSet<String>,
 }
 
 thread_local! {
@@ -65,8 +73,8 @@ pub fn set_online(w: &AppWindow, online: &[(String, String)]) {
 /// What the window should do after a feature update.
 pub enum Effect {
     None,
-    /// A new notification: `(title, text)` for a desktop popup.
-    Popup(String, String),
+    /// A new notification: `(title, text, icon)` for a desktop popup.
+    Popup(String, String, Option<PopupIcon>),
     /// A photo landed in the received-files folder: open it.
     Saved(PathBuf, String),
     Failed,
@@ -92,12 +100,21 @@ pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Eff
             effect
         });
     }
+    let mut to_decode: Vec<(String, String)> = Vec::new();
     let effect = STATE.with(|s| {
         let mut s = s.borrow_mut();
-        let phone = s.phones.entry(device_id.to_string()).or_default();
         if feature == "notif" {
-            return notif(phone, data);
+            let s = &mut *s;
+            let phone = s.phones.entry(device_id.to_string()).or_default();
+            return notif(
+                phone,
+                data,
+                &s.notif_icons,
+                &mut s.pending_notif_icons,
+                &mut to_decode,
+            );
         }
+        let phone = s.phones.entry(device_id.to_string()).or_default();
         if feature == "photos" {
             return photos(phone, data);
         }
@@ -140,6 +157,19 @@ pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Eff
         Effect::None
     });
     refresh(w);
+    if !to_decode.is_empty() {
+        let weak = w.as_weak();
+        std::thread::spawn(move || {
+            let decoded: Vec<(String, Option<DecodedIcon>)> = to_decode
+                .into_iter()
+                .map(|(id, b64)| {
+                    let icon = crate::notify::decode_png_icon(&b64);
+                    (id, icon)
+                })
+                .collect();
+            let _ = weak.upgrade_in_event_loop(move |w| finish_notif_icons(&w, decoded));
+        });
+    }
     effect
 }
 
@@ -230,6 +260,44 @@ fn human_size(n: u64) -> String {
         format!("{v:.0} {}", UNITS[u])
     } else {
         format!("{v:.1} {}", UNITS[u])
+    }
+}
+
+fn finish_notif_icons(w: &AppWindow, decoded: Vec<(String, Option<DecodedIcon>)>) {
+    let mut updated = false;
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        for (icon_id, icon) in decoded {
+            s.pending_notif_icons.remove(&icon_id);
+            let Some(icon) = icon else {
+                continue;
+            };
+            let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                &icon.rgba,
+                icon.width,
+                icon.height,
+            );
+            let img = slint::Image::from_rgba8(buf);
+            if s.notif_icons.len() >= MAX_NOTIF_ICONS {
+                s.notif_icons.clear();
+            }
+            s.notif_icons
+                .insert(icon_id.clone(), (img.clone(), Arc::new(icon)));
+            for phone in s.phones.values_mut() {
+                if let Some(list) = phone.notifs.as_mut() {
+                    for (_, row_icon_id, row) in list.iter_mut() {
+                        if *row_icon_id == icon_id {
+                            row.has_icon = true;
+                            row.icon = img.clone();
+                            updated = true;
+                        }
+                    }
+                }
+            }
+        }
+    });
+    if updated {
+        refresh(w);
     }
 }
 
@@ -333,14 +401,24 @@ pub fn photo_saving(w: &AppWindow, id: &str) {
     refresh(w);
 }
 
-fn notif(phone: &mut Phone, data: &Value) -> Effect {
+fn notif(
+    phone: &mut Phone,
+    data: &Value,
+    icons: &HashMap<String, (slint::Image, Arc<DecodedIcon>)>,
+    pending: &mut HashSet<String>,
+    to_decode: &mut Vec<(String, String)>,
+) -> Effect {
     let now = Local::now();
     match data["op"].as_str() {
         Some("snapshot") => {
             phone.notifs_denied = data["denied"].as_bool().unwrap_or(false);
             let mut items: Vec<_> = data["items"]
                 .as_array()
-                .map(|a| a.iter().map(|n| notif_row(n, now)).collect())
+                .map(|a| {
+                    a.iter()
+                        .map(|n| notif_row(n, now, icons, pending, to_decode))
+                        .collect()
+                })
                 .unwrap_or_default();
             items.sort_by_key(|n| std::cmp::Reverse(n.0));
             phone.notifs = Some(items);
@@ -348,14 +426,26 @@ fn notif(phone: &mut Phone, data: &Value) -> Effect {
         }
         Some("posted") => {
             let n = &data["item"];
-            let row = notif_row(n, now);
+            let row = notif_row(n, now, icons, pending, to_decode);
             let list = phone.notifs.get_or_insert_with(Vec::new);
-            let update = list.iter().any(|(_, r)| r.key == row.1.key);
-            list.retain(|(_, r)| r.key != row.1.key);
+            let update = list.iter().any(|(_, _, r)| r.key == row.2.key);
+            list.retain(|(_, _, r)| r.key != row.2.key);
             let popup = if update && n["silent"].as_bool().unwrap_or(false) {
                 Effect::None
             } else {
-                Effect::Popup(row.1.title.to_string(), row.1.text.to_string())
+                let popup_icon = if !row.1.is_empty() {
+                    if let Some((_, rgba)) = icons.get(&row.1) {
+                        Some(PopupIcon::Cached(rgba.clone()))
+                    } else {
+                        n["icon"]
+                            .as_str()
+                            .filter(|b| !b.is_empty())
+                            .map(|b| PopupIcon::EncodedPng(b.to_string()))
+                    }
+                } else {
+                    None
+                };
+                Effect::Popup(row.2.title.to_string(), row.2.text.to_string(), popup_icon)
             };
             list.push(row);
             list.sort_by_key(|n| std::cmp::Reverse(n.0));
@@ -365,7 +455,7 @@ fn notif(phone: &mut Phone, data: &Value) -> Effect {
         Some("removed") => {
             let key = data["key"].as_str().unwrap_or_default();
             if let Some(list) = phone.notifs.as_mut() {
-                list.retain(|(_, r)| r.key != key);
+                list.retain(|(_, _, r)| r.key != key);
             }
             Effect::None
         }
@@ -373,7 +463,13 @@ fn notif(phone: &mut Phone, data: &Value) -> Effect {
     }
 }
 
-fn notif_row(n: &Value, now: chrono::DateTime<Local>) -> (i64, NotifRow) {
+fn notif_row(
+    n: &Value,
+    now: chrono::DateTime<Local>,
+    icons: &HashMap<String, (slint::Image, Arc<DecodedIcon>)>,
+    pending: &mut HashSet<String>,
+    to_decode: &mut Vec<(String, String)>,
+) -> (i64, String, NotifRow) {
     let time = n["time"].as_i64().unwrap_or(0);
     let (day_offset, clock) = when(time, now);
     let actions: Vec<_> = n["actions"]
@@ -388,6 +484,17 @@ fn notif_row(n: &Value, now: chrono::DateTime<Local>) -> (i64, NotifRow) {
                 .collect()
         })
         .unwrap_or_default();
+    let icon_id = n["iconId"].as_str().unwrap_or_default().to_string();
+    let cached = (!icon_id.is_empty())
+        .then(|| icons.get(&icon_id).map(|(img, _)| img.clone()))
+        .flatten();
+    if cached.is_none()
+        && !icon_id.is_empty()
+        && let Some(b64) = n["icon"].as_str().filter(|b| !b.is_empty())
+        && pending.insert(icon_id.clone())
+    {
+        to_decode.push((icon_id.clone(), b64.to_string()));
+    }
     let row = NotifRow {
         key: s(&n["key"]),
         app_name: s(&n["appName"]),
@@ -396,8 +503,10 @@ fn notif_row(n: &Value, now: chrono::DateTime<Local>) -> (i64, NotifRow) {
         day_offset,
         clock: clock.into(),
         actions: ModelRc::from(Rc::new(VecModel::from(actions))),
+        has_icon: cached.is_some(),
+        icon: cached.unwrap_or_default(),
     };
-    (time, row)
+    (time, icon_id, row)
 }
 
 fn player_row(p: &Value, art: &mut HashMap<String, slint::Image>) -> PlayerRow {
@@ -471,7 +580,7 @@ pub fn notif_keys() -> Vec<String> {
             .as_ref()
             .and_then(|(id, _)| s.phones.get(id))
             .and_then(|p| p.notifs.as_ref())
-            .map(|l| l.iter().map(|(_, r)| r.key.to_string()).collect())
+            .map(|l| l.iter().map(|(_, _, r)| r.key.to_string()).collect())
             .unwrap_or_default()
     })
 }
@@ -509,7 +618,7 @@ fn refresh(w: &AppWindow) {
         w.set_notifs_denied(phone.is_some_and(|p| p.notifs_denied));
         let notifs: Vec<_> = phone
             .and_then(|p| p.notifs.as_ref())
-            .map(|l| l.iter().map(|(_, r)| r.clone()).collect())
+            .map(|l| l.iter().map(|(_, _, r)| r.clone()).collect())
             .unwrap_or_default();
         w.set_notifs(ModelRc::from(Rc::new(VecModel::from(notifs))));
         w.set_media_known(phone.is_some_and(|p| p.players.is_some()));

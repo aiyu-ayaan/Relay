@@ -38,6 +38,7 @@ import com.aiyu.relay.core.link.RelayService
 import com.aiyu.relay.feature.devices.DevicesScreen
 import com.aiyu.relay.feature.onboarding.OnboardingScreen
 import com.aiyu.relay.feature.pairing.PairingRoute
+import com.aiyu.relay.feature.settings.NotifAllowListScreen
 import com.aiyu.relay.feature.settings.SettingsScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -118,7 +119,14 @@ class MainActivity : ComponentActivity() {
                         })
                     }
                     screen("settings") {
-                        SettingsScreen(version = BuildConfig.VERSION_NAME, onBack = { nav.popBackStack() })
+                        SettingsScreen(
+                            version = BuildConfig.VERSION_NAME,
+                            onBack = { nav.popBackStack() },
+                            onNotifApps = { nav.navigate("settings/notifications") },
+                        )
+                    }
+                    screen("settings/notifications") {
+                        NotifAllowListScreen(onBack = { nav.popBackStack() })
                     }
                 }
             }

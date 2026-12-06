@@ -69,7 +69,7 @@ player ids, saved volume during a call, partial-transfer buffers.
 **DataStore `settings`**: `serviceEnabled` (tile state), `dynamicColor`, `receiveFolderUri?`, `autoUpdate`,
 `onboardingDone`, `contactsRev`.
 
-**Vault**: device id and X25519 secret key, AES-GCM encrypted with a Keystore key (`setIsStrongBoxBacked(true)` when
+**Vault**: device id, X25519 secret key, paired computers, and lightweight settings (`enabled`, `dynamicColor`, `onboarded`, `blockedNotifApps` for the default-allow per-app notification list), AES-GCM encrypted with a Keystore key (`setIsStrongBoxBacked(true)` when
 available). Excluded from backup and device transfer.
 
 ## 3. Identifiers
