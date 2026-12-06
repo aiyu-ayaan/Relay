@@ -16,12 +16,17 @@ fn bytes(env: &JNIEnv, a: &JByteArray) -> Vec<u8> {
 }
 
 fn out(env: &JNIEnv, b: &[u8]) -> jbyteArray {
-    env.byte_array_from_slice(b).map(|a| a.into_raw()).unwrap_or(std::ptr::null_mut())
+    env.byte_array_from_slice(b)
+        .map(|a| a.into_raw())
+        .unwrap_or(std::ptr::null_mut())
 }
 
 /// 64 bytes: secret (32) then public (32).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_keypair(env: JNIEnv, _: JClass) -> jbyteArray {
+pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_keypair(
+    env: JNIEnv,
+    _: JClass,
+) -> jbyteArray {
     let kp = KeyPair::generate();
     let mut v = kp.secret.to_bytes().to_vec();
     v.extend_from_slice(kp.public.as_bytes());
@@ -40,7 +45,11 @@ pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_transcript(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_codePsk(mut env: JNIEnv, _: JClass, code: JString) -> jbyteArray {
+pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_codePsk(
+    mut env: JNIEnv,
+    _: JClass,
+    code: JString,
+) -> jbyteArray {
     let code: String = env.get_string(&code).map(Into::into).unwrap_or_default();
     out(&env, &crypto::code_psk(&code))
 }
@@ -94,7 +103,12 @@ fn with<R>(h: jlong, f: impl FnOnce(&mut Session) -> R) -> Option<R> {
 
 /// Returns null when the handle is invalid.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_seal(env: JNIEnv, _: JClass, h: jlong, pt: JByteArray) -> jbyteArray {
+pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_seal(
+    env: JNIEnv,
+    _: JClass,
+    h: jlong,
+    pt: JByteArray,
+) -> jbyteArray {
     let pt = bytes(&env, &pt);
     match with(h, |s| s.seal(&pt)) {
         Some(Ok(ct)) => out(&env, &ct),
@@ -104,7 +118,12 @@ pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_seal(env: JNIEnv, _: 
 
 /// Returns null when the frame fails authentication.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_open(env: JNIEnv, _: JClass, h: jlong, ct: JByteArray) -> jbyteArray {
+pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_open(
+    env: JNIEnv,
+    _: JClass,
+    h: jlong,
+    ct: JByteArray,
+) -> jbyteArray {
     let ct = bytes(&env, &ct);
     match with(h, |s| s.open(&ct)) {
         Some(Ok(pt)) => out(&env, &pt),
@@ -113,7 +132,11 @@ pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_open(env: JNIEnv, _: 
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_sessionFree(_: JNIEnv, _: JClass, h: jlong) {
+pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_sessionFree(
+    _: JNIEnv,
+    _: JClass,
+    h: jlong,
+) {
     if h != 0 {
         // SAFETY: see `with`.
         drop(unsafe { Box::from_raw(h as *mut Mutex<Session>) });
@@ -122,10 +145,13 @@ pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_sessionFree(_: JNIEnv
 
 /// Public key for a secret, so Kotlin never has to do curve maths.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_publicKey(env: JNIEnv, _: JClass, sk: JByteArray) -> jbyteArray {
+pub extern "system" fn Java_com_aiyu_relay_core_NativeCore_publicKey(
+    env: JNIEnv,
+    _: JClass,
+    sk: JByteArray,
+) -> jbyteArray {
     match KeyPair::from_secret(&bytes(&env, &sk)) {
         Ok(kp) => out(&env, kp.public.as_bytes()),
         Err(_) => std::ptr::null_mut(),
     }
 }
-

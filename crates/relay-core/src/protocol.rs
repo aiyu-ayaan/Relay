@@ -40,8 +40,15 @@ pub struct ClientHello {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerHello {
-    Accept { v: u32, host_id: String, host_name: String, eph_pk: String },
-    Reject { reason: RejectReason },
+    Accept {
+        v: u32,
+        host_id: String,
+        host_name: String,
+        eph_pk: String,
+    },
+    Reject {
+        reason: RejectReason,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,19 +99,33 @@ fn empty() -> Value {
 
 impl Frame {
     pub fn new(t: &str, b: Value) -> Self {
-        Self { t: t.into(), id: None, re: None, b }
+        Self {
+            t: t.into(),
+            id: None,
+            re: None,
+            b,
+        }
     }
 
     pub fn request(t: &str, id: u64, b: Value) -> Self {
-        Self { id: Some(id), ..Self::new(t, b) }
+        Self {
+            id: Some(id),
+            ..Self::new(t, b)
+        }
     }
 
     pub fn ok(re: u64, b: Value) -> Self {
-        Self { re: Some(re), ..Self::new(t::OK, b) }
+        Self {
+            re: Some(re),
+            ..Self::new(t::OK, b)
+        }
     }
 
     pub fn err(re: u64, code: &str, msg: &str) -> Self {
-        Self { re: Some(re), ..Self::new(t::ERR, serde_json::json!({ "code": code, "msg": msg })) }
+        Self {
+            re: Some(re),
+            ..Self::new(t::ERR, serde_json::json!({ "code": code, "msg": msg }))
+        }
     }
 
     pub fn to_bytes(&self) -> Vec<u8> {
@@ -163,7 +184,14 @@ impl BinHeader {
         }
         let xfer = bytes[1..17].try_into().ok()?;
         let offset = u64::from_le_bytes(bytes[17..25].try_into().ok()?);
-        Some((Self { kind: bytes[0], xfer, offset }, &bytes[BIN_HEADER_LEN..]))
+        Some((
+            Self {
+                kind: bytes[0],
+                xfer,
+                offset,
+            },
+            &bytes[BIN_HEADER_LEN..],
+        ))
     }
 }
 
@@ -175,9 +203,15 @@ mod tests {
     #[test]
     fn frame_shape_matches_doc() {
         let f = Frame::request("share.offer", 42, json!({"xfer": "a"}));
-        assert_eq!(serde_json::to_value(&f).unwrap(), json!({"t":"share.offer","id":42,"b":{"xfer":"a"}}));
+        assert_eq!(
+            serde_json::to_value(&f).unwrap(),
+            json!({"t":"share.offer","id":42,"b":{"xfer":"a"}})
+        );
         let ok = Frame::ok(42, json!({}));
-        assert_eq!(serde_json::to_value(&ok).unwrap(), json!({"t":"ok","re":42,"b":{}}));
+        assert_eq!(
+            serde_json::to_value(&ok).unwrap(),
+            json!({"t":"ok","re":42,"b":{}})
+        );
     }
 
     #[test]
@@ -189,7 +223,12 @@ mod tests {
 
     #[test]
     fn hello_body_round_trip() {
-        let h = Hello { proto: 1, app: "0.1.0".into(), os: "linux".into(), caps: vec!["battery".into()] };
+        let h = Hello {
+            proto: 1,
+            app: "0.1.0".into(),
+            os: "linux".into(),
+            caps: vec!["battery".into()],
+        };
         let f = Frame::new(t::HELLO, serde_json::to_value(&h).unwrap());
         let back: Frame = serde_json::from_slice(&f.to_bytes()).unwrap();
         assert_eq!(back.body::<Hello>(), Some(h));
@@ -197,14 +236,26 @@ mod tests {
 
     #[test]
     fn hello_mode_and_reject_names() {
-        assert_eq!(serde_json::to_string(&HelloMode::PairCode).unwrap(), "\"pair_code\"");
-        let r = ServerHello::Reject { reason: RejectReason::NotPairing };
-        assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"type":"reject","reason":"not_pairing"}"#);
+        assert_eq!(
+            serde_json::to_string(&HelloMode::PairCode).unwrap(),
+            "\"pair_code\""
+        );
+        let r = ServerHello::Reject {
+            reason: RejectReason::NotPairing,
+        };
+        assert_eq!(
+            serde_json::to_string(&r).unwrap(),
+            r#"{"type":"reject","reason":"not_pairing"}"#
+        );
     }
 
     #[test]
     fn binary_header_round_trip_and_limits() {
-        let h = BinHeader { kind: 1, xfer: [9; 16], offset: 1 << 40 };
+        let h = BinHeader {
+            kind: 1,
+            xfer: [9; 16],
+            offset: 1 << 40,
+        };
         let enc = h.encode(b"abc");
         assert_eq!(enc.len(), BIN_HEADER_LEN + 3);
         let (back, payload) = BinHeader::decode(&enc).unwrap();

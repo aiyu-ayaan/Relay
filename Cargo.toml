@@ -1,6 +1,27 @@
 [workspace]
 resolver = "3"
-members = ["crates/relay-core"]
+members = [
+    "crates/relay-core",
+    "crates/relay-store",
+    "crates/relay-feature",
+    "crates/relay-link",
+    "crates/features/battery",
+    "crates/relay-service",
+]
+
+[workspace.dependencies]
+relay-core = { path = "crates/relay-core" }
+relay-store = { path = "crates/relay-store" }
+relay-feature = { path = "crates/relay-feature" }
+relay-link = { path = "crates/relay-link" }
+relay-feature-battery = { path = "crates/features/battery" }
+relay-service = { path = "crates/relay-service" }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "io-util"] }
+tracing = "0.1"
+rusqlite = { version = "0.32", features = ["bundled"] }
 
 [workspace.package]
 version = "0.1.0"

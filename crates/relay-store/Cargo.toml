@@ -1,0 +1,20 @@
+[package]
+name = "relay-store"
+description = "Relay desktop store: SQLite, migrations and the host identity"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+relay-core = { path = "../relay-core" }
+anyhow.workspace = true
+rusqlite.workspace = true
+tracing.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["async-secret-service", "tokio", "crypto-rust"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"] }

@@ -141,7 +141,8 @@ impl Session {
 
         let hk = Hkdf::<Sha256>::new(Some(k.psk), &ikm);
         let mut okm = [0u8; 64];
-        hk.expand(k.transcript, &mut okm).expect("64 bytes is a valid HKDF length");
+        hk.expand(k.transcript, &mut okm)
+            .expect("64 bytes is a valid HKDF length");
         ikm.zeroize();
 
         let c2h = ChaCha20Poly1305::new(Key::from_slice(&okm[..32]));
@@ -152,7 +153,12 @@ impl Session {
             Role::Client => (c2h, h2c),
             Role::Host => (h2c, c2h),
         };
-        Self { send, recv, send_ctr: 0, recv_ctr: 0 }
+        Self {
+            send,
+            recv,
+            send_ctr: 0,
+            recv_ctr: 0,
+        }
     }
 
     fn nonce(ctr: u64) -> Nonce {
@@ -193,7 +199,11 @@ mod tests {
         let t = transcript(b"client", b"server");
         // An impostor host answers with its own static key while the phone
         // expects the pinned one.
-        let host_secret = if impostor { &fake.secret } else { &host_s.secret };
+        let host_secret = if impostor {
+            &fake.secret
+        } else {
+            &host_s.secret
+        };
         let client = Session::derive(
             Role::Client,
             HandshakeKeys {
