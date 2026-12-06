@@ -95,16 +95,16 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Setup Android SDK
-        if: runner.os == 'Linux'
-        uses: android-actions/setup-android@v3
-
       - name: Ensure ANDROID_NDK_HOME is set
         if: runner.os == 'Linux'
         shell: bash
         run: |
           if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -n "${ANDROID_NDK_LATEST_HOME:-}" ]; then
             echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          fi
+          if [ -n "${ANDROID_HOME:-}" ]; then
+            SDKMGR="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager 2>/dev/null | head -n 1)"
+            [ -n "$SDKMGR" ] && (yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true)
           fi
 
       - name: Install cargo-ndk
