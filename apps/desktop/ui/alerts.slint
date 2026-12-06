@@ -2,7 +2,7 @@
 // read, act on, reply to and dismiss them (development/docs/09-desktop.md §4).
 import { ScrollView } from "std-widgets.slint";
 import { Scheme } from "theme.slint";
-import { Type, Shape, Space } from "tokens.slint";
+import { Type, Shape, Space, Motion } from "tokens.slint";
 import { Button, ButtonKind, IconButton, Label, ShapeIcon } from "components.slint";
 import { Icons } from "pages.slint";
 
@@ -209,6 +209,15 @@ export component AlertsPanel inherits Rectangle {
     drop-shadow-blur: 24px;
     drop-shadow-offset-y: 8px;
     drop-shadow-color: #00000040;
+    transform-origin: { x: self.width - 24px, y: 0 };
+    // Enter: fade in and drop into place from the toolbar (just a fade with reduced motion).
+    property <bool> entered: false;
+    // Set one frame after creation: a change made in init happens before the first frame, so it would not animate.
+    Timer { interval: 16ms; running: !entered; triggered => { entered = true; } }
+    opacity: entered ? 1 : 0;
+    transform-scale: entered || Motion.reduced ? 1 : 0.94;
+    animate opacity { duration: Motion.medium; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.emphasized-decelerate; }
     // Swallow clicks so they don't reach the scrim behind.
     TouchArea { }
     VerticalLayout {

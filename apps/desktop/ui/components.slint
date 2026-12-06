@@ -680,6 +680,25 @@ export component ConfirmDialog inherits Rectangle {
     }
 }
 
+// Enter motion for content that `if` creates (pages): fade in while rising 12 px and
+// settling from 98% scale. With Motion.reduced only the fade remains.
+export component Enter inherits Rectangle {
+    property <bool> entered: false;
+    // Set one frame after creation: a change made in init happens before the first frame, so it would not animate.
+    Timer { interval: 16ms; running: !entered; triggered => { entered = true; } }
+    opacity: entered ? 1 : 0;
+    animate opacity { duration: Motion.medium; easing: Motion.standard; }
+    inner := Rectangle {
+        y: entered || Motion.reduced ? 0 : 12px;
+        width: parent.width;
+        height: parent.height;
+        transform-scale: entered || Motion.reduced ? 1 : 0.98;
+        transform-origin: { x: self.width / 2, y: 0 };
+        animate y, transform-scale { duration: Motion.long; easing: Motion.emphasized-decelerate; }
+        @children
+    }
+}
+
 export component Snackbar inherits Rectangle {
     in property <string> text;
     in-out property <bool> shown;

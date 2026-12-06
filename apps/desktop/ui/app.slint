@@ -6,7 +6,7 @@ import "fonts/Inter-Bold.ttf";
 import { Palette } from "std-widgets.slint";
 import { Scheme } from "theme.slint";
 import { Type, Shape, Space, Motion } from "tokens.slint";
-import { ConfirmDialog, Icon, IconButton, Label, NavItem, Snackbar, StateLayer } from "components.slint";
+import { ConfirmDialog, Enter, Icon, IconButton, Label, NavItem, Snackbar, StateLayer } from "components.slint";
 import { DevicesPage, DeviceRow, SettingsPage, SoonPage, Icons } from "pages.slint";
 import { PairingDialog } from "pairing.slint";
 import { PhonePage, CallRow } from "phone.slint";
@@ -411,84 +411,98 @@ export component AppWindow inherits Window {
             }
             Rectangle {
             vertical-stretch: 1;
-            if page == Page.devices: DevicesPage {
-                devices: devices;
-                host-name: host-name;
-                port: port;
-                enabled: enabled;
-                backend-listening: backend-listening;
-                backend-error-code: backend-error-code;
-                backend-error-detail: backend-error-detail;
-                ringing-id: ringing-id;
-                pair => { root.pair(); }
-                ping(id) => { root.ping(id); }
-                ring(id) => { root.ring(id); }
-                stop-ring(id) => { root.stop-ring(id); }
-                request-forget(id, name) => {
-                    forget-pending-id = id;
-                    forget-pending-name = name;
-                    forget-confirm-open = true;
+            if page == Page.devices: Enter {
+                DevicesPage {
+                    devices: devices;
+                    host-name: host-name;
+                    port: port;
+                    enabled: enabled;
+                    backend-listening: backend-listening;
+                    backend-error-code: backend-error-code;
+                    backend-error-detail: backend-error-detail;
+                    ringing-id: ringing-id;
+                    pair => { root.pair(); }
+                    ping(id) => { root.ping(id); }
+                    ring(id) => { root.ring(id); }
+                    stop-ring(id) => { root.stop-ring(id); }
+                    request-forget(id, name) => {
+                        forget-pending-id = id;
+                        forget-pending-name = name;
+                        forget-confirm-open = true;
+                    }
+                    set-enabled(on) => { root.set-enabled(on); }
+                    retry-backend => { root.retry-backend(); }
                 }
-                set-enabled(on) => { root.set-enabled(on); }
-                retry-backend => { root.retry-backend(); }
             }
-            if page == Page.phone: PhonePage {
-                phone-name: phone-name;
-                phone-online: phone-online;
-                calls-known: calls-known;
-                calls-denied: calls-denied;
-                calls: calls;
-                number <=> dial-number;
-                dial(n) => { root.dial(n); }
-                backspace => { root.dial-backspace(); }
+            if page == Page.phone: Enter {
+                PhonePage {
+                    phone-name: phone-name;
+                    phone-online: phone-online;
+                    calls-known: calls-known;
+                    calls-denied: calls-denied;
+                    calls: calls;
+                    number <=> dial-number;
+                    dial(n) => { root.dial(n); }
+                    backspace => { root.dial-backspace(); }
+                }
             }
-            if page == Page.files: FilesPage {
-                phone-name: phone-name;
-                phone-online: phone-online;
-                transfers: transfers;
-                send-files => { root.files-send(); }
-                cancel(x) => { root.files-cancel(x); }
-                open(p) => { root.files-open(p); }
-                open-folder => { root.photos-open-folder(); }
+            if page == Page.files: Enter {
+                FilesPage {
+                    phone-name: phone-name;
+                    phone-online: phone-online;
+                    transfers: transfers;
+                    send-files => { root.files-send(); }
+                    cancel(x) => { root.files-cancel(x); }
+                    open(p) => { root.files-open(p); }
+                    open-folder => { root.photos-open-folder(); }
+                }
             }
-            if page == Page.photos: PhotosPage {
-                phone-name: phone-name;
-                phone-online: phone-online;
-                known: photos-known;
-                denied: photos-denied;
-                partial: photos-partial;
-                photos: photos;
-                open(id) => { root.photo-open(id); }
-                open-folder => { root.photos-open-folder(); }
+            if page == Page.photos: Enter {
+                PhotosPage {
+                    phone-name: phone-name;
+                    phone-online: phone-online;
+                    known: photos-known;
+                    denied: photos-denied;
+                    partial: photos-partial;
+                    photos: photos;
+                    open(id) => { root.photo-open(id); }
+                    open-folder => { root.photos-open-folder(); }
+                }
             }
-            if page == Page.media: MediaPage {
-                phone-name: phone-name;
-                phone-online: phone-online;
-                known: media-known;
-                denied: media-denied;
-                players: players;
-                elapsed: media-elapsed;
-                cmd(id, c, v) => { root.media-cmd(id, c, v); }
+            if page == Page.media: Enter {
+                MediaPage {
+                    phone-name: phone-name;
+                    phone-online: phone-online;
+                    known: media-known;
+                    denied: media-denied;
+                    players: players;
+                    elapsed: media-elapsed;
+                    cmd(id, c, v) => { root.media-cmd(id, c, v); }
+                }
             }
-            if page == Page.commands: CommandsPage {
-                commands: commands;
-                save(id, name, command) => { root.save-command(id, name, command); }
-                remove(id) => { root.remove-command(id); }
+            if page == Page.commands: Enter {
+                CommandsPage {
+                    commands: commands;
+                    save(id, name, command) => { root.save-command(id, name, command); }
+                    remove(id) => { root.remove-command(id); }
+                }
             }
-            if page == Page.settings: SettingsPage {
-                host-name: host-name;
-                fingerprint: fingerprint;
-                port: port;
-                addresses: addresses;
-                enabled: enabled;
-                autostart: autostart;
-                theme-choice: theme-choice;
-                backend-listening: backend-listening;
-                backend-error-code: backend-error-code;
-                set-enabled(on) => { root.set-enabled(on); }
-                set-autostart(on) => { root.set-autostart(on); }
-                set-theme(mode) => { root.set-theme(mode); }
-                retry-backend => { root.retry-backend(); }
+            if page == Page.settings: Enter {
+                SettingsPage {
+                    host-name: host-name;
+                    fingerprint: fingerprint;
+                    port: port;
+                    addresses: addresses;
+                    enabled: enabled;
+                    autostart: autostart;
+                    theme-choice: theme-choice;
+                    backend-listening: backend-listening;
+                    backend-error-code: backend-error-code;
+                    set-enabled(on) => { root.set-enabled(on); }
+                    set-autostart(on) => { root.set-autostart(on); }
+                    set-theme(mode) => { root.set-theme(mode); }
+                    retry-backend => { root.retry-backend(); }
+                }
             }
 
             Snackbar {

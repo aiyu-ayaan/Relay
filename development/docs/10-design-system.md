@@ -75,6 +75,9 @@ only, never ad-hoc tweens (Worth rule). Shared elements go through `:core:design
 | Pairing success | Fingerprint chips stagger in, 30 ms apart |
 | Incoming call (desktop toast) | Slides up 24 px and fades in over 200 ms; ring pulse on the avatar |
 | Predictive back | Worth / Clavis `PredictiveBackContainer` |
+| Desktop page switch | `Enter` (`components.slint`): fade over `Motion.medium` while rising 12 px and settling from 98% scale over `Motion.long`, emphasized decelerate; the flip is set by a one-frame `Timer` because a change made in `init` is not animated |
+| Desktop alerts panel, call banner | Fade in and scale from 94% out of the toolbar edge, same specs |
+| Desktop Ringing dialog | Same as ConfirmDialog: scrim fade, card rises 16 px |
 
 **Reduced motion**: Android `ANIMATOR_DURATION_SCALE == 0` and the desktop OS "reduce animations" setting turn
 shape morphs and pulses into plain fades.

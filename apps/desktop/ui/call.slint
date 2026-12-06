@@ -24,6 +24,16 @@ export component CallBanner inherits Rectangle {
     in property <bool> bt-ready;
     callback cmd(string);
     callback continue-here();
+    transform-origin: { x: self.width / 2, y: 0 };
+    // Enter: fade in and drop into place from the toolbar (just a fade with reduced motion).
+    property <bool> entered: false;
+    // Set one frame after creation: a change made in init happens before the first frame, so it would not animate.
+    Timer { interval: 16ms; running: !entered; triggered => { entered = true; } }
+    opacity: entered ? 1 : 0;
+    transform-scale: entered || Motion.reduced ? 1 : 0.94;
+    animate opacity { duration: Motion.medium; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.emphasized-decelerate; }
+
 
     property <bool> ringing: state == "ringing";
     border-radius: Shape.extra-large;
