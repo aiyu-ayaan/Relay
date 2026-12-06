@@ -16,6 +16,7 @@ import com.aiyu.relay.core.model.LinkState
 import com.aiyu.relay.core.model.PairError
 import com.aiyu.relay.core.model.PairSecret
 import com.aiyu.relay.core.model.PairTarget
+import com.aiyu.relay.core.model.RefuseReason
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +42,12 @@ sealed interface PairResult {
     /** [phoneFingerprint] is what the computer shows; [computerFingerprint] is in its Settings. */
     data class Paired(val name: String, val phoneFingerprint: String, val computerFingerprint: String) : PairResult
     data class Failed(val error: PairError) : PairResult
+}
+
+sealed interface ProbeResult {
+    data class Found(val target: PairTarget) : ProbeResult
+    data object Unreachable : ProbeResult
+    data object LocalNetworkDenied : ProbeResult
 }
 
 /**
@@ -89,17 +96,23 @@ class LinkManager @Inject constructor(
      * when mDNS cannot see it. The answer is unauthenticated; the code is mixed into
      * the keys, so a forged key cannot pair (doc 06 §2).
      */
-    suspend fun probe(addr: String, port: Int): PairTarget? = withContext(Dispatchers.IO) {
-        if (!plausibleHost(addr)) return@withContext null
-        runCatching {
-            relayHttp.newBuilder().readTimeout(5, java.util.concurrent.TimeUnit.SECONDS).build().newCall(Request.Builder().url("https://${hostPort(addr, port)}/info").build()).execute().use { r ->
+    suspend fun probe(addr: String, port: Int): ProbeResult = withContext(Dispatchers.IO) {
+        if (!plausibleHost(addr)) return@withContext ProbeResult.Unreachable
+        try {
+            val found = relayHttp.newBuilder().readTimeout(5, java.util.concurrent.TimeUnit.SECONDS).build().newCall(Request.Builder().url("https://${hostPort(addr, port)}/info").build()).execute().use { r ->
                 val o = WireJson.parseToJsonElement(r.body!!.string().take(4096)).jsonObject
                 val id = o.str("id")?.takeIf { it.isNotBlank() && it.length <= 64 } ?: return@use null
                 val k = o.str("k")?.takeIf { B64.decode(it)?.size == 32 } ?: return@use null
                 if (o.str("v") != PROTOCOL_VERSION.toString()) return@use null
                 PairTarget(id, cleanName(o.str("n")), k, listOf(addr), port)
             }
-        }.getOrNull()
+            if (found != null) ProbeResult.Found(found) else ProbeResult.Unreachable
+        } catch (t: Throwable) {
+            // *verify* (S7): LAN probe fails without ACCESS_LOCAL_NETWORK on Android 17 (loopback stays allowed).
+            val denied = isLocalNetworkPermissionError(t) ||
+                (Build.VERSION.SDK_INT >= LOCAL_NETWORK_API && !context.hasLocalNetworkPermission() && !isLoopbackAddress(addr))
+            if (denied) ProbeResult.LocalNetworkDenied else ProbeResult.Unreachable
+        }
     }
 
     @Synchronized
@@ -141,6 +154,14 @@ class LinkManager @Inject constructor(
         links[id]?.retry()
     }
 
+    /** Re-check `ACCESS_LOCAL_NETWORK` after a permission prompt; restarts discovery and blocked links (*verify*, S7). */
+    fun onLocalNetworkPermissionChanged() {
+        discovery.refreshPermission()
+        if (context.hasLocalNetworkPermission()) {
+            links.values.filter { it.state.value == LinkState.Refused(RefuseReason.LocalNetwork) }.forEach(DeviceLink::retry)
+        }
+    }
+
     /** Forget a computer: tell it, if it is online, then drop the link and the pinned key. */
     fun forget(id: String) {
         links.remove(id)?.unpair()
@@ -154,7 +175,7 @@ class LinkManager @Inject constructor(
         val identity = vault.ready().identity
         val result = CompletableDeferred<PairResult>()
         lateinit var link: DeviceLink
-        link = DeviceLink(target, identity, deviceName, appVersion, scope, handlers, secret) { ev ->
+        link = DeviceLink(target, identity, deviceName, appVersion, scope, handlers, secret, { context.hasLocalNetworkPermission() }) { ev ->
             when (ev) {
                 is LinkEvent.Welcome -> scope.launch {
                     val c = Computer(target.id, target.name, target.pk, listOf(ev.addr) + (target.addrs - ev.addr), target.port, lastSeen = now())
@@ -187,7 +208,7 @@ class LinkManager @Inject constructor(
         if (!_running.value || links.containsKey(c.id)) return
         scope.launch {
             val identity = vault.ready().identity
-            val link = DeviceLink(PairTarget(c.id, c.name, c.pk, c.addrs, c.port), identity, deviceName, appVersion, scope, handlers) { ev ->
+            val link = DeviceLink(PairTarget(c.id, c.name, c.pk, c.addrs, c.port), identity, deviceName, appVersion, scope, handlers, hasLocalNetworkPermission = { context.hasLocalNetworkPermission() }) { ev ->
                 when (ev) {
                     is LinkEvent.Welcome -> vault.update { d ->
                         d.copy(computers = d.computers.map { if (it.id == c.id) it.copy(addrs = listOf(ev.addr) + (it.addrs - ev.addr), lastSeen = now()) else it })

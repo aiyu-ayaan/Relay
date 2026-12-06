@@ -1,6 +1,9 @@
 package com.aiyu.relay.feature.pairing
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,8 +33,10 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +76,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.relay.core.data.CODE_LENGTH
 import com.aiyu.relay.core.data.PairOffer
@@ -78,6 +84,8 @@ import com.aiyu.relay.core.data.normaliseCode
 import com.aiyu.relay.core.designsystem.component.ShapeIcon
 import com.aiyu.relay.core.designsystem.theme.Dimens
 import com.aiyu.relay.core.designsystem.theme.LocalStatusColors
+import com.aiyu.relay.core.link.ACCESS_LOCAL_NETWORK_PERMISSION
+import com.aiyu.relay.core.link.LOCAL_NETWORK_API
 import com.aiyu.relay.core.model.PairError
 import com.aiyu.relay.core.model.PairTarget
 import com.aiyu.relay.core.strings.R as S
@@ -89,11 +97,26 @@ import com.aiyu.relay.core.strings.R as S
 @Composable
 fun PairingRoute(offer: PairOffer?, onClose: (paired: Boolean) -> Unit, vm: PairingViewModel = hiltViewModel()) {
     LaunchedEffect(offer) { offer?.let(vm::pair) }
+    LifecycleResumeEffect(Unit) {
+        vm.onLocalNetworkPermissionResult()
+        onPauseOrDispose {}
+    }
     val nearby by vm.nearby.collectAsStateWithLifecycle()
+    val localNetworkPermitted by vm.localNetworkPermitted.collectAsStateWithLifecycle()
+    val askLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        vm.onLocalNetworkPermissionResult()
+    }
     BackHandler { if (!vm.back()) onClose(vm.step is Step.Done) }
     AnimatedContent(vm.step, transitionSpec = { fadeIn() togetherWith fadeOut() }, contentKey = { it::class }, label = "pairing") { s ->
         when (s) {
-            Step.Add -> AddScreen(nearby, onBack = { onClose(false) }, onScan = { vm.go(Step.Scan) }, onCode = { vm.go(Step.Code(it)) })
+            Step.Add -> AddScreen(
+                nearby = nearby,
+                localNetworkPermitted = localNetworkPermitted,
+                onAllowLocalNetwork = { askLocalNetwork.launch(ACCESS_LOCAL_NETWORK_PERMISSION) },
+                onBack = { onClose(false) },
+                onScan = { vm.go(Step.Scan) },
+                onCode = { vm.go(Step.Code(it)) },
+            )
             Step.Scan -> ScanScreen(onBack = { vm.back() }, onCode = { vm.go(Step.Code(null)) }, onFound = vm::pair)
             is Step.Code -> CodeScreen(s.target, nearby, onBack = { vm.back() }, onPair = vm::pairWithCode)
             is Step.Working -> Working(s.name)
@@ -105,26 +128,45 @@ fun PairingRoute(offer: PairOffer?, onClose: (paired: Boolean) -> Unit, vm: Pair
                 positive = true,
                 action = stringResource(S.string.action_done),
             ) { onClose(true) }
-            is Step.Failed -> Result(
-                icon = Icons.Rounded.LinkOff,
-                title = stringResource(S.string.pair_failed),
-                body = when (s.error) {
-                    PairError.WrongCode -> stringResource(S.string.pair_failed_code)
-                    PairError.NotPairing -> stringResource(S.string.pair_failed_not_pairing, s.name)
-                    PairError.Unreachable -> stringResource(S.string.pair_failed_unreachable)
-                    PairError.Version -> stringResource(S.string.pair_failed_version)
-                    PairError.Paused -> stringResource(S.string.pair_failed_paused)
-                },
-                fingerprint = null,
-                positive = false,
-                action = stringResource(S.string.action_try_again),
-            ) { vm.back() }
+            is Step.Failed -> {
+                val canAskLocalNetwork = s.error == PairError.LocalNetworkDenied && Build.VERSION.SDK_INT >= LOCAL_NETWORK_API
+                Result(
+                    icon = if (s.error == PairError.LocalNetworkDenied) Icons.Rounded.WifiOff else Icons.Rounded.LinkOff,
+                    title = stringResource(S.string.pair_failed),
+                    body = when (s.error) {
+                        PairError.WrongCode -> stringResource(S.string.pair_failed_code)
+                        PairError.NotPairing -> stringResource(S.string.pair_failed_not_pairing, s.name)
+                        PairError.Unreachable -> stringResource(S.string.pair_failed_unreachable)
+                        PairError.Version -> stringResource(S.string.pair_failed_version)
+                        PairError.Paused -> stringResource(S.string.pair_failed_paused)
+                        PairError.LocalNetworkDenied -> stringResource(S.string.pair_failed_local_network)
+                    },
+                    fingerprint = null,
+                    positive = false,
+                    action = stringResource(if (canAskLocalNetwork) S.string.action_allow_local_network else S.string.action_try_again),
+                    secondaryAction = if (canAskLocalNetwork) stringResource(S.string.action_try_again) else null,
+                    onSecondaryAction = if (canAskLocalNetwork) ({ vm.back() }) else null,
+                ) {
+                    if (canAskLocalNetwork) {
+                        askLocalNetwork.launch(ACCESS_LOCAL_NETWORK_PERMISSION)
+                    } else {
+                        vm.back()
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun AddScreen(nearby: List<PairTarget>, onBack: () -> Unit, onScan: () -> Unit, onCode: (PairTarget?) -> Unit) {
+private fun AddScreen(
+    nearby: List<PairTarget>,
+    localNetworkPermitted: Boolean,
+    onAllowLocalNetwork: () -> Unit,
+    onBack: () -> Unit,
+    onScan: () -> Unit,
+    onCode: (PairTarget?) -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
@@ -147,15 +189,50 @@ private fun AddScreen(nearby: List<PairTarget>, onBack: () -> Unit, onScan: () -
             Option(Icons.Rounded.Keyboard, cs.tertiaryContainer, cs.onTertiaryContainer, stringResource(S.string.pair_enter), stringResource(S.string.pair_enter_detail), big = false) { onCode(null) }
             Row(Modifier.padding(top = Dimens.lg, start = Dimens.xs), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(S.string.pair_nearby), style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
-                LoadingIndicator(Modifier.size(Dimens.xxl))
+                if (localNetworkPermitted) LoadingIndicator(Modifier.size(Dimens.xxl))
             }
-            if (nearby.isEmpty()) {
+            if (!localNetworkPermitted) {
+                // *verify* (S7): Android 17 fix-it card when ACCESS_LOCAL_NETWORK is denied; typed-address pairing still works.
+                LocalNetworkFixItRow(onAllow = onAllowLocalNetwork)
+            } else if (nearby.isEmpty()) {
                 Text(stringResource(S.string.pair_nearby_empty), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(start = Dimens.xs))
-            }
-            nearby.forEach { t ->
-                Option(Icons.Rounded.Computer, cs.secondaryContainer, cs.onSecondaryContainer, t.name, t.addrs.first(), big = false) { onCode(t) }
+            } else {
+                nearby.forEach { t ->
+                    Option(Icons.Rounded.Computer, cs.secondaryContainer, cs.onSecondaryContainer, t.name, t.addrs.first(), big = false) { onCode(t) }
+                }
             }
             Spacer(Modifier.height(Dimens.xl))
+        }
+    }
+}
+
+@Composable
+private fun LocalNetworkFixItRow(onAllow: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = cs.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.padding(Dimens.lg),
+            verticalArrangement = Arrangement.spacedBy(Dimens.md),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.lg)) {
+                ShapeIcon(
+                    Icons.Rounded.WifiOff,
+                    size = Dimens.iconContainer - Dimens.sm,
+                    container = cs.tertiaryContainer,
+                    tint = cs.onTertiaryContainer,
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.xxs)) {
+                    Text(stringResource(S.string.pair_local_network_title), style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text(stringResource(S.string.pair_local_network_body), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                }
+            }
+            FilledTonalButton(onClick = onAllow, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(S.string.pair_local_network_allow))
+            }
         }
     }
 }
@@ -262,7 +339,17 @@ private fun Working(name: String) {
 }
 
 @Composable
-private fun Result(icon: ImageVector, title: String, body: String, fingerprint: String?, positive: Boolean, action: String, onAction: () -> Unit) {
+private fun Result(
+    icon: ImageVector,
+    title: String,
+    body: String,
+    fingerprint: String?,
+    positive: Boolean,
+    action: String,
+    secondaryAction: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
+    onAction: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
     val status = LocalStatusColors.current
     Box(Modifier.fillMaxSize().navigationBarsPadding()) {
@@ -291,8 +378,19 @@ private fun Result(icon: ImageVector, title: String, body: String, fingerprint: 
                 }
             }
         }
-        Button(onClick = onAction, modifier = Modifier.align(Alignment.BottomCenter).padding(Dimens.screen).fillMaxWidth().height(56.dp)) {
-            Text(action, style = MaterialTheme.typography.titleMedium)
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(Dimens.screen).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Dimens.sm),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (secondaryAction != null && onSecondaryAction != null) {
+                TextButton(onClick = onSecondaryAction) {
+                    Text(secondaryAction, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            Button(onClick = onAction, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                Text(action, style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }

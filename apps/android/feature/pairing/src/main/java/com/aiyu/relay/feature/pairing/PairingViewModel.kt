@@ -11,6 +11,7 @@ import com.aiyu.relay.core.data.CODE_LENGTH
 import com.aiyu.relay.core.link.Discovery
 import com.aiyu.relay.core.link.LinkManager
 import com.aiyu.relay.core.link.PairResult
+import com.aiyu.relay.core.link.ProbeResult
 import com.aiyu.relay.core.model.PairError
 import com.aiyu.relay.core.model.PairSecret
 import com.aiyu.relay.core.model.PairTarget
@@ -42,6 +43,9 @@ class PairingViewModel @Inject constructor(private val links: LinkManager, priva
         found.values.filter { it.id !in known }.sortedBy { it.name.lowercase() }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Whether NSD/local network discovery is permitted (*verify*, S7). */
+    val localNetworkPermitted: StateFlow<Boolean> = discovery.permitted
+
     val defaultPort get() = links.defaultPort
 
     init {
@@ -51,6 +55,8 @@ class PairingViewModel @Inject constructor(private val links: LinkManager, priva
     override fun onCleared() {
         discovery.release()
     }
+
+    fun onLocalNetworkPermissionResult() = links.onLocalNetworkPermissionChanged()
 
     fun go(s: Step) {
         step = s
@@ -73,10 +79,25 @@ class PairingViewModel @Inject constructor(private val links: LinkManager, priva
         val back = Step.Code(target)
         step = Step.Working(target?.name ?: address)
         viewModelScope.launch {
-            val t = target ?: parseAddress(address)?.let { (h, p) -> links.probe(h, p) }
-            if (t == null) {
-                step = Step.Failed(PairError.Unreachable, address, back)
-                return@launch
+            val t = if (target != null) {
+                target
+            } else {
+                val parsed = parseAddress(address)
+                if (parsed == null) {
+                    step = Step.Failed(PairError.Unreachable, address, back)
+                    return@launch
+                }
+                when (val probed = links.probe(parsed.first, parsed.second)) {
+                    is ProbeResult.Found -> probed.target
+                    ProbeResult.LocalNetworkDenied -> {
+                        step = Step.Failed(PairError.LocalNetworkDenied, address, back)
+                        return@launch
+                    }
+                    ProbeResult.Unreachable -> {
+                        step = Step.Failed(PairError.Unreachable, address, back)
+                        return@launch
+                    }
+                }
             }
             run(t, PairSecret.Code(norm), back)
         }

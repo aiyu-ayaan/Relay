@@ -43,4 +43,6 @@ class DevicesViewModel @Inject constructor(
     fun forget(id: String) = links.forget(id)
 
     fun reconnect(id: String) = links.reconnect(id)
+
+    fun onLocalNetworkPermissionResult() = links.onLocalNetworkPermissionChanged()
 }

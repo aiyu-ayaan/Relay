@@ -17,10 +17,12 @@
     <string name="state_offline">Offline</string>
     <string name="state_paused">Paused</string>
     <string name="state_refused">Not trusted</string>
+    <string name="state_local_network">No permission</string>
     <string name="state_seen_now">Seen just now</string>
     <string name="state_paused_detail">Relay is turned off on this computer</string>
     <string name="state_forgotten_detail">This computer no longer trusts this phone. Pair it again.</string>
     <string name="state_version_detail">Update Relay on both devices to connect</string>
+    <string name="state_local_network_detail">Allow local network access so Relay can reach this computer on Wi-Fi</string>
     <string name="state_connecting_detail">Looking for it on your network</string>
     <string name="os_wifi">%1$s · Wi-Fi</string>
 
@@ -52,6 +54,9 @@
     <string name="pair_enter_detail">Type the 12 characters under the QR code</string>
     <string name="pair_nearby">On this network</string>
     <string name="pair_nearby_empty">Searching for computers running Relay…</string>
+    <string name="pair_local_network_title">Allow local network access</string>
+    <string name="pair_local_network_body">Needed to find computers on your Wi-Fi. You can still pair by typing an address.</string>
+    <string name="pair_local_network_allow">Allow</string>
     <string name="pair_code_title">Enter code</string>
     <string name="pair_code_label">Pairing code</string>
     <string name="pair_code_hint">Shown on your computer under the QR code</string>
@@ -74,6 +79,8 @@
     <string name="pair_failed_unreachable">Can\'t reach the computer. Make sure both devices are on the same network.</string>
     <string name="pair_failed_version">Update Relay on both devices, then try again.</string>
     <string name="pair_failed_paused">Relay is turned off on that computer.</string>
+    <string name="pair_failed_local_network">Local network access is turned off for Relay. Allow it to connect to computers on your Wi-Fi.</string>
+    <string name="action_allow_local_network">Allow local network</string>
 
     <!-- Onboarding -->
     <string name="onboarding_title">Your phone and computer, as one</string>
@@ -81,6 +88,8 @@
     <string name="onboarding_point_calls">Take calls on your computer</string>
     <string name="onboarding_point_files">Send files and your clipboard both ways</string>
     <string name="onboarding_point_private">End-to-end encrypted, paired by you</string>
+    <string name="onboarding_permissions_reason">Next, Android asks for notifications and local network access so Relay can find and stay connected to your computer on Wi-Fi.</string>
+    <string name="onboarding_notifications_reason">Next, Android asks for notifications so Relay can stay connected in the background.</string>
     <string name="onboarding_start">Get started</string>
 
     <!-- Settings -->

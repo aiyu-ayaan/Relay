@@ -1,6 +1,7 @@
 package com.aiyu.relay.feature.onboarding
 
 import android.Manifest
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.SyncAlt
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,18 +33,30 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
 import com.aiyu.relay.core.designsystem.component.ShapeIcon
 import com.aiyu.relay.core.designsystem.component.relayMark
 import com.aiyu.relay.core.designsystem.theme.Dimens
+import com.aiyu.relay.core.link.ACCESS_LOCAL_NETWORK_PERMISSION
+import com.aiyu.relay.core.link.LOCAL_NETWORK_API
 import com.aiyu.relay.core.strings.R as S
 
-/** First run: what Relay does, then the notification permission for the always-on service (doc 08 §3). */
+/**
+ * First run: what Relay does, then runtime permissions for the always-on service (doc 08 §3).
+ * *verify* (S7): requests `ACCESS_LOCAL_NETWORK` on Android 17 (API 37+) alongside `POST_NOTIFICATIONS`.
+ */
 @Composable
 fun OnboardingScreen(onDone: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onDone() }
+    val permissions = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        // *verify* (S7): Android 17 (API 37) gates local network discovery and LAN sockets behind ACCESS_LOCAL_NETWORK.
+        if (Build.VERSION.SDK_INT >= LOCAL_NETWORK_API) {
+            add(ACCESS_LOCAL_NETWORK_PERMISSION)
+        }
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onDone() }
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Column(
             Modifier.align(Alignment.TopCenter).widthIn(max = Dimens.maxContent).verticalScroll(rememberScrollState()).padding(Dimens.xl).padding(bottom = 96.dp),
@@ -62,9 +74,21 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 Point(Icons.Rounded.SyncAlt, stringResource(S.string.onboarding_point_files), cs.secondaryContainer, cs.onSecondaryContainer)
                 Point(Icons.Rounded.Lock, stringResource(S.string.onboarding_point_private), cs.primaryContainer, cs.onPrimaryContainer)
             }
+            if (permissions.isNotEmpty()) {
+                Spacer(Modifier.height(Dimens.lg))
+                Text(
+                    stringResource(
+                        if (Build.VERSION.SDK_INT >= LOCAL_NETWORK_API) S.string.onboarding_permissions_reason
+                        else S.string.onboarding_notifications_reason,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
         Button(
-            onClick = { ask.launch(Manifest.permission.POST_NOTIFICATIONS) },
+            onClick = { if (permissions.isEmpty()) onDone() else ask.launch(permissions.toTypedArray()) },
             modifier = Modifier.align(Alignment.BottomCenter).padding(Dimens.screen).fillMaxWidth().height(56.dp),
         ) { Text(stringResource(S.string.onboarding_start), style = MaterialTheme.typography.titleMedium) }
     }

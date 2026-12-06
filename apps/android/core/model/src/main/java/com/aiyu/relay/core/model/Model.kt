@@ -26,12 +26,12 @@ sealed interface LinkState {
     data class Refused(val reason: RefuseReason) : LinkState
 }
 
-enum class RefuseReason { Forgotten, Version }
+enum class RefuseReason { Forgotten, Version, LocalNetwork }
 
 data class ComputerView(val computer: Computer, val state: LinkState)
 
 /** Why pairing failed; the UI words each one. */
-enum class PairError { WrongCode, NotPairing, Unreachable, Version, Paused }
+enum class PairError { WrongCode, NotPairing, Unreachable, Version, Paused, LocalNetworkDenied }
 
 /** What a phone needs to reach a computer it is about to pair with. */
 data class PairTarget(val id: String, val name: String, val pk: String, val addrs: List<String>, val port: Int)

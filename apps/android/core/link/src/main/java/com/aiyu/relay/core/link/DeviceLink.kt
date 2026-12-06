@@ -52,6 +52,7 @@ internal class DeviceLink(
     private val scope: CoroutineScope,
     private val handlers: Collection<FeatureHandler>,
     private var pairing: PairSecret? = null,
+    private val hasLocalNetworkPermission: () -> Boolean = { true },
     private val onEvent: (LinkEvent) -> Unit,
 ) : FeatureLink {
     @Volatile var target: PairTarget = target
@@ -98,14 +99,26 @@ internal class DeviceLink(
         var backoff = 1_000L
         while (!stopped) {
             var reachedAny = false
+            var permissionDenied = false
             for (addr in target.addrs.distinct()) {
                 if (stopped) return
                 when (attempt(addr)) {
                     Attempt.Final -> return
                     Attempt.WasOnline -> { backoff = 1_000L; reachedAny = true }
                     Attempt.Reached -> reachedAny = true
+                    Attempt.LocalNetworkDenied -> permissionDenied = true
                     Attempt.Unreachable -> {}
                 }
+            }
+            if (!reachedAny && permissionDenied) {
+                // *verify* (S7): stop reconnecting when LAN access is blocked by ACCESS_LOCAL_NETWORK denial.
+                if (pairing != null) {
+                    onEvent(LinkEvent.PairFailed(PairError.LocalNetworkDenied))
+                } else {
+                    _state.value = LinkState.Refused(RefuseReason.LocalNetwork)
+                }
+                stopped = true
+                return
             }
             if (pairing != null) {
                 // A pairing attempt is one shot: report and stop.
@@ -118,7 +131,7 @@ internal class DeviceLink(
         }
     }
 
-    private enum class Attempt { Unreachable, Reached, WasOnline, Final }
+    private enum class Attempt { Unreachable, Reached, WasOnline, LocalNetworkDenied, Final }
 
     /** One connection to one address; returns when it closes. */
     private suspend fun attempt(addr: String): Attempt {
@@ -230,7 +243,18 @@ internal class DeviceLink(
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = finish()
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = finish()
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                // *verify* (S7): Android 17 rejects LAN connects without ACCESS_LOCAL_NETWORK (SecurityException / EACCES / EPERM).
+                val denied = !accepted && !online && (
+                    isLocalNetworkPermissionError(t) ||
+                        (Build.VERSION.SDK_INT >= LOCAL_NETWORK_API && !hasLocalNetworkPermission() && !isLoopbackAddress(addr))
+                    )
+                if (denied) {
+                    done.complete(Attempt.LocalNetworkDenied)
+                    return
+                }
+                finish()
+            }
 
             private fun finish() {
                 // Accepted but never online while pairing: the computer could not open our hello, so the secret was wrong.

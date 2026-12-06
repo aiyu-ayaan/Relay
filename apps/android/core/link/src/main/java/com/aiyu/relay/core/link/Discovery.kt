@@ -26,18 +26,48 @@ import javax.inject.Singleton
  */
 @Singleton
 class Discovery @Inject constructor(@ApplicationContext context: Context) {
-    private val nsd = context.getSystemService(NsdManager::class.java)
-    private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
+    private val appContext = context.applicationContext
+    private val nsd = appContext.getSystemService(NsdManager::class.java)
+    private val wifi = appContext.getSystemService(WifiManager::class.java)
     private var lock: WifiManager.MulticastLock? = null
     private val resolver = Executors.newSingleThreadExecutor()
     private val _found = MutableStateFlow<Map<String, PairTarget>>(emptyMap())
     val found: StateFlow<Map<String, PairTarget>> = _found.asStateFlow()
+    /**
+     * Whether local network discovery is permitted on this OS level.
+     * *verify* (S7): Android 17 (API 37) gates NSD behind `ACCESS_LOCAL_NETWORK`.
+     */
+    private val _permitted = MutableStateFlow(appContext.hasLocalNetworkPermission())
+    val permitted: StateFlow<Boolean> = _permitted.asStateFlow()
     private var listener: NsdManager.DiscoveryListener? = null
     private var holders = 0
 
     @Synchronized
     fun acquire() {
-        if (holders++ > 0) return
+        holders++
+        refreshLocked()
+    }
+
+    /** Re-check `ACCESS_LOCAL_NETWORK` (e.g. after the user taps Allow) and start/stop NSD accordingly. */
+    @Synchronized
+    fun refreshPermission() {
+        refreshLocked()
+    }
+
+    @Synchronized
+    fun release() {
+        if (holders == 0 || --holders > 0) return
+        stopLocked()
+    }
+
+    private fun refreshLocked() {
+        val allowed = appContext.hasLocalNetworkPermission()
+        _permitted.value = allowed
+        if (!allowed) {
+            stopLocked()
+            return
+        }
+        if (holders == 0 || listener != null) return
         lock = wifi?.createMulticastLock("relay")?.apply { setReferenceCounted(false); acquire() }
         val l = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) {}
@@ -50,15 +80,21 @@ class Discovery @Inject constructor(@ApplicationContext context: Context) {
             }
         }
         listener = l
-        runCatching { nsd.discoverServices(SERVICE, NsdManager.PROTOCOL_DNS_SD, l) }
+        try {
+            nsd.discoverServices(SERVICE, NsdManager.PROTOCOL_DNS_SD, l)
+        } catch (_: SecurityException) {
+            // *verify* (S7): catch SecurityException if ACCESS_LOCAL_NETWORK was revoked concurrently.
+            _permitted.value = false
+            stopLocked()
+        } catch (_: Throwable) {
+            stopLocked()
+        }
     }
 
-    @Synchronized
-    fun release() {
-        if (holders == 0 || --holders > 0) return
+    private fun stopLocked() {
         listener?.let { runCatching { nsd.stopServiceDiscovery(it) } }
         listener = null
-        lock?.release()
+        runCatching { lock?.release() }
         lock = null
         _found.value = emptyMap()
     }
@@ -67,26 +103,28 @@ class Discovery @Inject constructor(@ApplicationContext context: Context) {
     @Suppress("DEPRECATION")
     private fun resolve(info: NsdServiceInfo) = resolver.execute {
         val done = CountDownLatch(1)
-        nsd.resolveService(
-            info,
-            object : NsdManager.ResolveListener {
-                override fun onResolveFailed(i: NsdServiceInfo, errorCode: Int) = done.countDown()
-                override fun onServiceResolved(i: NsdServiceInfo) {
-                    val attr = i.attributes.mapValues { (_, v) -> v?.decodeToString().orEmpty() }
-                    val id = attr["id"].orEmpty()
-                    val pk = attr["k"].orEmpty()
-                    val addrs = (if (Build.VERSION.SDK_INT >= 34) i.hostAddresses.mapNotNull { it.hostAddress } else listOfNotNull(i.host?.hostAddress))
-                        .filter { plausibleHost(it) && '%' !in it }
-                    if (id.isNotEmpty() && B64.decode(pk)?.size == 32 && addrs.isNotEmpty()) {
-                        val t = PairTarget(id, cleanName(attr["n"]?.ifEmpty { null } ?: i.serviceName), pk, addrs.sortedBy { ':' in it }, i.port)
-                        _found.update { it + (id to t) }
+        val started = runCatching {
+            nsd.resolveService(
+                info,
+                object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(i: NsdServiceInfo, errorCode: Int) = done.countDown()
+                    override fun onServiceResolved(i: NsdServiceInfo) {
+                        val attr = i.attributes.mapValues { (_, v) -> v?.decodeToString().orEmpty() }
+                        val id = attr["id"].orEmpty()
+                        val pk = attr["k"].orEmpty()
+                        val addrs = (if (Build.VERSION.SDK_INT >= 34) i.hostAddresses.mapNotNull { it.hostAddress } else listOfNotNull(i.host?.hostAddress))
+                            .filter { plausibleHost(it) && '%' !in it }
+                        if (id.isNotEmpty() && B64.decode(pk)?.size == 32 && addrs.isNotEmpty()) {
+                            val t = PairTarget(id, cleanName(attr["n"]?.ifEmpty { null } ?: i.serviceName), pk, addrs.sortedBy { ':' in it }, i.port)
+                            _found.update { it + (id to t) }
+                        }
+                        done.countDown()
                     }
-                    done.countDown()
-                }
-            },
-        )
+                },
+            )
+        }.isSuccess
         // One resolve at a time: concurrent resolves fail on several OEM builds.
-        done.await(5, TimeUnit.SECONDS)
+        if (started) done.await(5, TimeUnit.SECONDS)
     }
 
     private companion object {

@@ -1,6 +1,9 @@
 package com.aiyu.relay.feature.devices
 
+import android.os.Build
 import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +64,8 @@ import com.aiyu.relay.core.designsystem.component.ShapeIcon
 import com.aiyu.relay.core.designsystem.component.StatusPill
 import com.aiyu.relay.core.designsystem.component.relayMark
 import com.aiyu.relay.core.designsystem.theme.Dimens
+import com.aiyu.relay.core.link.ACCESS_LOCAL_NETWORK_PERMISSION
+import com.aiyu.relay.core.link.LOCAL_NETWORK_API
 import com.aiyu.relay.core.model.ComputerView
 import com.aiyu.relay.core.model.LinkState
 import com.aiyu.relay.core.model.RefuseReason
@@ -107,11 +112,22 @@ fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, vm: DevicesViewMode
         }
     }
 
+    val askLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        vm.onLocalNetworkPermissionResult()
+    }
     list.firstOrNull { it.computer.id == open }?.let { c ->
-        DetailSheet(c, vm.computerFingerprint(c), phoneKey, onDismiss = { open = null }, onReconnect = { vm.reconnect(c.computer.id) }, onForget = {
-            vm.forget(c.computer.id)
-            open = null
-        })
+        DetailSheet(
+            c,
+            vm.computerFingerprint(c),
+            phoneKey,
+            onDismiss = { open = null },
+            onReconnect = { vm.reconnect(c.computer.id) },
+            onAllowLocalNetwork = { askLocalNetwork.launch(ACCESS_LOCAL_NETWORK_PERMISSION) },
+            onForget = {
+                vm.forget(c.computer.id)
+                open = null
+            },
+        )
     }
 }
 
@@ -175,6 +191,7 @@ private fun stateWord(s: LinkState, serviceOn: Boolean): String = stringResource
         s is LinkState.Online -> S.string.state_connected
         s == LinkState.Connecting -> S.string.state_connecting
         s == LinkState.Paused -> S.string.state_paused
+        s is LinkState.Refused && s.reason == RefuseReason.LocalNetwork -> S.string.state_local_network
         s is LinkState.Refused -> S.string.state_refused
         else -> S.string.state_offline
     },
@@ -184,7 +201,13 @@ private fun stateWord(s: LinkState, serviceOn: Boolean): String = stringResource
 private fun detail(c: ComputerView, serviceOn: Boolean): String = when (val s = c.state) {
     is LinkState.Online -> stringResource(S.string.os_wifi, prettyOs(s.os))
     LinkState.Paused -> stringResource(S.string.state_paused_detail)
-    is LinkState.Refused -> stringResource(if (s.reason == RefuseReason.Version) S.string.state_version_detail else S.string.state_forgotten_detail)
+    is LinkState.Refused -> stringResource(
+        when (s.reason) {
+            RefuseReason.Version -> S.string.state_version_detail
+            RefuseReason.LocalNetwork -> S.string.state_local_network_detail
+            RefuseReason.Forgotten -> S.string.state_forgotten_detail
+        },
+    )
     LinkState.Connecting -> stringResource(S.string.state_connecting_detail)
     LinkState.Offline -> lastSeen(c.computer.lastSeen).takeIf { serviceOn || c.computer.lastSeen > 0 } ?: ""
 }
@@ -226,10 +249,19 @@ private fun Empty(modifier: Modifier, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun DetailSheet(c: ComputerView, computerKey: String, phoneKey: String, onDismiss: () -> Unit, onReconnect: () -> Unit, onForget: () -> Unit) {
+private fun DetailSheet(
+    c: ComputerView,
+    computerKey: String,
+    phoneKey: String,
+    onDismiss: () -> Unit,
+    onReconnect: () -> Unit,
+    onAllowLocalNetwork: () -> Unit,
+    onForget: () -> Unit,
+) {
     var confirm by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
     val ctx = LocalContext.current
+    val needsLocalNetwork = c.state == LinkState.Refused(RefuseReason.LocalNetwork) && Build.VERSION.SDK_INT >= LOCAL_NETWORK_API
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = Dimens.xl).padding(bottom = Dimens.xl), verticalArrangement = Arrangement.spacedBy(Dimens.md)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.lg)) {
@@ -250,7 +282,11 @@ private fun DetailSheet(c: ComputerView, computerKey: String, phoneKey: String, 
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.sm), modifier = Modifier.padding(top = Dimens.sm)) {
-                if (c.state !is LinkState.Online) FilledTonalButton(onClick = onReconnect) { Text(stringResource(S.string.device_reconnect)) }
+                if (needsLocalNetwork) {
+                    FilledTonalButton(onClick = onAllowLocalNetwork) { Text(stringResource(S.string.action_allow_local_network)) }
+                } else if (c.state !is LinkState.Online) {
+                    FilledTonalButton(onClick = onReconnect) { Text(stringResource(S.string.device_reconnect)) }
+                }
                 OutlinedButton(onClick = { confirm = true }) { Text(stringResource(S.string.device_forget), color = cs.error) }
             }
         }
