@@ -32,7 +32,7 @@ Android modules: `:app`, `:core:{strings,designsystem,model,native,data,link}`,
 `:feature:{devices,pairing,onboarding,settings,battery}`. Root Gradle task `checkStringsOnlyInCoreStrings` fails
 the build if any module other than `:core:strings` has `strings.xml`/`plurals.xml`.
 
-## Verified on headless Linux desktop + Android 17 emulator (`emulator-5554`, `e52207d`)
+## Verified on Linux desktop + Android 17 emulator (`emulator-5554`, `e52207d`)
 
 - **Automated checks**: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` (0
   warnings), `cargo test --workspace` (30 passed), `cargo build -p relay-desktop --bin relay`, and Android
@@ -60,16 +60,15 @@ the build if any module other than `:core:strings` has `strings.xml`/`plurals.xm
   400–700 on desktop; Bold 700 / SemiBold 600 on Android), 1.5x font scale without computer-name truncation, and
   TalkBack `content-desc` labels verified via `uiautomator`.
 
-## How to test (no access to the owner's screen needed)
+## How to test
 
 ```bash
-# Desktop, dev profile, headless in Xvfb :99 (never touches the owner's display)
-S=/tmp/<scratch>; Xvfb :99 -screen 0 1280x800x24 &
-DISPLAY=:99 SLINT_BACKEND=winit-software RELAY_PROFILE=dev RELAY_NO_KEYCHAIN=1 RELAY_DATA_DIR=$S/data \
-  RELAY_THEME=light XDG_RUNTIME_DIR=$S/rt ./target/debug/relay &
-# Move the window to 0,0 with xdotool; click with mousedown, sleep 0.1, mouseup; grab with
-ffmpeg -f x11grab -video_size 1040x700 -i :99+0,0 -frames:v 1 out.png
-# Rail "+" (pair) is at about (48,104).
+# Desktop, dev profile, on the real session display (port 9438, data in ~/.local/share/relay-dev)
+RELAY_PROFILE=dev RUST_LOG=info ./target/debug/relay &
+# Find the window and grab it (X11):
+W=$(xdotool search --name '^Relay$' | tail -1); eval $(xdotool getwindowgeometry --shell $W)
+ffmpeg -f x11grab -video_size ${WIDTH}x${HEIGHT} -i $DISPLAY+$X,$Y -frames:v 1 out.png
+# The first click on an unfocused window only focuses it; click again.
 
 # Android: build, install, adb reverse 9438, launch
 cd apps/android && node scripts/dev.mjs

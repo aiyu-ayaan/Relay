@@ -37,8 +37,8 @@ cd apps/android && ./gradlew testDebugUnitTest
 ```
 
 Desktop environment overrides: `RELAY_PORT`, `RELAY_DATA_DIR`, `RELAY_NO_KEYCHAIN=1` (key kept in the data dir,
-for tests and CI), `RELAY_THEME=light|dark`. UI screenshots without touching the real desktop: run under `Xvfb`
-with `SLINT_BACKEND=winit-software`.
+for tests and CI), `RELAY_THEME=light|dark`. Test the desktop app on the real session display (`pnpm dev:desktop`),
+not a virtual one: tray, keychain, notifications and window manager behaviour only show up there.
 
 Emulator testing (as Switchboard): `adb reverse tcp:9438 tcp:9438`, then pair with the QR address replaced by
 `127.0.0.1`. Calls cannot be tested on an emulator: they need a real phone and Bluetooth.
