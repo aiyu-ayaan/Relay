@@ -1,0 +1,255 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 720" width="1160" height="720" role="img" aria-labelledby="nav-title nav-desc">
+  <title id="nav-title">Relay App Surfaces, Navigation and Entry Points</title>
+  <desc id="nav-desc">Navigation graph and UI surfaces for Relay Android (Jetpack Compose Material 3 Expressive) and Relay Desktop (Slint AppWindow and SystemTrayIcon).</desc>
+  <defs>
+    <style>
+      .title { font: 700 21px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; fill: #1D1B20; }
+      .subtitle { font: 400 13px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; fill: #494550; }
+      .section-label { font: 700 11px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: 0.8px; fill: #542CA1; text-transform: uppercase; }
+      .node-title { font: 700 13.5px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; fill: #1D1B20; }
+      .node-title-inv { font: 700 13.5px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; fill: #FFFFFF; }
+      .node-route { font: 500 11px 'JetBrains Mono', 'Fira Code', ui-monospace, monospace; fill: #542CA1; }
+      .node-route-inv { font: 500 11px 'JetBrains Mono', 'Fira Code', ui-monospace, monospace; fill: #EADDFF; }
+      .sheet-title { font: 700 12.5px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; fill: #802918; }
+      .sheet-sub { font: 400 11px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; fill: #9F402C; }
+      .entry-title { font: 700 11.5px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; fill: #00210C; }
+      .entry-sub { font: 400 10.5px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; fill: #1B6D3A; }
+      .badge-text { font: 700 10px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; fill: #FFFFFF; letter-spacing: 0.5px; }
+      .edge-label { font: 500 11px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; fill: #494550; }
+      .legend-text { font: 500 11px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; fill: #1D1B20; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#6C47BA"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7A7582"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9F402C"/>
+    </marker>
+  </defs>
+
+  <!-- Outer Card -->
+  <rect x="1" y="1" width="1158" height="718" rx="20" fill="#FEF7FF" stroke="#CBC4D2" stroke-width="1.5"/>
+
+  <!-- Header: Baton Icon + Title -->
+  <g transform="translate(28, 24) scale(0.140625)">
+    <rect width="256" height="256" rx="71" fill="#EADDFF"/>
+    <g transform="translate(128 128) scale(0.72) translate(-128 -128)" color="#6C47BA">
+      <g transform="translate(128 126) scale(1.2) translate(-126 -113)">
+        <g transform="translate(-2 14)">
+          <g fill="none" stroke="currentColor" stroke-width="28" stroke-linecap="round">
+            <path d="M56 176 A88 88 0 0 1 144 88"/>
+            <path d="M200 80 A88 88 0 0 1 112 168"/>
+          </g>
+          <circle cx="174" cy="42" r="20" fill="currentColor"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <text x="76" y="40" class="title">Relay — App Surfaces &amp; Navigation</text>
+  <text x="76" y="58" class="subtitle">Android Compose (Material 3 Expressive) · Desktop Slint &amp; System Tray</text>
+
+  <!-- Legend -->
+  <g transform="translate(626, 22)">
+    <rect x="0" y="0" width="506" height="44" rx="12" fill="#F2ECF4" stroke="#CBC4D2" stroke-width="1"/>
+    <rect x="12" y="13" width="16" height="16" rx="4" fill="#EADDFF" stroke="#6C47BA" stroke-width="1.5"/>
+    <text x="34" y="25" class="legend-text">Primary</text>
+
+    <rect x="94" y="13" width="16" height="16" rx="4" fill="#FFFFFF" stroke="#7A7582" stroke-width="1.5"/>
+    <text x="116" y="25" class="legend-text">Sub / Planned</text>
+
+    <rect x="212" y="13" width="16" height="16" rx="4" fill="#FFDAD3" stroke="#9F402C" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <text x="234" y="25" class="legend-text">Sheet / Dialog</text>
+
+    <rect x="334" y="13" width="16" height="16" rx="4" fill="#A6F5BA" stroke="#1B6D3A" stroke-width="1.5"/>
+    <text x="356" y="25" class="legend-text">System entry</text>
+  </g>
+
+  <!-- LEFT PANEL: ANDROID -->
+  <g transform="translate(28, 84)">
+    <rect x="0" y="0" width="558" height="492" rx="20" fill="#F2ECF4" stroke="#6C47BA" stroke-width="1.5"/>
+    <text x="20" y="28" class="section-label">Android · Compose NavHost (apps/android)</text>
+
+    <!-- System Entry Pills -->
+    <g transform="translate(20, 42)">
+      <rect x="0" y="0" width="162" height="46" rx="12" fill="#A6F5BA" stroke="#1B6D3A" stroke-width="1.2"/>
+      <text x="12" y="20" class="entry-title">RelayTile</text>
+      <text x="12" y="36" class="entry-sub">QS toggle + long-press</text>
+    </g>
+    <g transform="translate(198, 42)">
+      <rect x="0" y="0" width="162" height="46" rx="12" fill="#A6F5BA" stroke="#1B6D3A" stroke-width="1.2"/>
+      <text x="12" y="20" class="entry-title">BootReceiver</text>
+      <text x="12" y="36" class="entry-sub">Boot &amp; app update FGS</text>
+    </g>
+    <g transform="translate(376, 42)">
+      <rect x="0" y="0" width="162" height="46" rx="12" fill="#A6F5BA" stroke="#1B6D3A" stroke-width="1.2"/>
+      <text x="12" y="20" class="entry-title">relay://pair</text>
+      <text x="12" y="36" class="entry-sub">Debug deep link URI</text>
+    </g>
+
+    <!-- Row 1: Onboarding -> Your devices -->
+    <g transform="translate(20, 114)">
+      <rect x="0" y="0" width="234" height="92" rx="16" fill="#EADDFF" stroke="#6C47BA" stroke-width="1.5"/>
+      <text x="14" y="26" class="node-title">Onboarding</text>
+      <text x="14" y="45" class="node-route">onboarding · OnboardingScreen</text>
+      <text x="14" y="63" class="edge-label">POST_NOTIFICATIONS +</text>
+      <text x="14" y="79" class="edge-label">ACCESS_LOCAL_NETWORK (37+)</text>
+    </g>
+
+    <path d="M 254 160 L 296 160" fill="none" stroke="#6C47BA" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <text x="275" y="150" text-anchor="middle" class="edge-label">done</text>
+
+    <g transform="translate(300, 114)">
+      <rect x="0" y="0" width="238" height="92" rx="16" fill="#6C47BA" stroke="#542CA1" stroke-width="2"/>
+      <text x="14" y="26" class="node-title-inv">Your devices</text>
+      <rect x="168" y="11" width="56" height="19" rx="9.5" fill="#9F402C"/>
+      <text x="196" y="24" text-anchor="middle" class="badge-text">START</text>
+      <text x="14" y="46" class="node-route-inv">devices · DevicesScreen</text>
+      <text x="14" y="64" class="node-route-inv">Device cards, status pills,</text>
+      <text x="14" y="80" class="node-route-inv">Ping FlowRow, ExtendedFAB</text>
+    </g>
+
+    <!-- Entry arrows down into Devices / Pairing -->
+    <path d="M 101 88 L 101 101 L 419 101 L 419 110" fill="none" stroke="#6C47BA" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+    <path d="M 457 88 L 457 110" fill="none" stroke="#6C47BA" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+
+    <!-- Row 2: Add a computer + DetailSheet -->
+    <g transform="translate(20, 242)">
+      <rect x="0" y="0" width="234" height="122" rx="16" fill="#FFFFFF" stroke="#6C47BA" stroke-width="1.5"/>
+      <text x="14" y="26" class="node-title">Add a computer</text>
+      <text x="14" y="45" class="node-route">pair · PairingRoute</text>
+      <text x="14" y="65" class="edge-label">• Found list (mDNS) + fix-it card</text>
+      <text x="14" y="83" class="edge-label">• ScanScreen (CameraX + ML Kit)</text>
+      <text x="14" y="101" class="edge-label">• Enter code (GroupedCode)</text>
+    </g>
+
+    <!-- Devices -> PairingRoute -->
+    <path d="M 300 184 L 274 184 L 274 282 L 258 282" fill="none" stroke="#6C47BA" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text x="278" y="226" class="edge-label">+ FAB</text>
+
+    <g transform="translate(300, 242)">
+      <rect x="0" y="0" width="238" height="90" rx="14" fill="#FFDAD3" stroke="#9F402C" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="14" y="26" class="sheet-title">DetailSheet</text>
+      <text x="14" y="44" class="sheet-sub">ModalBottomSheet (tap card)</text>
+      <text x="14" y="62" class="sheet-sub">Key fingerprints · Battery status</text>
+      <text x="14" y="78" class="sheet-sub">Ping RTT · Forget device</text>
+    </g>
+
+    <!-- Devices -> DetailSheet -->
+    <path d="M 419 206 L 419 238" fill="none" stroke="#9F402C" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-amber)"/>
+    <text x="427" y="226" class="edge-label">tap card</text>
+
+    <!-- Row 3: Planned + Settings -->
+    <g transform="translate(20, 386)">
+      <rect x="0" y="0" width="234" height="84" rx="16" fill="#FFFFFF" stroke="#7A7582" stroke-width="1.3" stroke-dasharray="4 3"/>
+      <text x="14" y="25" class="node-title">Planned Surfaces (M3–M6)</text>
+      <text x="14" y="45" class="edge-label">• Files &amp; Share target (M3)</text>
+      <text x="14" y="61" class="edge-label">• Media remote (M4)</text>
+      <text x="14" y="77" class="edge-label">• Call handoff &amp; Commands (M5–M6)</text>
+    </g>
+
+    <g transform="translate(300, 386)">
+      <rect x="0" y="0" width="238" height="84" rx="16" fill="#FFFFFF" stroke="#6C47BA" stroke-width="1.5"/>
+      <text x="14" y="25" class="node-title">Settings</text>
+      <text x="14" y="44" class="node-route">settings · SettingsScreen</text>
+      <text x="14" y="62" class="edge-label">Dynamic colour · App version</text>
+      <text x="14" y="78" class="edge-label">Background &amp; permissions</text>
+    </g>
+
+    <!-- Devices -> Settings (down right side) -->
+    <path d="M 538 160 L 548 160 L 548 428 L 542 428" fill="none" stroke="#6C47BA" stroke-width="1.5" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- RIGHT PANEL: DESKTOP -->
+  <g transform="translate(606, 84)">
+    <rect x="0" y="0" width="526" height="492" rx="20" fill="#F2ECF4" stroke="#6C47BA" stroke-width="1.5"/>
+    <text x="20" y="28" class="section-label">Desktop · Slint AppWindow &amp; Tray (apps/desktop)</text>
+
+    <!-- System Entry Pills -->
+    <g transform="translate(20, 42)">
+      <rect x="0" y="0" width="168" height="46" rx="12" fill="#A6F5BA" stroke="#1B6D3A" stroke-width="1.2"/>
+      <text x="12" y="20" class="entry-title">SystemTrayIcon</text>
+      <text x="12" y="36" class="entry-sub">Toggle, Ping, Open, Quit</text>
+    </g>
+    <g transform="translate(200, 42)">
+      <rect x="0" y="0" width="150" height="46" rx="12" fill="#A6F5BA" stroke="#1B6D3A" stroke-width="1.2"/>
+      <text x="12" y="20" class="entry-title">--hidden launch</text>
+      <text x="12" y="36" class="entry-sub">XDG autostart entry</text>
+    </g>
+    <g transform="translate(362, 42)">
+      <rect x="0" y="0" width="144" height="46" rx="12" fill="#A6F5BA" stroke="#1B6D3A" stroke-width="1.2"/>
+      <text x="12" y="20" class="entry-title">Single instance</text>
+      <text x="12" y="36" class="entry-sub">Focuses live window</text>
+    </g>
+
+    <!-- Navigation Rail Container -->
+    <g transform="translate(20, 114)">
+      <rect x="0" y="0" width="486" height="250" rx="18" fill="#FFFFFF" stroke="#6C47BA" stroke-width="1.5"/>
+      <text x="16" y="24" class="section-label">Navigation Rail (Collapses &lt; 900px)</text>
+
+      <!-- Active Pages -->
+      <g transform="translate(16, 40)">
+        <rect x="0" y="0" width="224" height="106" rx="14" fill="#6C47BA" stroke="#542CA1" stroke-width="1.5"/>
+        <text x="14" y="25" class="node-title-inv">Devices</text>
+        <rect x="156" y="10" width="54" height="19" rx="9.5" fill="#9F402C"/>
+        <text x="183" y="23" text-anchor="middle" class="badge-text">START</text>
+        <text x="14" y="45" class="node-route-inv">Page.devices · DevicesPage</text>
+        <text x="14" y="64" class="node-route-inv">DeviceCards + battery chip,</text>
+        <text x="14" y="80" class="node-route-inv">Ping / Forget, Paused banner,</text>
+        <text x="14" y="96" class="node-route-inv">Pair a phone button (+)</text>
+      </g>
+
+      <g transform="translate(16, 158)">
+        <rect x="0" y="0" width="224" height="76" rx="14" fill="#EADDFF" stroke="#6C47BA" stroke-width="1.5"/>
+        <text x="14" y="24" class="node-title">Settings (Bottom Rail)</text>
+        <text x="14" y="42" class="node-route">Page.settings · SettingsPage</text>
+        <text x="14" y="60" class="edge-label">Autostart · System/Light/Dark · Key</text>
+      </g>
+
+      <!-- Planned Pages -->
+      <g transform="translate(254, 40)">
+        <rect x="0" y="0" width="216" height="194" rx="14" fill="#F2ECF4" stroke="#7A7582" stroke-width="1.3" stroke-dasharray="4 3"/>
+        <text x="14" y="24" class="node-title">Planned Rail Pages</text>
+        <text x="14" y="42" class="node-route">SoonPage placeholders</text>
+        <text x="14" y="68" class="edge-label">• Phone (M5 Calls &amp; dialer)</text>
+        <text x="14" y="92" class="edge-label">• Notifications (M3 mirror)</text>
+        <text x="14" y="116" class="edge-label">• Files (M3 transfer history)</text>
+        <text x="14" y="140" class="edge-label">• Media (M4 MPRIS / GSMTC)</text>
+        <text x="14" y="172" class="edge-label">Live today: Ping &amp; low-battery</text>
+        <text x="14" y="186" class="edge-label">D-Bus alerts + Snackbars</text>
+      </g>
+    </g>
+
+    <!-- Entry arrow into Rail -->
+    <path d="M 104 88 L 104 110" fill="none" stroke="#6C47BA" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+
+    <!-- Modal Dialogs Row -->
+    <g transform="translate(20, 392)">
+      <rect x="0" y="0" width="234" height="78" rx="14" fill="#FFDAD3" stroke="#9F402C" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="14" y="24" class="sheet-title">PairingDialog</text>
+      <text x="14" y="43" class="sheet-sub">QR code + 12-char pairing code</text>
+      <text x="14" y="61" class="sheet-sub">5-min countdown · 5-attempt gate</text>
+    </g>
+
+    <g transform="translate(272, 392)">
+      <rect x="0" y="0" width="234" height="78" rx="14" fill="#FFDAD3" stroke="#9F402C" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="14" y="24" class="sheet-title">ConfirmDialog</text>
+      <text x="14" y="43" class="sheet-sub">Semantic error Forget prompt</text>
+      <text x="14" y="61" class="sheet-sub">Revokes peer trust &amp; clears key</text>
+    </g>
+
+    <!-- Arrows from Devices to Dialogs (routed cleanly through gutter between Devices/Settings and Planned Pages) -->
+    <path d="M 260 248 L 267 248 L 267 377 L 137 377 L 137 388" fill="none" stroke="#9F402C" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-amber)"/>
+    <path d="M 267 377 L 389 377 L 389 388" fill="none" stroke="#9F402C" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-amber)"/>
+  </g>
+
+  <!-- FOOTER: SHARED DESIGN & UX CONTRACT -->
+  <g transform="translate(28, 594)">
+    <rect x="0" y="0" width="1104" height="102" rx="16" fill="#F2ECF4" stroke="#CBC4D2" stroke-width="1"/>
+    <text x="20" y="26" class="section-label">Shared Design &amp; UX Contract</text>
+    <text x="20" y="48" class="legend-text">• Single token source: design-system/gen.mjs generates scheme.json, Color.kt, and theme.slint from seed #7B4FD6 (tertiary #E5654B).</text>
+    <text x="20" y="68" class="legend-text">• Single string source: Android enforces :core:strings via checkStringsOnlyInCoreStrings; Desktop enforces @tr() across ui/*.slint.</text>
+    <text x="20" y="88" class="legend-text">• Accessibility &amp; scale: Icon + text status pills (never color alone), keyboard focus rings, and 1.5x font-scale resilience.</text>
+  </g>
+</svg>
