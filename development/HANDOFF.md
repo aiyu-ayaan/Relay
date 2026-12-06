@@ -103,7 +103,7 @@ desktop through the Quick Settings tile, and the desktop snack "Copied text from
 
 Password-manager hints are honoured: a copy whose owner offers `x-kde-passwordManagerHint` (X11, KeePassXC and
 KWallet) or `ExcludeClipboardContentFromMonitorProcessing` (Windows) stays on the computer. Verified on X11 with a
-test owner that offers the hint (hinted copies did not reach the phone, plain ones did; the same text re-owned
+test owner that offers the hint; still to verify with real KeePassXC (hinted copies did not reach the phone, plain ones did; the same text re-owned
 without the hint, as a clipboard manager does, is not sent; a secret copy landing while an earlier owner is still
 being asked is checked instead of the earlier one); Windows untested. Any other
 desktop app that writes the clipboard (a terminal status line did during testing) still reaches the phone.
@@ -144,6 +144,9 @@ Landed and emulator-verified (commits `62b461e`..`51df5ff`, not pushed):
 - Fixes found while testing: desktop switches losing their binding after the Paused banner's Turn on; a stale
   "Receiving" notification on the phone after a dropped link.
 
-Not re-checked after the media change: phone players on the desktop Media page (the phone-to-desktop path was not
-touched beyond a new `media.players` branch in `MediaHandler.onFrame`).
+Media checked both ways at once: the desktop Media page showed only the phone's YouTube player and the phone's
+remote only VLC; a desktop pause reached YouTube (it reports an inline feed preview as STOPPED, so the row went away).
+Hard rule 5 with a call (`adb emu gsm call`): VLC paused by the call, played and paused again from the phone, stayed
+paused after the call ended; without the phone's play it resumed. Remote and device card checked in dark mode at
+font scale 1.5.
 Open next: contacts sync (M4), M5 parts that need no hardware, GSMTC on Windows.
