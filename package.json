@@ -1,0 +1,20 @@
+{
+  "name": "relay",
+  "private": true,
+  "description": "Relay: phone and computer, one continuity layer. Root scripts for every app.",
+  "license": "GPL-3.0-or-later",
+  "packageManager": "pnpm@12.4.2",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "pnpm install && cargo fetch && pnpm tokens",
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:desktop": "pnpm --filter relay-desktop dev",
+    "dev:android": "pnpm --filter relay-android dev",
+    "build": "pnpm --filter \"./apps/*\" build",
+    "build:desktop": "pnpm --filter relay-desktop build",
+    "build:android": "pnpm --filter relay-android build",
+    "tokens": "pnpm --filter relay-design-system gen",
+    "test": "cargo test --workspace && pnpm --filter relay-android --if-present test",
+    "lint": "cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all --check"
+  }
+}

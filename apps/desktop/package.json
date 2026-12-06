@@ -1,0 +1,8 @@
+{
+  "name": "relay-desktop",
+  "private": true,
+  "scripts": {
+    "dev": "cargo run -p relay-desktop -- --dev",
+    "build": "cargo build -p relay-desktop --release"
+  }
+}

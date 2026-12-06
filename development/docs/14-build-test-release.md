@@ -9,15 +9,35 @@
 | Linux runtime deps | PipeWire ≥ 1.4 with WirePlumber, BlueZ 5, a Secret Service provider (GNOME Keyring or KWallet), a StatusNotifierItem host |
 | Windows | MSVC toolchain, Windows 10 22H2+ |
 
-## 2. Commands (once the code exists)
+## 2. Commands
+
+Node 22+ and pnpm drive every app from the root (`package.json`, `pnpm-workspace.yaml`); each app's
+`package.json` holds its own `dev` and `build`.
+
+```bash
+pnpm setup              # pnpm install, cargo fetch, regenerate tokens
+pnpm dev                # every app in dev mode at once (desktop on 9438, Android installed and launched)
+pnpm dev:desktop        # cargo run -p relay-desktop -- --dev  (port 9438, data in relay-dev/)
+pnpm dev:android        # build, install, adb reverse 9438, launch on the connected device or emulator
+pnpm build              # release builds of every app
+pnpm tokens             # design-system/gen.mjs: scheme.json, Color.kt, theme.slint
+pnpm test               # cargo test --workspace, then Android unit tests
+pnpm lint               # clippy -D warnings and rustfmt check
+```
+
+The underlying commands, for when pnpm is not wanted:
 
 ```bash
 cargo build -p relay-desktop                       # desktop app, binary target/debug/relay
-RELAY_PROFILE=dev cargo run -p relay-desktop       # dev profile (port 9438, separate data dir)
+cargo run -p relay-desktop -- --dev                # dev profile (or RELAY_PROFILE=dev)
 cargo test --workspace                             # core crypto vectors, protocol, store, transfer logic
 cd apps/android && ./gradlew :app:assembleDebug    # debug APK (dials 9438)
-cd apps/android && ./gradlew :core:testDebugUnitTest
+cd apps/android && ./gradlew testDebugUnitTest
 ```
+
+Desktop environment overrides: `RELAY_PORT`, `RELAY_DATA_DIR`, `RELAY_NO_KEYCHAIN=1` (key kept in the data dir,
+for tests and CI), `RELAY_THEME=light|dark`. UI screenshots without touching the real desktop: run under `Xvfb`
+with `SLINT_BACKEND=winit-software`.
 
 Emulator testing (as Switchboard): `adb reverse tcp:9438 tcp:9438`, then pair with the QR address replaced by
 `127.0.0.1`. Calls cannot be tested on an emulator: they need a real phone and Bluetooth.

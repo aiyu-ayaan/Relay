@@ -4396,6 +4396,7 @@ dependencies = [
  "slint-build",
  "tracing",
  "tracing-subscriber",
+ "zbus 5.19.0",
 ]
 
 [[package]]

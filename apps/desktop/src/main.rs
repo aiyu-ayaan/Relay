@@ -1,7 +1,8 @@
 //! Relay desktop: Slint window and tray on the main thread, the service on its
 //! own tokio thread, joined by `UiCommand` / `ServiceEvent` (hard rule 7).
 //!
-//! `relay --hidden` starts in the tray (autostart). Environment:
+//! `relay --hidden` starts in the tray (autostart); `--dev` equals
+//! `RELAY_PROFILE=dev`. Environment:
 //! `RELAY_PROFILE=dev` (port 9438, separate data dir), `RELAY_PORT`,
 //! `RELAY_DATA_DIR`, `RELAY_NO_KEYCHAIN=1`, `RELAY_THEME=light|dark`.
 
@@ -25,12 +26,24 @@ struct Profile {
 }
 
 fn profile() -> Profile {
-    let dev = std::env::var("RELAY_PROFILE").as_deref() == Ok("dev");
-    let port = std::env::var("RELAY_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(if dev { 9438 } else { 9437 });
+    let dev = std::env::var("RELAY_PROFILE").as_deref() == Ok("dev")
+        || std::env::args().any(|a| a == "--dev");
+    let port = std::env::var("RELAY_PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(if dev { 9438 } else { 9437 });
     let data_dir = std::env::var_os("RELAY_DATA_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join(if dev { "relay-dev" } else { "relay" }));
-    Profile { dev, port, data_dir }
+        .unwrap_or_else(|| {
+            dirs::data_dir()
+                .unwrap_or_else(|| PathBuf::from("."))
+                .join(if dev { "relay-dev" } else { "relay" })
+        });
+    Profile {
+        dev,
+        port,
+        data_dir,
+    }
 }
 
 fn host_name() -> String {
@@ -40,7 +53,12 @@ fn host_name() -> String {
 }
 
 fn main() {
-    tracing_subscriber::fmt().with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"))).with_writer(std::io::stderr).init();
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .with_writer(std::io::stderr)
+        .init();
     let hidden = std::env::args().any(|a| a == "--hidden");
     let p = profile();
 
@@ -63,7 +81,12 @@ fn main() {
     let weak = window.as_weak();
     let tray_weak = tray.as_weak();
     let cmd = relay_service::spawn(
-        Config { port: p.port, data_dir: p.data_dir.clone(), use_keychain: std::env::var("RELAY_NO_KEYCHAIN").is_err(), host_name: host_name() },
+        Config {
+            port: p.port,
+            data_dir: p.data_dir.clone(),
+            use_keychain: std::env::var("RELAY_NO_KEYCHAIN").is_err(),
+            host_name: host_name(),
+        },
         move |ev| {
             let (w, t) = (weak.clone(), tray_weak.clone());
             let _ = slint::invoke_from_event_loop(move || {
@@ -90,7 +113,12 @@ fn main() {
         let (c, w) = (cmd.clone(), window.as_weak());
         window.on_forget(move |id| {
             if let Some(w) = w.upgrade() {
-                let name = w.get_devices().iter().find(|d| d.id == id).map(|d| d.name).unwrap_or_default();
+                let name = w
+                    .get_devices()
+                    .iter()
+                    .find(|d| d.id == id)
+                    .map(|d| d.name)
+                    .unwrap_or_default();
                 w.invoke_snack("forgot".into(), name, 0);
             }
             let _ = c.send(UiCommand::Forget(id.to_string()));
@@ -126,13 +154,42 @@ fn main() {
         }
     });
 
-    if !hidden {
+    // Without a StatusNotifierItem host (stock GNOME) there is no tray to come back
+    // from, so the window is the app: closing it quits, and --hidden is ignored.
+    let has_tray = tray_host_available();
+    if !has_tray {
+        tracing::warn!("no system tray host; closing the window quits Relay");
+        window.window().on_close_requested(|| {
+            let _ = slint::quit_event_loop();
+            slint::CloseRequestResponse::HideWindow
+        });
+    }
+    if !hidden || !has_tray {
         window.show().expect("show window");
     }
     // Closing the window hides it; the tray keeps Relay running until Quit.
     slint::run_event_loop_until_quit().expect("event loop");
     drop(cmd);
     std::thread::sleep(Duration::from_millis(50));
+}
+
+#[cfg(target_os = "linux")]
+fn tray_host_available() -> bool {
+    zbus::block_on(async {
+        let c = zbus::Connection::session().await?;
+        let name = zbus::names::BusName::try_from("org.kde.StatusNotifierWatcher")?;
+        zbus::fdo::DBusProxy::new(&c)
+            .await?
+            .name_has_owner(name)
+            .await
+            .map_err(zbus::Error::from)
+    })
+    .unwrap_or(false)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn tray_host_available() -> bool {
+    true
 }
 
 fn show(w: &slint::Weak<AppWindow>) {
@@ -145,8 +202,14 @@ fn show(w: &slint::Weak<AppWindow>) {
 fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent) {
     match ev {
         ServiceEvent::Ready { port } => w.set_port(port as i32),
-        ServiceEvent::State { snapshot: s, battery } => {
-            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+        ServiceEvent::State {
+            snapshot: s,
+            battery,
+        } => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
             let rows: Vec<DeviceRow> = s
                 .devices
                 .iter()
@@ -173,7 +236,14 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent) {
             w.set_fingerprint(s.fingerprint.clone().into());
             w.set_port(s.port as i32);
             w.set_enabled(s.enabled);
-            w.set_addresses(s.addresses.iter().map(|a| a.to_string()).collect::<Vec<_>>().join(", ").into());
+            w.set_addresses(
+                s.addresses
+                    .iter()
+                    .map(|a| a.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+                    .into(),
+            );
             match &s.pairing {
                 Some(p) => {
                     if w.get_pairing_code() != p.code.as_str() {
@@ -194,7 +264,13 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent) {
             tray.set_toggle_checked(s.enabled);
             tray.set_connected(s.enabled && !online.is_empty());
             tray.set_online_count(online.len() as i32);
-            tray.set_phone_name(online.first().map(|d| d.name.clone()).unwrap_or_default().into());
+            tray.set_phone_name(
+                online
+                    .first()
+                    .map(|d| d.name.clone())
+                    .unwrap_or_default()
+                    .into(),
+            );
             let b = online.first().and_then(|d| battery.get(&d.id));
             tray.set_has_battery(b.is_some());
             tray.set_battery(b.map_or(0, |b| b.level as i32));
@@ -204,8 +280,12 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent) {
             w.set_paired_fingerprint(fingerprint.into());
             w.set_pairing_open(true);
         }
-        ServiceEvent::PairFailed { name, failures } => w.invoke_snack("pair_failed".into(), name.into(), failures as i32),
-        ServiceEvent::LowBattery { name, level } => w.invoke_snack("low_battery".into(), name.into(), level as i32),
+        ServiceEvent::PairFailed { name, failures } => {
+            w.invoke_snack("pair_failed".into(), name.into(), failures as i32)
+        }
+        ServiceEvent::LowBattery { name, level } => {
+            w.invoke_snack("low_battery".into(), name.into(), level as i32)
+        }
         ServiceEvent::Fatal { code, detail } => {
             tracing::error!("{code}: {detail}");
             let _ = w.show();

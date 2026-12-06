@@ -75,11 +75,11 @@ Android, idle desktop near zero CPU. UI must look deliberate, tested on the emul
 - `development/` is for AI agents: docs in `development/docs/`, tasks in `development/TODO.md`.
 - Track work on the "Aiyu Dev Board" (GitHub project #4) under `[tracking] Relay MVP`, once the repository exists.
 
-## Commands (once code exists, see `14-build-test-release.md`)
+## Commands (see `14-build-test-release.md`)
 
 ```bash
-cargo build -p relay-desktop
-RELAY_PROFILE=dev cargo run -p relay-desktop
-cargo test --workspace
-cd apps/android && ./gradlew :app:assembleDebug
+pnpm setup         # install everything once
+pnpm dev           # desktop and Android together; pnpm dev:desktop / pnpm dev:android for one
+pnpm test          # cargo test --workspace, then Android unit tests
+pnpm lint          # clippy -D warnings, rustfmt check
 ```

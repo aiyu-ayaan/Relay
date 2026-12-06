@@ -5,7 +5,9 @@ use qrcode::{Color, EcLevel, QrCode};
 /// SVG path commands (one rectangle per horizontal run of dark modules) and
 /// the side length in modules. Empty path if the URI cannot be encoded.
 pub fn path(uri: &str) -> (String, usize) {
-    let Ok(code) = QrCode::with_error_correction_level(uri.as_bytes(), EcLevel::M) else { return (String::new(), 1) };
+    let Ok(code) = QrCode::with_error_correction_level(uri.as_bytes(), EcLevel::M) else {
+        return (String::new(), 1);
+    };
     let n = code.width();
     let colors = code.to_colors();
     let mut out = String::with_capacity(n * n * 4);

@@ -26,6 +26,8 @@ Decision record: D1 in [`12-decisions.md`](12-decisions.md).
 - **Autostart**: Linux writes `~/.config/autostart/relay.desktop` with `Exec=relay --hidden` (dev profile:
   `relay-dev.desktop`); Windows adds a `HKCU\...\Run` entry with `--hidden`. Toggle in Settings, on by default.
 - `--hidden` starts in the tray with no window. Closing the window hides to the tray. **Quit** is in the tray menu.
+- No tray host (stock GNOME without the AppIndicator extension: nobody owns `org.kde.StatusNotifierWatcher` on the
+  session bus): the window is the app. `--hidden` still shows it and closing it quits, so Relay never runs unseen.
 - Single instance: a second `relay` focuses the existing window and exits.
 - Sleep and wake: on logind `PrepareForSleep(false)` (Linux) or `WM_POWERBROADCAST` resume (Windows), re-announce
   mDNS and tell connected phones to reconnect now.
