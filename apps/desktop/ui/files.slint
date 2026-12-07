@@ -13,7 +13,7 @@ export struct TransferRow {
     done: string,
     size: string,
     progress: float,
-    // 0 moving, 1 done, 2 failed or cancelled
+    // 0 moving, 1 done, 2 failed, 3 cancelled here, 4 cancelled on the phone, 5 declined by the phone
     state: int,
     path: string,
 }
@@ -67,6 +67,9 @@ component Row inherits Rectangle {
             Label { text: t.name; font-size: Type.body-large; font-weight: Type.medium; overflow: elide; }
             status := Label {
                 text: (t.state == 2 ? (t.incoming ? @tr("Not received") : @tr("Not sent"))
+                    : t.state == 3 ? @tr("Cancelled")
+                    : t.state == 4 ? @tr("Cancelled on the phone")
+                    : t.state == 5 ? @tr("Declined by the phone")
                     : t.state == 1 ? (t.incoming ? @tr("Received") : @tr("Sent"))
                     : t.incoming ? @tr("Receiving") : @tr("Sending")) + " · "
                     + (t.state == 0 ? @tr("{} of {}", t.done, t.size) : t.size);

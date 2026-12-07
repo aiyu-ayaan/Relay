@@ -284,10 +284,10 @@ fn share(list: &mut Vec<(TransferRow, u64)>, data: &Value) -> Effect {
                 }
                 "failed" => {
                     r.state = 2;
-                    if data["cancelled"] != true {
-                        return Effect::FileFailed;
-                    }
+                    return Effect::FileFailed;
                 }
+                "cancelled" => r.state = if data["by"] == "phone" { 4 } else { 3 },
+                "declined" => r.state = 5,
                 _ => {}
             }
         }

@@ -182,7 +182,7 @@ impl Share {
                 ctx.send(frame(CANCEL, &x, json!({})));
                 ctx.emit(
                     "share",
-                    json!({ "op": "failed", "xfer": xfer, "cancelled": true }),
+                    json!({ "op": "cancelled", "xfer": xfer, "by": "here" }),
                 );
             }
         }
@@ -197,7 +197,7 @@ impl Share {
                 ctx.send(frame(CANCEL, &x, json!({})));
                 ctx.emit(
                     "share",
-                    json!({ "op": "failed", "xfer": xfer, "cancelled": true }),
+                    json!({ "op": "cancelled", "xfer": xfer, "by": "here" }),
                 );
             }
         }
@@ -347,16 +347,20 @@ impl Share {
         }
     }
 
+    /// The phone finished (`sent`), declined or cancelled a transfer.
     fn ended(&self, ctx: &Ctx, x: Xfer, op: &str) {
         let out = lock(&self.outgoing).remove(&x);
         if let Some(o) = out {
             o.stop();
-            ctx.emit("share", json!({ "op": op, "xfer": hex(&x) }));
+            ctx.emit("share", json!({ "op": op, "xfer": hex(&x), "by": "phone" }));
         }
         let inc = lock(&self.incoming).remove(&(ctx.device_id.clone(), x));
         if let Some(i) = inc {
             let _ = std::fs::remove_file(&i.tmp);
-            ctx.emit("share", json!({ "op": "failed", "xfer": hex(&x) }));
+            ctx.emit(
+                "share",
+                json!({ "op": "cancelled", "xfer": hex(&x), "by": "phone" }),
+            );
         }
     }
 }
@@ -473,7 +477,8 @@ impl Feature for Share {
                 }
             }
             DONE => self.ended(ctx, x, "sent"),
-            DECLINE | CANCEL => self.ended(ctx, x, "failed"),
+            DECLINE => self.ended(ctx, x, "declined"),
+            CANCEL => self.ended(ctx, x, "cancelled"),
             _ => {}
         }
     }
@@ -696,6 +701,29 @@ mod tests {
         assert_eq!(got, data);
         s.handle(&p.ctx, &frame(DONE, &x, json!({})));
         assert_eq!(last_op(&mut p)["op"], "sent");
+        assert!(lock(&s.outgoing).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reports_a_phone_decline_or_cancel_as_such() {
+        let dir = tmpdir("ended");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.txt");
+        std::fs::write(&path, b"hi").unwrap();
+        let s = Share::new(dir.clone());
+        let mut p = peer();
+        s.connected(&p.ctx);
+        for (t, op) in [(DECLINE, "declined"), (CANCEL, "cancelled")] {
+            s.send_files("phone", vec![path.clone()]);
+            let x = unhex(p.out.try_recv().unwrap().b["xfer"].as_str().unwrap()).unwrap();
+            s.handle(&p.ctx, &frame(t, &x, json!({})));
+            let e = last_op(&mut p);
+            assert_eq!(
+                (e["op"].as_str(), e["by"].as_str()),
+                (Some(op), Some("phone"))
+            );
+        }
         assert!(lock(&s.outgoing).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
