@@ -283,7 +283,7 @@ fn main() {
     // At login Relay can start before the shell's tray host: wait for it, or the tray
     // icon fails and the hidden start turns into an open window.
     let has_tray = if hidden {
-        wait_for_tray_host(std::time::Duration::from_secs(20))
+        wait_for_tray_host(std::time::Duration::from_secs(10))
     } else {
         tray_host_available()
     };
@@ -673,7 +673,7 @@ fn main() {
     }
 
     // Without a StatusNotifierItem host (stock GNOME) there is no tray to come back
-    // from, so the window is the app: closing it quits, and --hidden is ignored.
+    // from: closing the window quits.
     if !has_tray {
         tracing::warn!("no system tray host; closing the window quits Relay");
         window.window().on_close_requested(|| {
@@ -681,7 +681,8 @@ fn main() {
             slint::CloseRequestResponse::HideWindow
         });
     }
-    if !hidden || !has_tray {
+    // A hidden start (login) stays headless even without a tray: launching Relay again opens the window.
+    if !hidden {
         window.show().expect("show window");
     }
     // Closing the window hides it; the tray keeps Relay running until Quit.
@@ -949,6 +950,19 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             } else {
                 w.invoke_snack("cmd_failed".into(), name, 0);
             }
+        }
+        ServiceEvent::Feature {
+            feature: "calls",
+            data,
+            ..
+        } if data["op"] == "handoff" => {
+            // The phone's "Continue on computer": open SCO here, as the call window's Continue here does.
+            std::thread::spawn(|| {
+                if let Err(e) = telephony::continue_here() {
+                    tracing::warn!("continue call here: {e}");
+                    let _ = slint::invoke_from_event_loop(call_window::set_failed);
+                }
+            });
         }
         ServiceEvent::Feature {
             feature: "lock",

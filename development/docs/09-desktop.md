@@ -27,12 +27,13 @@ Decision record: D1 in [`12-decisions.md`](12-decisions.md).
   `relay-dev.desktop` with `--dev --hidden`); Windows writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
   value `Relay` (`"<exe>" --hidden`, or `Relay (Dev)` with `"<exe>" --dev --hidden`). Toggle in Settings, on by default.
 - `--hidden` starts in the tray with no window. At login the shell's tray host can come up after Relay, so a hidden start
-  waits up to 20 s for `org.kde.StatusNotifierWatcher` before building the tray. Closing the window hides to the
+  waits up to 10 s for `org.kde.StatusNotifierWatcher` before building the tray. Closing the window hides to the
   tray. **Quit** is in the tray menu.
   Windows release builds set `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` so launching from
   Explorer or autostart does not open a console window.
 - No tray host (stock GNOME without the AppIndicator extension: nobody owns `org.kde.StatusNotifierWatcher` on the
-  session bus): the window is the app. `--hidden` still shows it and closing it quits, so Relay never runs unseen.
+  session bus): `--hidden` (login) still starts headless; launching Relay again opens the window (single instance).
+  Closing the window quits, since there is no tray to come back from.
 - Single instance: a second `relay` focuses the existing window and exits, never failing open. Unix acquires an atomic
   `File::try_lock()` on `$XDG_RUNTIME_DIR/relay.lock` (or `relay-dev.lock`) before removing any stale socket and binding
   `relay.sock` (`relay-dev.sock`), retrying the socket briefly on contention; Windows acquires a per-user local-only
