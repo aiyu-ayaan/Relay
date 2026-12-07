@@ -24,6 +24,10 @@
         <item quantity="one">%d app muted</item>
         <item quantity="other">%d apps muted</item>
     </plurals>
+    <plurals name="settings_permissions_more">
+        <item quantity="one">%d more</item>
+        <item quantity="other">%d more</item>
+    </plurals>
     <plurals name="about_followers">
         <item quantity="one">%1$d follower</item>
         <item quantity="other">%1$d followers</item>

@@ -171,14 +171,25 @@ fun SettingsScreen(
             }
 
             SettingsSection(stringResource(S.string.settings_permissions_title))
+            val missingTitles = perms.filter { !it.granted }.map { stringResource(it.titleRes) }
+            val permissionsSummary = formatMissingPermissionsSummary(
+                missingTitles = missingTitles,
+                allAllowed = stringResource(S.string.settings_permissions_summary_all),
+                oneMissing = { a -> stringResource(S.string.settings_permissions_summary_missing_one, a) },
+                twoMissing = { a, b -> stringResource(S.string.settings_permissions_summary_missing_two, a, b) },
+                manyMissing = { a, b, rest ->
+                    stringResource(
+                        S.string.settings_permissions_summary_missing_many,
+                        a,
+                        b,
+                        pluralStringResource(S.plurals.settings_permissions_more, rest, rest),
+                    )
+                },
+            )
             SettingsRow(
                 Icons.Rounded.VerifiedUser,
                 stringResource(S.string.settings_permissions_title),
-                if (perms.grantedCount == perms.totalCount) {
-                    stringResource(S.string.settings_permissions_summary_all)
-                } else {
-                    stringResource(S.string.settings_permissions_summary_partial, perms.grantedCount, perms.totalCount)
-                },
+                permissionsSummary,
                 first = true,
                 last = true,
                 modifier = Modifier.clickable(onClick = onPermissions),
@@ -204,6 +215,19 @@ fun SettingsScreen(
             Spacer(Modifier.height(Dimens.xl))
         }
     }
+}
+
+internal inline fun formatMissingPermissionsSummary(
+    missingTitles: List<String>,
+    allAllowed: String,
+    oneMissing: (String) -> String,
+    twoMissing: (String, String) -> String,
+    manyMissing: (String, String, Int) -> String,
+): String = when (missingTitles.size) {
+    0 -> allAllowed
+    1 -> oneMissing(missingTitles[0])
+    2 -> twoMissing(missingTitles[0], missingTitles[1])
+    else -> manyMissing(missingTitles[0], missingTitles[1], missingTitles.size - 2)
 }
 
 internal fun groupedRowShape(first: Boolean, last: Boolean): RoundedCornerShape {
