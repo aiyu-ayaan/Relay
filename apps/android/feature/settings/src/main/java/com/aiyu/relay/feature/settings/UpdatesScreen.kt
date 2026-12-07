@@ -52,6 +52,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.relay.core.data.UpdateChannel
 import com.aiyu.relay.core.designsystem.theme.Dimens
+import com.mikepenz.markdown.m3.Markdown
+import com.mikepenz.markdown.m3.markdownTypography
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.io.File
@@ -102,18 +104,16 @@ private fun rememberInstaller(): Installer {
 private fun UpdateProgress(progress: Float) =
     LinearWavyProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
 
-/**
- * Release notes as written on the release.
- * shortcut: Markdown shown as plain text (headings and list marks simplified); add a renderer if notes grow rich.
- */
+/** Release notes as written on the release: Markdown headings, lists, links and tables. */
 @Composable
 private fun ReleaseNotes(markdown: String, modifier: Modifier = Modifier) {
-    val text = remember(markdown) {
-        markdown.lines().joinToString("\n") { line ->
-            line.trimEnd().replace(Regex("^#+\\s*"), "").replace(Regex("^\\s*[-*]\\s+"), "• ")
-        }.trim()
-    }
-    Text(text, style = MaterialTheme.typography.bodyMedium, modifier = modifier.fillMaxWidth())
+    val type = MaterialTheme.typography
+    Markdown(
+        markdown,
+        modifier = modifier.fillMaxWidth(),
+        // Notes sit inside a page that already has a title: their headings stay below it.
+        typography = markdownTypography(h1 = type.titleLarge, h2 = type.titleMedium, h3 = type.titleSmall, h4 = type.titleSmall, h5 = type.labelLarge, h6 = type.labelLarge),
+    )
 }
 
 @Composable
