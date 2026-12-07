@@ -142,12 +142,12 @@ Two signals; either is enough:
    drops it, fall back to `TelephonyCallback` plus a `CallScreeningService` for the number (*verify*, S3).
 2. **Local call objects** on Linux: any `Call1` appearing on `org.pipewire.Telephony`.
 
-Behaviour (desktop Settings, Calls, **When a call starts**):
+Behaviour (desktop Settings, Calls, **Media during calls**: Pause, Lower, Nothing):
 
 | Option | Action |
 |---|---|
 | Pause media (default) | Pause every MPRIS player (Linux) or GSMTC session (Windows) whose status is `Playing`; remember their ids |
-| Lower volume | Set the default sink to 20 % and remember the old value |
+| Lower volume | Set each playing player's MPRIS `Volume` to 20 % of its own and remember the old value; a player that refuses or ignores the write (Chromium accepts and ignores it) is paused instead, its volume put back |
 | Do nothing | |
 
 The pause happens on ringing and on dialing. When the call ends (`idle`, or all `Call1` objects gone) Relay waits
@@ -157,9 +157,11 @@ browsers expose MPRIS and GSMTC sessions.
 
 The phone needs no counterpart: Android already pauses its own media for calls.
 
-**Landed (Linux, MPRIS):** pause on `ringing` or `offhook`, resume after 2 s on `idle` only the players Relay paused
-that are still `Paused` (`apps/desktop/src/mpris.rs`). Verified with VLC. The Settings choice and Windows GSMTC are
-still to do.
+**Landed (Linux, MPRIS):** pause or lower on `ringing` or `offhook`, undo after 2 s on `idle`: play only the players
+Relay paused that are still `Paused`, restore a volume only while it still reads what Relay set (read back uncached,
+polled up to 300 ms because VLC applies it asynchronously) (`apps/desktop/src/mpris.rs`). The Settings choice is the
+`call_media` meta key (doc 11). Verified with VLC and Chromium for all three choices, including a volume changed
+during the call (kept). Windows GSMTC is still to do.
 
 ## 6. Edge cases
 

@@ -242,6 +242,20 @@ impl Store {
         self.set_meta("calls_bt_auto", if on { b"1" } else { b"0" })
     }
 
+    /// What a call does to this computer's media (doc 07 §5): `"pause"` (default), `"lower"`, or `"none"`.
+    pub fn call_media(&self) -> Result<String> {
+        Ok(match self.meta("call_media")?.as_deref() {
+            Some(b"lower") => "lower",
+            Some(b"none") => "none",
+            _ => "pause",
+        }
+        .to_owned())
+    }
+
+    pub fn set_call_media(&self, mode: &str) -> Result<()> {
+        self.set_meta("call_media", mode.as_bytes())
+    }
+
     /// Saved theme preference: `"system"`, `"light"`, or `"dark"`.
     pub fn theme(&self) -> Result<Option<String>> {
         Ok(self.meta("theme")?.and_then(|b| String::from_utf8(b).ok()))

@@ -36,6 +36,8 @@ pub enum UiCommand {
     SetTheme(String),
     /// Connect the phone over Bluetooth hands-free automatically.
     SetCallsBtAuto(bool),
+    /// `"pause"`, `"lower"` or `"none"`: what a call does to this computer's media.
+    SetCallMedia(String),
     /// Network change: re-announce mDNS.
     Reannounce,
     /// System resumed from sleep: re-announce mDNS and probe live links.
@@ -77,6 +79,7 @@ pub enum ServiceEvent {
         autostart: bool,
         theme: String,
         calls_bt_auto: bool,
+        call_media: String,
     },
     Paired {
         name: String,
@@ -403,6 +406,7 @@ async fn run(
         .unwrap_or_else(|| "system".into());
 
     let mut calls_bt_auto = store.calls_bt_auto().unwrap_or(true);
+    let mut call_media = store.call_media().unwrap_or_else(|_| "pause".into());
 
     let (ev_tx, mut ev_rx) = unbounded_channel::<LinkEvent>();
     let mdns = if cfg.dev {
@@ -450,6 +454,7 @@ async fn run(
         autostart: autostart_on,
         theme: theme.clone(),
         calls_bt_auto,
+        call_media: call_media.clone(),
     });
     emit(ServiceEvent::State {
         snapshot: link.snapshot(),
@@ -509,6 +514,7 @@ async fn run(
                             autostart: autostart_on,
                             theme: theme.clone(),
                             calls_bt_auto,
+                            call_media: call_media.clone(),
                         });
                         res
                     }
@@ -524,6 +530,7 @@ async fn run(
                             autostart: autostart_on,
                             theme: theme.clone(),
                             calls_bt_auto,
+                            call_media: call_media.clone(),
                         });
                         res
                     }
@@ -534,6 +541,23 @@ async fn run(
                             autostart: autostart_on,
                             theme: theme.clone(),
                             calls_bt_auto,
+                            call_media: call_media.clone(),
+                        });
+                        res
+                    }
+                    UiCommand::SetCallMedia(mode) => {
+                        call_media = match mode.as_str() {
+                            "lower" => "lower",
+                            "none" => "none",
+                            _ => "pause",
+                        }
+                        .to_owned();
+                        let res = link.store.set_call_media(&call_media);
+                        emit(ServiceEvent::Settings {
+                            autostart: autostart_on,
+                            theme: theme.clone(),
+                            calls_bt_auto,
+                            call_media: call_media.clone(),
                         });
                         res
                     }

@@ -92,7 +92,8 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [x] App calls (WhatsApp etc.) ring in the desktop call window from call-style notifications; Answer / Decline / Hang up fire the notification's actions (`calls.state.app`). *verify* per app (S15)
 - [x] Call window: own always-on-top window in the top-right corner, no focus steal, main window no longer raised (X11-verified on GNOME; Wayland placement is the compositor's)
 - [x] Media pause on call (MPRIS): pause on ringing/offhook, resume only what Relay paused, 2 s after idle; verified with VLC
-- [ ] Media pause setting (pause, lower volume, nothing) and Windows GSMTC
+- [x] Media pause setting (pause, lower volume, nothing): Settings › Calls › Media during calls, `call_media` meta key; lower falls back to pause for players that ignore `Volume` (Chromium); verified with VLC and Chromium
+- [ ] Media pause on Windows (GSMTC)
 - [x] Phone page: live recent calls (`calls.recent`, call-log observer, no polling) and a dialer that rings on the phone (`calls.dial`, digits and leading `+` only); emulator-verified both ways
 - [ ] Spike S8: `placeCall` with the app swiped away and on real phones
 

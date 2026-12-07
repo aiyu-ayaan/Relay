@@ -49,17 +49,19 @@ thread_local! {
     /// The phone that is ringing this computer.
     static RINGER: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
     /// Players Relay paused for the current call; `None` while no call holds media.
-    static PAUSED: std::cell::RefCell<Option<std::sync::Arc<std::sync::Mutex<Vec<String>>>>> = const { std::cell::RefCell::new(None) };
+    static PAUSED: std::cell::RefCell<Option<std::sync::Arc<std::sync::Mutex<Vec<mpris::Held>>>>> = const { std::cell::RefCell::new(None) };
 }
 
-/// Ringing or on a call: pause media and pop up; back to idle: resume what Relay paused after 2 s.
+/// Ringing or on a call: pause or lower media (the Calls setting) and pop up; back to idle: undo after 2 s.
 fn on_call_state(w: &AppWindow, state: &str) {
+    // 0 pause, 1 lower volume, 2 leave media alone.
+    let mode = w.get_call_media();
     PAUSED.with(|p| {
         let mut p = p.borrow_mut();
-        if state != "idle" && p.is_none() {
+        if state != "idle" && p.is_none() && mode != 2 {
             let held = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
             *p = Some(held.clone());
-            std::thread::spawn(move || *held.lock().unwrap() = mpris::pause_playing());
+            std::thread::spawn(move || *held.lock().unwrap() = mpris::hold_playing(mode == 1));
         } else if state == "idle"
             && let Some(held) = p.take()
         {
@@ -507,6 +509,18 @@ fn main() {
         window.on_set_calls_bt_auto(move |on| {
             let _ = c.send(UiCommand::SetCallsBtAuto(on));
         });
+        let (c, w) = (cmd.clone(), window.as_weak());
+        window.on_set_call_media(move |mode| {
+            if let Some(w) = w.upgrade() {
+                w.set_call_media(mode);
+            }
+            let mode = match mode {
+                1 => "lower",
+                2 => "none",
+                _ => "pause",
+            };
+            let _ = c.send(UiCommand::SetCallMedia(mode.into()));
+        });
         let c = cmd.clone();
         let setup = move || {
             if let Some((id, _)) = features::current_phone() {
@@ -723,9 +737,15 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             autostart,
             theme,
             calls_bt_auto,
+            call_media,
         } => {
             w.set_autostart(autostart);
             w.set_calls_bt_auto(calls_bt_auto);
+            w.set_call_media(match call_media.as_str() {
+                "lower" => 1,
+                "none" => 2,
+                _ => 0,
+            });
             let mode = theme_to_int(&theme);
             w.set_theme_choice(mode);
             if env_theme.is_none() {
@@ -1002,7 +1022,7 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
                 if cmd == "play" {
                     PAUSED.with(|p| {
                         if let Some(held) = p.borrow().as_ref() {
-                            held.lock().unwrap().retain(|n| *n != player);
+                            held.lock().unwrap().retain(|h| *h != mpris::Held::Paused(player.clone()));
                         }
                     });
                 }

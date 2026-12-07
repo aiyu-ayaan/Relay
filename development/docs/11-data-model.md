@@ -53,7 +53,8 @@ CREATE TABLE calls (               -- calls handled on this desktop only (not th
 
 Landed settings live in the store's `meta` key/value table (`relay-store`): `autostart` and `calls_bt_auto` (`1`
 or `0`; absent means on: connect a bonded phone over Bluetooth hands-free when it comes online), `theme`
-(`system`, `light`, `dark`). The phone's Bluetooth address is not stored: the desktop finds it among BlueZ's bonded
+(`system`, `light`, `dark`), `call_media` (`pause`, `lower`, `none`; absent means `pause`: what a call does to this
+computer's media, doc 07 §5). The phone's Bluetooth address is not stored: the desktop finds it among BlueZ's bonded
 hands-free devices by the name the phone sends in `calls.bt_status`.
 
 **In memory only**: pairing secrets (5 min), mirrored notifications (snapshot re-sent on reconnect), paused media

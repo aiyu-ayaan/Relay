@@ -161,6 +161,9 @@ export component AppWindow inherits Window {
     in property <bool> calls-bt-bonded;
     in property <bool> calls-bt-auto: true;
     callback set-calls-bt-auto(bool);
+    // What a call does to this computer's media: 0 pause, 1 lower volume, 2 nothing.
+    in-out property <int> call-media: 0;
+    callback set-call-media(int);
     // Make this computer pairable and ask the phone to bond to it.
     callback setup-calls-bt();
     // The call itself shows in `CallWindow` (call.slint), its own window; it reads the theme from here.
@@ -532,6 +535,8 @@ export component AppWindow inherits Window {
                     phone-online: phone-online;
                     calls-bt-bonded: calls-bt-bonded;
                     calls-bt-auto: calls-bt-auto;
+                    call-media: call-media;
+                    set-call-media(mode) => { root.set-call-media(mode); }
                     set-autostart(on) => { root.set-autostart(on); }
                     set-calls-bt-auto(on) => { root.set-calls-bt-auto(on); }
                     setup-calls-bt => { root.setup-calls-bt(); }

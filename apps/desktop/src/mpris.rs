@@ -2,62 +2,121 @@
 //! phone has a call, resuming only the players Relay paused (hard rule 5, doc 07 §5),
 //! and sent to the phone as `media.players`, which controls them with `media.cmd`.
 
-/// Pauses every MPRIS player that is playing; returns their bus names.
+/// A player a call changed, so only Relay's own change is undone afterwards (hard rule 5).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Held {
+    Paused(String),
+    /// Volume lowered from `was` to `set`; restored only if it still reads `set`.
+    Lowered { name: String, was: f64, set: f64 },
+}
+
+/// Volume a lowered player keeps during a call, as a share of its own volume.
+const LOWER_TO: f64 = 0.2;
+
+/// Pauses every MPRIS player that is playing, or with `lower` turns its volume down instead.
+/// A player whose volume cannot be set (or ignores it) is paused, so a call is never drowned out.
 #[cfg(target_os = "linux")]
-pub fn pause_playing() -> Vec<String> {
+pub fn hold_playing(lower: bool) -> Vec<Held> {
     zbus::block_on(async {
-        let r: zbus::Result<Vec<String>> = async {
+        let r: zbus::Result<Vec<Held>> = async {
             let conn = zbus::Connection::session().await?;
             let dbus = zbus::fdo::DBusProxy::new(&conn).await?;
-            let mut paused = Vec::new();
+            let mut held = Vec::new();
             for name in dbus.list_names().await? {
                 if !name.starts_with("org.mpris.MediaPlayer2.") {
                     continue;
                 }
                 let p = player(&conn, name.as_str()).await?;
                 let status: String = p.get_property("PlaybackStatus").await.unwrap_or_default();
-                if status == "Playing" && p.call_method("Pause", &()).await.is_ok() {
-                    paused.push(name.to_string());
+                if status != "Playing" {
+                    continue;
+                }
+                if lower
+                    && let Ok(was) = p.get_property::<f64>("Volume").await
+                    && was > 0.0
+                {
+                    let set = was * LOWER_TO;
+                    if p.set_property("Volume", set).await.is_ok() {
+                        if took(&p, set).await {
+                            held.push(Held::Lowered { name: name.to_string(), was, set });
+                            continue;
+                        }
+                        let _ = p.set_property("Volume", was).await;
+                    }
+                }
+                if p.call_method("Pause", &()).await.is_ok() {
+                    held.push(Held::Paused(name.to_string()));
                 }
             }
-            Ok(paused)
+            Ok(held)
         }
         .await;
         r.unwrap_or_else(|e| {
-            tracing::warn!("could not pause media: {e}");
+            tracing::warn!("could not hold media: {e}");
             Vec::new()
         })
     })
 }
 
-/// Resumes the given players if they are still paused (a player the user stopped stays stopped).
+/// Undoes [`hold_playing`]: plays players still paused, restores volumes the person did not change since.
 #[cfg(target_os = "linux")]
-pub fn resume(names: Vec<String>) {
+pub fn resume(held: Vec<Held>) {
     zbus::block_on(async {
         let Ok(conn) = zbus::Connection::session().await else {
             return;
         };
-        for name in names {
+        for h in held {
+            let name = match &h {
+                Held::Paused(n) | Held::Lowered { name: n, .. } => n.clone(),
+            };
             let Ok(p) = player(&conn, &name).await else {
                 continue;
             };
-            let status: String = p.get_property("PlaybackStatus").await.unwrap_or_default();
-            if status == "Paused" {
-                let _ = p.call_method("Play", &()).await;
+            match h {
+                Held::Paused(_) => {
+                    let status: String = p.get_property("PlaybackStatus").await.unwrap_or_default();
+                    if status == "Paused" {
+                        let _ = p.call_method("Play", &()).await;
+                    }
+                }
+                Held::Lowered { was, set, .. } => {
+                    let now: f64 = p.get_property("Volume").await.unwrap_or(-1.0);
+                    if still_ours(now, set) {
+                        let _ = p.set_property("Volume", was).await;
+                    }
+                }
             }
         }
     })
 }
 
+/// Players apply a volume asynchronously (VLC) or accept and ignore it (Chromium): poll for up to 300 ms.
+#[cfg(target_os = "linux")]
+async fn took(p: &zbus::Proxy<'_>, set: f64) -> bool {
+    for _ in 0..6 {
+        if still_ours(p.get_property::<f64>("Volume").await.unwrap_or(-1.0), set) {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    false
+}
+
+/// True when a volume still reads what Relay set (players round what they are given).
+fn still_ours(now: f64, set: f64) -> bool {
+    (now - set).abs() < 0.02
+}
+
 #[cfg(target_os = "linux")]
 async fn player<'a>(conn: &zbus::Connection, name: &'a str) -> zbus::Result<zbus::Proxy<'a>> {
-    zbus::Proxy::new(
-        conn,
-        name.to_owned(),
-        "/org/mpris/MediaPlayer2",
-        "org.mpris.MediaPlayer2.Player",
-    )
-    .await
+    // Uncached: every read must see the player now, not a value from before a write.
+    zbus::proxy::Builder::new(conn)
+        .destination(name.to_owned())?
+        .path("/org/mpris/MediaPlayer2")?
+        .interface("org.mpris.MediaPlayer2.Player")?
+        .cache_properties(zbus::proxy::CacheProperties::No)
+        .build()
+        .await
 }
 
 #[cfg(target_os = "linux")]
@@ -366,9 +425,22 @@ pub fn command(_: &str, _: &str, _: Option<i64>) {}
 
 // shortcut: Windows (GSMTC) pause not done yet; calls simply don't pause media there. Add with the Windows backend.
 #[cfg(not(target_os = "linux"))]
-pub fn pause_playing() -> Vec<String> {
+pub fn hold_playing(_: bool) -> Vec<Held> {
     Vec::new()
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn resume(_: Vec<String>) {}
+pub fn resume(_: Vec<Held>) {}
+
+#[cfg(test)]
+mod hold_tests {
+    use super::*;
+
+    #[test]
+    fn restores_volume_only_while_it_reads_what_relay_set() {
+        assert!(still_ours(0.2, 0.2));
+        assert!(still_ours(0.19, 0.2)); // a player rounding to its own steps
+        assert!(!still_ours(0.6, 0.2)); // the person turned it up during the call
+        assert!(!still_ours(-1.0, 0.2)); // player gone or no Volume
+    }
+}

@@ -415,6 +415,8 @@ export component SettingsPage inherits Rectangle {
     in property <bool> phone-online;
     in property <bool> calls-bt-bonded;
     in property <bool> calls-bt-auto: true;
+    in property <int> call-media: 0;
+    callback set-call-media(int);
     callback set-enabled(bool);
     callback set-autostart(bool);
     callback set-calls-bt-auto(bool);
@@ -485,7 +487,6 @@ export component SettingsPage inherits Rectangle {
                     spacing: Space.xxs;
                     ListRow {
                         first: true;
-                        last: !phone-online || calls-bt-bonded;
                         icon: Icons.call;
                         title: @tr("Connect for calls automatically");
                         supporting: @tr("Connects your phone over Bluetooth whenever it is nearby, for calls only.");
@@ -496,7 +497,6 @@ export component SettingsPage inherits Rectangle {
                         }
                     }
                     if phone-online && !calls-bt-bonded: ListRow {
-                        last: true;
                         icon: Icons.computer;
                         title: @tr("Set up calls with {}", phone-name);
                         supporting: @tr("Pairs this computer with your phone over Bluetooth once. Confirm the same code on both screens.");
@@ -504,6 +504,26 @@ export component SettingsPage inherits Rectangle {
                             horizontal-stretch: 0;
                             alignment: center;
                             Button { kind: ButtonKind.tonal; text: @tr("Set up"); clicked => { setup-calls-bt(); } }
+                        }
+                    }
+                    ListRow {
+                        last: true;
+                        icon: Icons.media;
+                        title: @tr("Media during calls");
+                        supporting: call-media == 1 ? @tr("Music and videos on this computer play quieter until the call ends.")
+                            : call-media == 2 ? @tr("Music and videos on this computer keep playing.")
+                            : @tr("Music and videos on this computer pause and resume when the call ends.");
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            Segmented3 {
+                                selected: call-media;
+                                label-0: @tr("Pause");
+                                label-1: @tr("Lower");
+                                label-2: @tr("Nothing");
+                                check-icon: Icons.check;
+                                choose(mode) => { set-call-media(mode); }
+                            }
                         }
                     }
                 }
