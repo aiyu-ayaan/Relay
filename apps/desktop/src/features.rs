@@ -102,8 +102,8 @@ pub enum Effect {
     OpenUrl(String),
     /// Text shared from the phone.
     Text(String),
-    /// `screen.started` / `screen.stopped`: `(op, width, height, reason)`.
-    Screen(String, u32, u32, String),
+    /// `screen.started` / `screen.stopped` / `screen.control`: `(op, width, height, reason, control)`.
+    Screen(String, u32, u32, String, bool),
     /// The phone could not open an app: `(reason, label)`, reason `overlay`, `gone` or `blocked`.
     AppFailed(String, String),
     /// The phone controlling one of this computer's players: `(player, cmd, value)`.
@@ -129,7 +129,13 @@ pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Eff
     }
     if feature == "screen" {
         let px = |k: &str| data[k].as_u64().unwrap_or(0) as u32;
-        return Effect::Screen(owned(&data["op"]), px("w"), px("h"), owned(&data["reason"]));
+        return Effect::Screen(
+            owned(&data["op"]),
+            px("w"),
+            px("h"),
+            owned(&data["reason"]),
+            data["control"].as_bool().unwrap_or(false),
+        );
     }
     // Icons arrive one per frame: touch only the Apps model.
     if feature == "apps" {

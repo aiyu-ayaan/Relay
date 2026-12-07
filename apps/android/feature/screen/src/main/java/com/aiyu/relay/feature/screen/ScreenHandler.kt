@@ -20,12 +20,71 @@ import dagger.multibindings.IntoSet
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 import com.aiyu.relay.core.link.R as L
 import com.aiyu.relay.core.strings.R as S
+
+internal sealed interface ScreenInput {
+    data class Tap(val x: Float, val y: Float, val ms: Long) : ScreenInput
+    data class Drag(val x: Float, val y: Float, val x2: Float, val y2: Float, val ms: Long) : ScreenInput
+    data class Scroll(val x: Float, val y: Float, val dx: Float, val dy: Float) : ScreenInput
+    data class Nav(val action: String) : ScreenInput
+    data class Text(val text: String) : ScreenInput
+    data class Key(val key: String) : ScreenInput
+
+    companion object {
+        private const val MAX_TEXT = 1024
+
+        private fun norm(b: JsonObject, key: String): Float? =
+            b[key]?.jsonPrimitive?.floatOrNull?.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
+
+        private fun delta(b: JsonObject, key: String): Float? =
+            b[key]?.jsonPrimitive?.floatOrNull?.takeIf { it.isFinite() }?.coerceIn(-0.8f, 0.8f)
+
+        fun parse(body: JsonObject): ScreenInput? = when (body["kind"]?.jsonPrimitive?.contentOrNull) {
+            "tap" -> {
+                val x = norm(body, "x") ?: return null
+                val y = norm(body, "y") ?: return null
+                val ms = (body["ms"]?.jsonPrimitive?.longOrNull ?: 50L).coerceIn(10L, 2000L)
+                Tap(x, y, ms)
+            }
+            "drag" -> {
+                val x = norm(body, "x") ?: return null
+                val y = norm(body, "y") ?: return null
+                val x2 = norm(body, "x2") ?: return null
+                val y2 = norm(body, "y2") ?: return null
+                val ms = (body["ms"]?.jsonPrimitive?.longOrNull ?: 250L).coerceIn(30L, 2000L)
+                Drag(x, y, x2, y2, ms)
+            }
+            "scroll" -> {
+                val x = norm(body, "x") ?: return null
+                val y = norm(body, "y") ?: return null
+                val dx = delta(body, "dx") ?: 0f
+                val dy = delta(body, "dy") ?: 0f
+                if (dx == 0f && dy == 0f) null else Scroll(x, y, dx, dy)
+            }
+            "nav" -> when (val a = body["action"]?.jsonPrimitive?.contentOrNull) {
+                "back", "home", "recents" -> Nav(a)
+                else -> null
+            }
+            "text" -> {
+                val raw = body["text"]?.jsonPrimitive?.contentOrNull ?: return null
+                val cleaned = raw.filter { it == '\n' || !it.isISOControl() }.take(MAX_TEXT)
+                if (cleaned.isEmpty()) null else Text(cleaned)
+            }
+            "key" -> when (val k = body["key"]?.jsonPrimitive?.contentOrNull) {
+                "backspace", "enter" -> Key(k)
+                else -> null
+            }
+            else -> null
+        }
+    }
+}
 
 /** What the computer asked for, shared by the handler, the consent activity and the capture service. */
 internal object Session {
@@ -45,7 +104,23 @@ internal object Session {
 
     fun started(w: Int, h: Int) {
         size = w to h
-        link?.send(frame("screen.started", JsonObject(mapOf("w" to JsonPrimitive(w), "h" to JsonPrimitive(h)))))
+        link?.send(
+            frame(
+                "screen.started",
+                JsonObject(
+                    mapOf(
+                        "w" to JsonPrimitive(w),
+                        "h" to JsonPrimitive(h),
+                        "control" to JsonPrimitive(RelayControlService.active),
+                    ),
+                ),
+            ),
+        )
+    }
+
+    fun controlChanged(enabled: Boolean) {
+        if (!MirrorService.running) return
+        link?.send(frame("screen.control", JsonObject(mapOf("enabled" to JsonPrimitive(enabled)))))
     }
 }
 
@@ -53,7 +128,8 @@ internal object Session {
  * `screen.*` (doc 05, D12): the computer asks to see this phone's screen. Android
  * asks the person every time (MediaProjection consent); this only brings that
  * dialog up, directly when "Display over other apps" allows a background start,
- * else through a notification. View only: nothing here injects input.
+ * else through a notification. Optional input control is handled only when the
+ * user has explicitly enabled [RelayControlService] (off by default, hard rule 4).
  */
 @Singleton
 class ScreenHandler @Inject constructor(@ApplicationContext private val context: Context) : FeatureHandler {
@@ -63,7 +139,15 @@ class ScreenHandler @Inject constructor(@ApplicationContext private val context:
         when (frame.t) {
             "screen.start" -> start(link, frame)
             "screen.stop" -> if (Session.link?.computerId == link.computerId) MirrorService.stop(context)
+            "screen.input" -> handleInput(link, frame)
         }
+    }
+
+    private fun handleInput(link: FeatureLink, frame: Frame) {
+        if (!MirrorService.running || Session.link?.computerId != link.computerId) return
+        val service = RelayControlService.instance ?: return
+        val input = ScreenInput.parse(frame.b) ?: return
+        service.dispatch(input)
     }
 
     override fun onDisconnected(link: FeatureLink) {

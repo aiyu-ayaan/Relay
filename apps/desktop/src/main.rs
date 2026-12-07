@@ -400,7 +400,7 @@ fn main() {
                 let _ = c.send(UiCommand::Send(id, f));
             }
         };
-        let (c1, c2) = (cmd.clone(), cmd.clone());
+        let (c1, c2, c3) = (cmd.clone(), cmd.clone(), cmd.clone());
         mirror::init(
             move |id| {
                 let f = relay_feature_screen::start_frame(relay_feature_screen::DEFAULT_MAX, None);
@@ -411,6 +411,9 @@ fn main() {
                     id.to_string(),
                     relay_feature_screen::stop_frame(),
                 ));
+            },
+            move |id, f| {
+                let _ = c3.send(UiCommand::Send(id.to_string(), f));
             },
         );
         // Like the phone's own Phone Link: an app opens on the phone and shows in the screen window.
@@ -945,8 +948,8 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             features::Effect::Failed => {
                 w.invoke_snack("photo_failed".into(), SharedString::new(), 0)
             }
-            features::Effect::Screen(op, width, height, reason) => {
-                mirror::event(&device_id, &op, width, height, &reason)
+            features::Effect::Screen(op, width, height, reason, control) => {
+                mirror::event(&device_id, &op, width, height, &reason, control)
             }
             features::Effect::AppFailed(reason, label) => {
                 let kind = match reason.as_str() {

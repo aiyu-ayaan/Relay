@@ -1,12 +1,16 @@
-//! The phone's screen in its own window (D12, view only). Access units from
-//! `relay-feature-screen` go to one decoder thread, started on the first unit
-//! and idle (blocked on its channel) otherwise. Only the newest decoded picture
-//! reaches the UI thread; older ones are dropped, never queued.
+//! The phone's screen in its own window (D12), with optional mouse/touch and
+//! keyboard control when Android's `RelayControlService` is enabled. Access
+//! units from `relay-feature-screen` go to one decoder thread, started on the
+//! first unit and idle (blocked on its channel) otherwise. Only the newest
+//! decoded picture reaches the UI thread; older ones are dropped, never queued.
 
 use std::cell::{OnceCell, RefCell};
+use std::rc::Rc;
 use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
 
+use relay_core::protocol::Frame;
 use slint::{ComponentHandle, Rgba8Pixel, SharedPixelBuffer};
 
 use crate::MirrorWindow;
@@ -15,6 +19,10 @@ use crate::MirrorWindow;
 const QUEUE: usize = 120;
 /// Largest picture shown, per side (the phone is asked for 1280; peer data, so capped).
 const MAX_SIDE: usize = relay_feature_screen::MAX_SIDE as usize;
+/// Normalized pointer travel below which down→up is sent as a tap instead of a drag.
+const TAP_SLOP: f32 = 0.015;
+/// Extra window height for the bottom navigation/hint bar.
+const BAR_HEIGHT: f32 = 48.0;
 
 type Unit = (String, Vec<u8>);
 type Picture = (String, SharedPixelBuffer<Rgba8Pixel>);
@@ -91,6 +99,8 @@ thread_local! {
     static WIN: OnceCell<MirrorWindow> = const { OnceCell::new() };
     /// The phone being mirrored, as `(id, name)`.
     static PHONE: RefCell<Option<(String, String)>> = const { RefCell::new(None) };
+    /// Pointer press start `(x, y, instant)` for classifying tap vs drag.
+    static PRESS: RefCell<Option<(f32, f32, Instant)>> = const { RefCell::new(None) };
 }
 
 fn show_latest() {
@@ -103,7 +113,12 @@ fn show_latest() {
     if !active(&device) {
         return;
     }
+    let (bw, bh) = (buf.width() as i32, buf.height() as i32);
     with_win(|w| {
+        if w.get_video_w() != bw || w.get_video_h() != bh {
+            w.set_video_w(bw);
+            w.set_video_h(bh);
+        }
         w.set_frame(slint::Image::from_rgba8(buf));
         w.set_has_frame(true);
         // Video means sharing started.
@@ -121,8 +136,23 @@ fn with_win(f: impl FnOnce(&MirrorWindow)) {
     });
 }
 
-/// Creates the window once. `start` asks the phone again; `stop` ends the phone's sharing.
-pub fn init(start: impl Fn(&str) + 'static, stop: impl Fn(&str) + 'static) {
+type InputSender = Rc<dyn Fn(&str, Frame)>;
+
+fn send_to_active(send: &InputSender, frame: Option<Frame>) {
+    let Some(frame) = frame else { return };
+    if let Some((id, _)) = PHONE.with(|p| p.borrow().clone()) {
+        send(&id, frame);
+    }
+}
+
+/// Creates the window once. `start` asks the phone again; `stop` ends the phone's sharing;
+/// `send_input` forwards `screen.input` frames while control is enabled.
+pub fn init(
+    start: impl Fn(&str) + 'static,
+    stop: impl Fn(&str) + 'static,
+    send_input: impl Fn(&str, Frame) + 'static,
+) {
+    let send: InputSender = Rc::new(send_input);
     WIN.with(|c| {
         if c.get().is_some() {
             return;
@@ -137,7 +167,46 @@ pub fn init(start: impl Fn(&str) + 'static, stop: impl Fn(&str) + 'static) {
                 start(&id);
             }
         });
+        w.on_pointer_down(move |x, y| {
+            PRESS.with(|p| *p.borrow_mut() = Some((x, y, Instant::now())));
+        });
+        let s = send.clone();
+        w.on_pointer_up(move |x2, y2| {
+            let Some((x1, y1, started)) = PRESS.with(|p| p.borrow_mut().take()) else {
+                return;
+            };
+            let ms = started.elapsed().as_millis().min(2000) as u32;
+            let dist = (x2 - x1).hypot(y2 - y1);
+            let frame = if dist < TAP_SLOP {
+                relay_feature_screen::tap_frame(x2, y2, ms.max(40))
+            } else {
+                relay_feature_screen::drag_frame(x1, y1, x2, y2, ms.max(60))
+            };
+            send_to_active(&s, frame);
+        });
+        let s = send.clone();
+        w.on_scroll_input(move |x, y, dx, dy| {
+            send_to_active(&s, relay_feature_screen::scroll_frame(x, y, dx, dy));
+        });
+        let s = send.clone();
+        w.on_nav_action(move |action| {
+            send_to_active(&s, relay_feature_screen::nav_frame(&action));
+        });
+        let s = send.clone();
+        w.on_key_input(move |key| {
+            send_to_active(&s, relay_feature_screen::key_frame(&key));
+        });
+        let s = send.clone();
+        w.on_text_input(move |text| {
+            // Slint encodes non-character keys (arrows, F-keys) in Unicode Private Use Area.
+            let filtered: String = text
+                .chars()
+                .filter(|c| !('\u{E000}'..='\u{F8FF}').contains(c))
+                .collect();
+            send_to_active(&s, relay_feature_screen::text_frame(&filtered));
+        });
         w.window().on_close_requested(move || {
+            PRESS.with(|p| *p.borrow_mut() = None);
             if let Some((id, _)) = PHONE.with(|p| p.borrow_mut().take()) {
                 stop(&id);
             }
@@ -164,28 +233,38 @@ pub fn streaming(device: &str) -> bool {
 /// Opens the window for `device` while the phone asks the person to share.
 pub fn open(device: &str, name: &str, dark: bool) {
     PHONE.with(|p| *p.borrow_mut() = Some((device.to_string(), name.to_string())));
+    PRESS.with(|p| *p.borrow_mut() = None);
     with_win(|w| {
         w.set_phone_name(name.into());
         w.set_dark(dark);
         w.set_has_frame(false);
+        w.set_control_enabled(false);
         w.set_status("waiting".into());
         let _ = w.show();
     });
 }
 
-/// `screen.started` / `screen.stopped` from `device`.
-pub fn event(device: &str, op: &str, w_px: u32, h_px: u32, reason: &str) {
+/// `screen.started` / `screen.stopped` / `screen.control` from `device`.
+pub fn event(device: &str, op: &str, w_px: u32, h_px: u32, reason: &str, control: bool) {
     if !active(device) {
         return;
     }
     with_win(|w| match op {
         "started" if w_px > 0 && h_px > 0 => {
-            // Fit the phone's aspect at a comfortable height.
+            w.set_video_w(w_px as i32);
+            w.set_video_h(h_px as i32);
+            w.set_control_enabled(control);
+            // Fit the phone's aspect at a comfortable height plus the bottom bar.
             let h = 760.0_f32;
             let width = h * w_px as f32 / h_px as f32;
-            w.window().set_size(slint::LogicalSize::new(width, h));
+            w.window()
+                .set_size(slint::LogicalSize::new(width, h + BAR_HEIGHT));
+        }
+        "control" => {
+            w.set_control_enabled(control);
         }
         "stopped" => {
+            PRESS.with(|p| *p.borrow_mut() = None);
             w.set_has_frame(false);
             w.set_status(reason.into());
         }

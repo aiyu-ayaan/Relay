@@ -140,9 +140,15 @@
     <string name="screen_prompt_text">Tap to choose what to share</string>
     <string name="screen_sharing_title">Showing your screen on %1$s</string>
     <string name="screen_stop">Stop</string>
+    <string name="screen_control_service_label">Relay screen control</string>
+    <string name="screen_control_service_summary">Control this phone from your computer while mirroring</string>
+    <string name="screen_control_service_desc">Lets a paired computer tap, scroll, navigate, and type on this phone only while you are actively sharing your screen with Relay. Off by default.</string>
     <string name="settings_open_apps">Open apps from your computer</string>
     <string name="settings_open_apps_on">On. Your computer can open apps on this phone</string>
     <string name="settings_open_apps_off">Tap, then allow Display over other apps</string>
+    <string name="settings_screen_control">Control your phone from computer</string>
+    <string name="settings_screen_control_on">On. You can click and type in the mirrored screen</string>
+    <string name="settings_screen_control_off">Off. Tap to turn on Relay in Accessibility settings</string>
     <string name="settings_this_phone">This phone</string>
     <string name="settings_phone_name">Name shown on your computers</string>
     <string name="settings_phone_key">Key fingerprint</string>

@@ -1,6 +1,7 @@
 package com.aiyu.relay.feature.settings
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -125,6 +128,13 @@ fun SettingsScreen(
     var callsBt by remember { mutableStateOf(btGranted()) }
     // Opening apps from the computer is a background activity start: "Display over other apps" allows it (D12).
     var openApps by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
+    // Screen control uses AccessibilityService; checked via AccessibilityManager so :feature:settings never depends on :feature:screen.
+    val am = remember(ctx) { ctx.getSystemService(AccessibilityManager::class.java) }
+    val controlEnabled = {
+        am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            ?.any { it.resolveInfo?.serviceInfo?.packageName == ctx.packageName } == true
+    }
+    var screenControl by remember { mutableStateOf(controlEnabled()) }
     // Phones paired before calls over Bluetooth landed never saw this permission on the post-pairing screen.
     val askCallsBt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { callsBt = btGranted() }
     val showLocalNetwork = Build.VERSION.SDK_INT >= LOCAL_NETWORK_API
@@ -139,6 +149,7 @@ fun SettingsScreen(
         notifAccess = Listener.enabled(ctx)
         callsBt = btGranted()
         openApps = Settings.canDrawOverlays(ctx)
+        screenControl = controlEnabled()
         vm.onLocalNetworkPermissionResult()
         onPauseOrDispose {}
     }
@@ -233,10 +244,18 @@ fun SettingsScreen(
                 Icons.Rounded.Apps,
                 stringResource(S.string.settings_open_apps),
                 stringResource(if (openApps) S.string.settings_open_apps_on else S.string.settings_open_apps_off),
-                last = true,
                 modifier = Modifier.clickable {
                     val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
                     runCatching { ctx.startActivity(intent) }
+                },
+            )
+            Row(
+                Icons.Rounded.TouchApp,
+                stringResource(S.string.settings_screen_control),
+                stringResource(if (screenControl) S.string.settings_screen_control_on else S.string.settings_screen_control_off),
+                last = true,
+                modifier = Modifier.clickable {
+                    runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 },
             )
 

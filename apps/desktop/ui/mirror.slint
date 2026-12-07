@@ -1,4 +1,5 @@
-// The phone's screen in its own window (D12): view only, H.264 decoded in Rust.
+// The phone's screen in its own window (D12): H.264 decoded in Rust, with
+// optional remote control when Relay's Android AccessibilityService is enabled.
 import { Scheme } from "theme.slint";
 import { Type, Shape, Space } from "tokens.slint";
 import { Button, ButtonKind, Label } from "components.slint";
@@ -8,11 +9,20 @@ import "fonts/Inter-SemiBold.ttf";
 export component MirrorWindow inherits Window {
     in property <image> frame;
     in property <bool> has-frame;
+    in property <int> video-w: 0;
+    in property <int> video-h: 0;
     in property <string> phone-name;
     // "" while video plays; else waiting, denied, ended, busy, error, offline.
     in property <string> status: "waiting";
+    in property <bool> control-enabled: false;
     in property <bool> dark;
     callback retry();
+    callback pointer-down(float, float);
+    callback pointer-up(float, float);
+    callback scroll-input(float, float, float, float);
+    callback nav-action(string);
+    callback key-input(string);
+    callback text-input(string);
     changed dark => { Scheme.dark = dark; }
     init => { Scheme.dark = dark; }
 
@@ -20,51 +30,149 @@ export component MirrorWindow inherits Window {
     background: #000000;
     default-font-family: Type.family;
     preferred-width: 405px;
-    preferred-height: 720px;
+    preferred-height: 764px;
     min-width: 240px;
-    min-height: 320px;
+    min-height: 360px;
 
-    if has-frame: Image {
-        source: frame;
-        width: parent.width;
-        height: parent.height;
-        image-fit: contain;
-        accessible-role: image;
-        accessible-label: @tr("{} screen", phone-name);
-    }
-    if status != "": Rectangle {
-        background: has-frame ? #000000a0 : transparent;
-        Rectangle {
-            width: Math.min(parent.width - 2 * Space.xl, 320px);
-            height: card.preferred-height;
-            border-radius: Shape.extra-large;
-            background: Scheme.surface-container-high;
-            card := VerticalLayout {
-                padding: Space.xl;
-                spacing: Space.md;
-                Label {
-                    text: status == "waiting" ? @tr("Waiting for {}", phone-name)
-                        : status == "denied" ? @tr("Screen sharing was turned down")
-                        : status == "busy" ? @tr("Your phone is already sharing its screen")
-                        : status == "offline" ? @tr("{} disconnected", phone-name)
-                        : status == "ended" ? @tr("Screen sharing stopped")
-                        : @tr("Screen sharing didn't start");
-                    font-size: Type.title-medium;
-                    font-weight: Type.semibold;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
+    VerticalLayout {
+        spacing: 0px;
+        stage := Rectangle {
+            vertical-stretch: 1;
+            background: #000000;
+            property <float> aspect: video-w > 0 && video-h > 0 ? video-w / video-h : 9 / 16;
+            property <length> vw: stage.height * aspect <= stage.width ? stage.height * aspect : stage.width;
+            property <length> vh: stage.height * aspect <= stage.width ? stage.height : stage.width / aspect;
+            property <length> vx: (stage.width - vw) / 2;
+            property <length> vy: (stage.height - vh) / 2;
+
+            if has-frame: Image {
+                source: frame;
+                x: stage.vx;
+                y: stage.vy;
+                width: stage.vw;
+                height: stage.vh;
+                image-fit: contain;
+                accessible-role: image;
+                accessible-label: @tr("{} screen", phone-name);
+            }
+
+            if has-frame && status == "" && control-enabled: input-focus := FocusScope {
+                x: stage.vx;
+                y: stage.vy;
+                width: stage.vw;
+                height: stage.vh;
+                key-pressed(e) => {
+                    if e.text == Key.Escape {
+                        root.nav-action("back");
+                        return accept;
+                    }
+                    if e.text == Key.Backspace {
+                        root.key-input("backspace");
+                        return accept;
+                    }
+                    if e.text == Key.Return {
+                        root.key-input("enter");
+                        return accept;
+                    }
+                    if !e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta && e.text != "" {
+                        root.text-input(e.text);
+                        return accept;
+                    }
+                    reject
                 }
+
+                TouchArea {
+                    width: parent.width;
+                    height: parent.height;
+                    mouse-cursor: pointer;
+                    pointer-event(e) => {
+                        if e.button == PointerEventButton.left && self.width > 0px && self.height > 0px {
+                            if e.kind == PointerEventKind.down {
+                                input-focus.focus();
+                                root.pointer-down(self.mouse-x / self.width, self.mouse-y / self.height);
+                            } else if e.kind == PointerEventKind.up {
+                                root.pointer-up(self.mouse-x / self.width, self.mouse-y / self.height);
+                            }
+                        }
+                    }
+                    scroll-event(e) => {
+                        if self.width > 0px && self.height > 0px {
+                            root.scroll-input(
+                                self.mouse-x / self.width,
+                                self.mouse-y / self.height,
+                                e.delta-x / 400px,
+                                e.delta-y / 400px,
+                            );
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+
+            if status != "": Rectangle {
+                background: has-frame ? #000000a0 : transparent;
+                Rectangle {
+                    width: Math.min(parent.width - 2 * Space.xl, 320px);
+                    height: card.preferred-height;
+                    border-radius: Shape.extra-large;
+                    background: Scheme.surface-container-high;
+                    card := VerticalLayout {
+                        padding: Space.xl;
+                        spacing: Space.md;
+                        Label {
+                            text: status == "waiting" ? @tr("Waiting for {}", phone-name)
+                                : status == "denied" ? @tr("Screen sharing was turned down")
+                                : status == "busy" ? @tr("Your phone is already sharing its screen")
+                                : status == "offline" ? @tr("{} disconnected", phone-name)
+                                : status == "ended" ? @tr("Screen sharing stopped")
+                                : @tr("Screen sharing didn't start");
+                            font-size: Type.title-medium;
+                            font-weight: Type.semibold;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        Label {
+                            text: status == "waiting" ? @tr("On your phone, choose what to share and tap Start. If nothing shows up, tap Relay's notification.")
+                                : status == "offline" ? @tr("Open Relay on your phone to reconnect.")
+                                : @tr("Start it again whenever you're ready.");
+                            color: Scheme.on-surface-variant;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        if status != "waiting" && status != "offline": HorizontalLayout {
+                            alignment: center;
+                            Button { kind: ButtonKind.tonal; text: @tr("Share again"); clicked => { root.retry(); } }
+                        }
+                    }
+                }
+            }
+        }
+
+        if has-frame && status == "": Rectangle {
+            background: Scheme.surface-container;
+            height: control-enabled ? 48px : hint-box.preferred-height;
+            if control-enabled: HorizontalLayout {
+                alignment: center;
+                spacing: Space.md;
+                padding-left: Space.md;
+                padding-right: Space.md;
+                Button { kind: ButtonKind.text; text: @tr("Back"); clicked => { root.nav-action("back"); } }
+                Button { kind: ButtonKind.text; text: @tr("Home"); clicked => { root.nav-action("home"); } }
+                Button { kind: ButtonKind.text; text: @tr("Recents"); clicked => { root.nav-action("recents"); } }
+            }
+            hint-box := VerticalLayout {
+                visible: !control-enabled;
+                padding-left: Space.md;
+                padding-right: Space.md;
+                padding-top: Space.sm;
+                padding-bottom: Space.sm;
                 Label {
-                    text: status == "waiting" ? @tr("On your phone, choose what to share and tap Start. If nothing shows up, tap Relay's notification.")
-                        : status == "offline" ? @tr("Open Relay on your phone to reconnect.")
-                        : @tr("Start it again whenever you're ready.");
+                    text: @tr("View only — turn on Relay in your phone's Accessibility settings to control");
+                    font-size: Type.label-medium;
                     color: Scheme.on-surface-variant;
                     horizontal-alignment: center;
                     wrap: word-wrap;
-                }
-                if status != "waiting" && status != "offline": HorizontalLayout {
-                    alignment: center;
-                    Button { kind: ButtonKind.tonal; text: @tr("Share again"); clicked => { root.retry(); } }
                 }
             }
         }
