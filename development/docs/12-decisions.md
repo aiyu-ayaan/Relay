@@ -99,6 +99,24 @@ widgets used (text input, scroll view). The separate Slint Material library is n
 **Why.** It is not vendored in the toolchain, its token-override API is unverified (S4), and own components give
 exact control over Relay's tokens, shapes and motion so the desktop matches Android.
 
+## D12 (amending 03). Phone apps and screen mirroring move into the MVP
+
+**Decision.** The owner asked for Phone Link style app features (December 2026), reversing the earlier "not MVP".
+Relay ships them in slices: (1) the phone's app list on the desktop; (2) open an app on the phone from that list;
+(3) view-only screen mirroring in its own desktop window, H.264 from `MediaCodec` over binary chunks; (4) mouse
+and keyboard control through an `AccessibilityService`, off by default (hard rule 4). No mirrored audio.
+
+**Why not one desktop window per phone app.** That needs Relay to launch other apps onto its own virtual display.
+Android allows it only for activities with `allowEmbedded` and callers holding the signature permission
+`ACTIVITY_EMBEDDING` (S6); scrcpy gets it from the adb shell user, Phone Link from OEM integration. Relay instead
+mirrors the whole screen in one window and opens the clicked app there. The capture dialog is asked for the whole
+screen only (`createConfigForDefaultDisplay`, Android 14+): one-app sharing goes black whenever that app leaves the
+screen, and an app opened from the computer might not be the one picked.
+
+**Opening apps from the desktop** is a background activity start. It needs the "Display over other apps"
+(`SYSTEM_ALERT_WINDOW`) grant, which the person gives once; without it the list only shows apps. A companion-device
+association is the cleaner exemption and replaces it once S3 lands.
+
 ## Open sign-offs (owner)
 
 | Id | Question | Default if not answered |
@@ -107,3 +125,4 @@ exact control over Relay's tokens, shapes and motion so the desktop matches Andr
 | O2 | Licence: GPLv3 (matches KDE Connect, satisfies Slint GPL) or Slint royalty-free with attribution? | GPLv3 |
 | O3 | Ship Windows in the MVP without call continuity, or Linux-only MVP? | Ship Windows without calls |
 | O4 | App name "Relay" final? (No trademark check done) | Keep |
+| O5 | OpenH264 licensing: building from source has no Cisco patent coverage (only Cisco's prebuilt binary has it); load Cisco's prebuilt binary via the `openh264` crate's `libloading` feature or keep building from source? | Load Cisco's prebuilt binary (`libloading`) before release |

@@ -87,7 +87,10 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Merge `calls.state` with D-Bus `Call1` objects
 - [ ] Call toast, call bar, Phone page (dialer, contacts search), default device switching and restore
 - [ ] "Continue on computer" notification action on Android (`call.handoff`)
-- [x] Call banner on the desktop: Answer on phone, Decline, Hang up (`calls.cmd`), timer, popup, window raised; emulator-verified
+- [x] Call banner on the desktop: Answer on phone, Decline, Hang up (`calls.cmd`), timer, popup; emulator-verified
+- [x] Calls over Bluetooth without system settings: `calls.bt` / `calls.bt_status`, desktop Set up (guided bonding), "Connect for calls automatically" (HFP only via BlueZ `ConnectProfile`), A2DP dropped from phones so phone media stays on the phone. Builds and unit-tested; *verify* on a real phone (S1)
+- [x] App calls (WhatsApp etc.) ring in the desktop call window from call-style notifications; Answer / Decline / Hang up fire the notification's actions (`calls.state.app`). *verify* per app (S15)
+- [x] Call window: own always-on-top window in the top-right corner, no focus steal, main window no longer raised (X11-verified on GNOME; Wayland placement is the compositor's)
 - [x] Media pause on call (MPRIS): pause on ringing/offhook, resume only what Relay paused, 2 s after idle; verified with VLC
 - [ ] Media pause setting (pause, lower volume, nothing) and Windows GSMTC
 - [x] Phone page: live recent calls (`calls.recent`, call-log observer, no polling) and a dialer that rings on the phone (`calls.dial`, digits and leading `+` only); emulator-verified both ways
@@ -99,7 +102,8 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Lock: `lock.now` wired with a session fallback; not run against the real session yet (Windows `LockWorkStation` and `PlaySoundW` build only in CI)
 
 ## M7: MVP polish and checks
-- [x] Android shared-element transitions: onboarding to Your devices, FAB and gear container transforms, pairing option cards (emulator-recorded at 1x and 3x)
+- [x] Android shared-element transitions: onboarding to Your devices, FAB container transform, pairing option cards (emulator-recorded at 1x and 3x)
+- [x] Android shared axis X for hierarchical screens (gear no longer morphs into Settings) and predictive back on every destination (emulator-verified gesture preview)
 - [ ] Permission chips and fix-it cards everywhere
 - [ ] Reduced motion, accessibility, narrow screen and large font passes
 - [ ] Manual MVP checklist (`14-build-test-release.md` §3) on a real phone and a Linux laptop
@@ -128,8 +132,15 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Phone ringer and volume from the tray (spike S12)
 - [ ] Spike S2, then Windows call continuity if it succeeds
 
+## Phone apps and mirroring (D12)
+- [x] Spike S6: per-app windows need `ACTIVITY_EMBEDDING`; single-app capture and SAW launch instead
+- [x] App list: phone sends launcher apps and icons, desktop Apps page with search
+- [x] Open an app on the phone from the desktop (`SYSTEM_ALERT_WINDOW` grant; Android Settings row "Open apps from your computer"). Verified on the API 37 emulator, grant off and on
+- [x] View-only mirroring: `MediaProjection` + `MediaCodec` H.264, binary chunks, desktop decode window (OpenH264). Verified on the API 37 emulator: whole screen, consent turned down, Share again, app tile opens the app in the window, closing stops the phone, idle CPU 0 %
+- [ ] Mirroring on real phones (S6): encoder limits per OEM, the whole-screen-only dialog on OEM skins, rotation (the video keeps the size it started with)
+- [ ] Mouse and keyboard control through an `AccessibilityService`, off by default
+
 ## Later
-- [ ] Phone screen and app mirroring (not MVP, by the owner's request)
 - [ ] Continuity camera (phone as webcam)
 - [ ] Virtual monitor, drawing tablet, share input devices
 - [ ] Auto unlock (spike S5), instant hotspot helper, photo offers, clipboard history

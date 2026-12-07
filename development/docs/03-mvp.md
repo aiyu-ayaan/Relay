@@ -27,6 +27,11 @@ the MVP, but call continuity on Windows is a research spike (S2 in [`../TODO.md`
 13. **Find my phone / find this computer**, ping.
 14. **Run commands and lock** the computer from the phone.
 
+## Phone apps and mirroring (D12)
+
+Phone app list on the desktop, open an app on the phone, view-only screen mirroring in its own window, then
+opt-in mouse and keyboard control. One window per app is not possible for a third-party app (S6).
+
 ## Version 1.0 (full KDE Connect parity)
 
 SMS, connectivity report, system volume, remote input, presenter, browse phone files, screensaver inhibit,
@@ -34,7 +39,7 @@ proximity state, Windows call continuity (if spike S2 succeeds).
 
 ## Later
 
-Phone screen and app mirroring, continuity camera, virtual monitor, drawing tablet, share input devices,
+Continuity camera, virtual monitor, drawing tablet, share input devices,
 auto unlock, instant hotspot helper, photo offers, clipboard history, macOS desktop.
 
 ## Non-goals

@@ -20,8 +20,13 @@ Limits that follow from HFP:
 
 - Audio is narrowband (CVSD, 8 kHz), or wideband (mSBC, 16 kHz) when both sides support it. Expect headset
   quality, not hi-fi.
-- Only cellular calls, plus VoIP apps that register with Android Telecom (`ConnectionService`) and therefore route
-  to Bluetooth. VoIP apps that bypass Telecom stay on the phone.
+- Call *audio* on the computer: cellular calls, plus VoIP apps that register with Android Telecom
+  (`ConnectionService`) and therefore route to Bluetooth. VoIP apps that bypass Telecom keep their audio on the
+  phone. Call *state* is broader: app calls (WhatsApp, Telegram, Signal, Meet) ring in the desktop call window too,
+  from their call-style notification (§4, *verify* S15), with Answer / Decline / Hang up firing that notification's
+  own actions on the phone.
+- Only call audio, never media: Relay connects the phone's HFP profile alone and drops A2DP from phones, so
+  Instagram or YouTube on the phone keep playing on the phone (`apps/desktop/src/bluez.rs`, *verify* S1).
 - The computer needs a Bluetooth adapter with a working SCO path (most built-in laptop adapters; some USB dongles
   lack SCO over HCI).
 
@@ -48,10 +53,14 @@ default; the Telephony service (`bluez5.telephony-dbus-service`) defaults to on 
 ```
 # ~/.config/wireplumber/wireplumber.conf.d/90-relay-bluetooth.conf
 monitor.bluez.properties = {
-  bluez5.roles = [ a2dp_sink a2dp_source bap_sink bap_source hfp_hf hfp_ag ]
+  bluez5.roles = [ a2dp_source bap_source hfp_hf hfp_ag ]
   bluez5.hfphsp-backend = "native"
 }
 ```
+
+The roles leave out `a2dp_sink` and `bap_sink` on purpose: with them the computer becomes a speaker for the phone
+and every app's audio follows. Relay also drops A2DP at runtime for any bonded phone (BlueZ `DisconnectProfile`
+0x110A whenever a `MediaTransport1` appears), so the default configuration of a distribution is covered too.
 
 Which WirePlumber section passes the `bluez5.telephony*` keys to the plugin is *verify* (S1).
 
@@ -63,8 +72,8 @@ the usual annoyance of pairing a laptop with a phone.
 
 **Landed, untested (*verify*, S1):** `apps/desktop/src/telephony.rs`. When a call starts, the desktop looks for an
 `AudioGateway1` under `org.pipewire.Telephony` and sets `RejectSCO = true` on every transport. If one is there, the
-call banner offers **Answer here** / **Continue here**: `RejectSCO = false`, `Activate()`, then `Answer()` on an
-`incoming` `Call1`. Otherwise the banner says to connect the computer over Bluetooth. Not yet run: the dev machine
+call window offers **Answer here** / **Continue here**: `RejectSCO = false`, `Activate()`, then `Answer()` on an
+`incoming` `Call1`. Otherwise the window says to connect the computer over Bluetooth. Not yet run: the dev machine
 has PipeWire 1.0.5 and the emulator has no Bluetooth. Move to phone, guided bonding and default-device switching
 are still to do.
 
@@ -81,9 +90,14 @@ the line exclusively. Until the spike proves two-way audio, Windows gets call no
 
 ### First-time setup (once)
 
-1. After Relay pairing, the phone's Your devices card shows **Set up calls on <computer>**.
-2. Guided Bluetooth bonding ([`06-security-pairing.md`](06-security-pairing.md) §4).
-3. Relay confirms HFP is connected and offers an optional test ("Call your voicemail").
+1. Desktop Settings, Calls shows **Set up calls with <phone>** while that phone is online and not bonded; the call
+   window has the same **Set up** next to its Bluetooth hint.
+2. Guided Bluetooth bonding ([`06-security-pairing.md`](06-security-pairing.md) §4): the computer turns
+   discoverable and sends `calls.bt {bond:true}`, the phone calls `createBond()`, both OSes show their passkey.
+3. From then on, **Connect for calls automatically** (desktop Settings, Calls, on by default): whenever the phone
+   comes online on the Relay link, the computer sends `calls.bt`, the phone answers `calls.bt_status {bonded, name}`
+   and the computer runs BlueZ `ConnectProfile(HFP AG 0x111F)` on that phone, never `Connect()`, which would bring
+   A2DP up too. Like a phone with its car kit: no trip to Bluetooth settings (*verify* S1).
 4. Desktop Settings, Calls: **Ring on this computer** (on), **Ringtone**, **When a call starts** (§5).
 
 ### Incoming call
@@ -92,8 +106,10 @@ the line exclusively. Until the spike proves two-way audio, Windows gets call no
    PipeWire raises a `Call1` with state `incoming` at about the same time, carrying the caller id in
    `LineIdentification`. The desktop treats both as one call when they arrive within 3 s of each other (a phone has
    one ringing call at a time), matching numbers when both sides have one; whichever arrives first starts the UI.
-2. The desktop pauses media (§5) and shows a call toast window (Slint, always on top; a plain notification cannot
-   hold three buttons everywhere): **Answer**, **Decline**, **Answer on phone**.
+2. The desktop pauses media (§5) and shows the call window: its own small always-on-top window in the top-right
+   corner, opened without taking focus (a plain notification cannot hold three buttons everywhere). The main
+   window is never raised. Buttons: **Answer here** (with Bluetooth hands-free), **On phone**, **Decline**; it can
+   be hidden for the current call or open Relay's Phone page (desktop doc 09 §4).
 3. **Answer**: `Activate()` then `Call1.Answer()`. Audio uses the HFP source and sink nodes; Relay makes them the
    default input and output for the call and restores the previous defaults afterwards.
    **Decline**: `Call1.Hangup()`. **Answer on phone**: hides the toast; the phone keeps ringing.

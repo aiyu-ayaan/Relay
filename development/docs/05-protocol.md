@@ -42,7 +42,8 @@ Answers are `{"t":"ok","re":42,"b":{...}}` or `{"t":"err","re":42,"b":{"code":"d
 **Binary payloads** (file chunks, artwork, vCards in bulk) use a binary cleartext: 1 byte kind, 16 bytes transfer
 id, 8 bytes offset (little-endian), then raw bytes up to 256 KiB. No base64, unlike Switchboard (decision D6). They
 are sealed by the same session cipher as frames; a cleartext that does not start with `{` is a chunk, routed to the
-feature that owns its kind (`1` = `share`). Unknown kinds are dropped.
+feature that owns its kind (`1` = `share`, `2` = `screen`: transfer id = a random id per sharing session, offset =
+presentation time in µs, payload = one H.264 Annex-B access unit). Unknown kinds are dropped.
 
 ## 4. Capabilities
 
@@ -78,16 +79,24 @@ Direction: P = phone to desktop, D = desktop to phone.
 | `photos.get` | D | `{id}` | the desktop asks for the original |
 | `photos.part` | P | `{id, seq, data, last, name?}` | the original in 256 KiB base64 chunks, in order, paced by the socket queue (2 MiB), at most 100 MiB. `name` on `seq` 0, cleaned on the desktop; written only into the received-files folder (temp file, renamed when `last`). Interim until binary `share` transfers land |
 | `photos.failed` | P | `{id}` | not readable (deleted, no access) or the send failed |
+| `apps.list` | P | `{apps:[{pkg, label}], canOpen}` | launcher apps (Relay excluded), sorted by label, at most 500; on connect, app resume and package change (debounced 1 s). `pkg` must be a valid Android package name, `label` up to 64 chars. `canOpen`: the phone holds "Display over other apps", so `apps.open` can start an activity from the background (D12) |
+| `apps.icon` | P | `{pkg, data}` | one per frame after the list, base64url PNG 96 px (at most 64 KiB encoded, decoded with 256 px limits), once per connection per app |
+| `apps.open` | D | `{pkg}` | the phone starts the app's launcher activity, only for a package in the list it sent |
+| `apps.failed` | P | `{pkg, reason}` | `overlay` (no grant), `gone` (not in the list or uninstalled), `blocked` (the start threw) |
+| `screen.start` | D | `{max, pkg?}` | asks the phone to share its screen, scaled so the long side is at most `max` (320 to 1920, default 1280). The phone brings up Android's consent dialog (directly with "Display over other apps", else through a notification); whole screen only (`MediaProjectionConfig.createConfigForDefaultDisplay`, Android 14+), so apps opened from the computer always show. `pkg`: open that launcher app once sharing starts. While already sharing with this computer: answers `screen.started` again and opens `pkg` |
+| `screen.stop` | D | `{}` | stop sharing (the desktop window closed) |
+| `screen.started` | P | `{w, h}` | video size, multiples of 16, at most 4096 per side. Video follows as kind-2 binary chunks: H.264 Constrained Baseline from `MediaCodec`, 30 fps, I-frame every 2 s, SPS/PPS before every key frame. Units over 256 KiB, or sent while more than 1 MiB is queued, are dropped until the next key frame. No audio (hard rule 1) |
+| `screen.stopped` | P | `{reason}` | `denied` (consent cancelled), `ended` (stopped on the phone or the desktop), `busy` (sharing with another computer), `error` |
 | `handoff.open` | both | `{url}` | "Continue on computer/phone": opens in the default browser |
 | `media.players` | both | `{players:[{id, name, playing, title, artist, album, pos, len, rate, canNext, canPrev, canSeek, artId, art?}], denied}` | pushed on every playback or metadata change (debounced 200 ms), never polled. `pos` is the position when sent, so no shared clock is needed; the receiver moves the bar by `rate` until the next update. `art` (base64 JPEG, at most 256 px, 256 KiB) is sent once per connection per `artId`. Stopped players are left out. Both directions landed: the desktop reads MPRIS (Linux; Windows GSMTC later), with artwork only from local `file://` covers |
 | `media.cmd` | both | `{player, cmd:"play"|"pause"|"next"|"prev"|"seek", value?}` | `seek` takes `value` in ms. The receiver acts only on a `player` id it sent in its last `media.players`; the desktop seeks with MPRIS `SetPosition` and re-reads its players after every command. Volume later |
-| `calls.state` | P | `{state:"ringing"|"offhook"|"idle", number, name, dir:"in"|"out"}` | on connect and on every change; drives the desktop call banner and media pause. `name` from contacts on the phone. Unknown states are dropped on the desktop |
-| `calls.cmd` | D | `{cmd:"answer"|"decline"|"hangup"}` | about the phone's current call; `answer` picks it up **on the phone** (audio stays there, hard rule 1). Needs `ANSWER_PHONE_CALLS`; *verify* S10 |
+| `calls.state` | P | `{state:"ringing"|"offhook"|"idle", number, name, dir:"in"|"out", app?}` | on connect and on every change; drives the desktop call window and media pause. `name` from contacts on the phone. `app` names the app carrying an app call (WhatsApp...), read from its call-style notification; absent or empty for cellular. A cellular call wins when both exist. Unknown states are dropped on the desktop |
+| `calls.cmd` | D | `{cmd:"answer"|"decline"|"hangup"}` | about the phone's current call; `answer` picks it up **on the phone** (audio stays there, hard rule 1). Cellular needs `ANSWER_PHONE_CALLS` (*verify* S10); an app call fires its notification's answer / decline / hang-up intent (*verify* S15) |
 | `calls.recent` | P | `{calls:[{number, name, kind:"in"|"out"|"missed"|"rejected", time, dur}], denied}` | last 50, on connect, on app resume and on every call-log change (debounced 500 ms); `denied` when the call-log permission is off. Desktop keeps 100, text cleaned and capped at 64 chars |
 | `calls.dial` | D | `{number}` | digits with an optional leading `+`, 1 to 20 digits; never `*` or `#` (no MMI/USSD codes from a computer). Both sides validate. The call rings and is talked on the phone (hard rule 1) |
 | `call.handoff` | P | `{to:"desktop"|"phone"}` | phone-side "Continue on computer" button, see [`07-calls-and-media.md`](07-calls-and-media.md) |
-| `call.bt` | D | `{mac, name}` | desktop Bluetooth address, for guided bonding |
-| `call.bt_status` | both | `{bonded, hfp}` | |
+| `calls.bt` | D | `{mac, name, bond}` | the desktop's Bluetooth address and name, sent each time the phone comes online; `bond:true` only after the user pressed Set up, and then the phone starts bonding (doc 06 §4). The phone validates `mac` |
+| `calls.bt_status` | P | `{bonded, name}` | answer to `calls.bt`, and again when a bond completes; `name` is the phone's own Bluetooth name (empty without `BLUETOOTH_CONNECT`). The desktop then connects HFP only, when "Connect for calls automatically" is on |
 | `contacts.sync` | P | `{rev, xfer}` | vCard bundle as a transfer, sent when the revision changes |
 | `find.ring` / `find.stop` | both | `{}` | landed. The phone rings on `USAGE_ALARM` at full alarm volume (restored after) with vibration and an ongoing notification whose tap, Stop and swipe all stop it, for at most 60 s; the desktop plays a generated chime (`pw-play`, `paplay` or `aplay`; `PlaySound` on Windows) with a Stop dialog, for at most 30 s. Whichever side stops sends `find.stop` so the other resets |
 | `cmd.list` | D | `{cmds:[{id, name}]}` | landed: sent on connect and on every change; ids are SQLite integers. The phone keeps at most 100, names trimmed to 64 chars |

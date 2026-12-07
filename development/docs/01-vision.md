@@ -43,7 +43,7 @@ and Mac experience without changing either.
 | Find My (play sound) | Ring my phone, ring my computer | MVP |
 | Messages on Mac | SMS from the desktop | v1.0 |
 | Continuity Camera | Phone as a webcam | Later |
-| iPhone Mirroring | Phone screen and app mirroring | Later (explicitly not MVP) |
+| iPhone Mirroring | App list, open apps, screen mirroring (one app or whole screen) | MVP (D12) |
 | Sidecar | Phone or tablet as an extra display | Later |
 | Auto Unlock | Unlock the computer when the paired phone is near | Later (research) |
 | Instant Hotspot | Show and join the phone hotspot; Android blocks third-party toggling | Later (limited) |

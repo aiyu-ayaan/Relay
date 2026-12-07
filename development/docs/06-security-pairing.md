@@ -56,14 +56,18 @@ comes from the ephemeral keys. Sessions rekey after 2^32 frames or 24 h (whichev
 
 Call continuity needs a classic Bluetooth bond, which is separate from Relay pairing:
 
-1. After Relay pairing, the desktop sends `call.bt {mac, name}` over the encrypted link and makes its adapter
-   discoverable for 2 minutes (BlueZ `Adapter1.Discoverable`).
-2. The phone calls `BluetoothAdapter.getRemoteDevice(mac).createBond()` (needs `BLUETOOTH_CONNECT`).
+1. When the user presses **Set up** on the desktop, it makes its adapter pairable and discoverable for 2 minutes
+   (BlueZ `Adapter1.Discoverable`) and sends `calls.bt {mac, name, bond:true}` over the encrypted link.
+2. The phone validates the address (`BluetoothAdapter.checkBluetoothAddress`) and calls
+   `getRemoteDevice(mac).createBond()` (needs `BLUETOOTH_CONNECT`, asked with the calls permissions after pairing; phones paired earlier grant it from
+   Settings, **Calls on your computer**).
+   A `calls.bt` without `bond` only asks for `calls.bt_status`; it never starts bonding.
 3. Both OSes show their numeric comparison prompt; the user confirms the same six digits on both. Relay does not
    auto-confirm: the OS prompts stay authoritative. Mirroring the digits inside Relay's own UI would need the
    pairing-request broadcast on Android and Relay's own BlueZ agent on Linux, which competes with the desktop's
    agent (*verify*, S1); the MVP only explains the step.
-4. When the bond exists and HFP connects, both sides send `call.bt_status {bonded:true, hfp:true}`.
+4. When the bond completes (`ACTION_BOND_STATE_CHANGED`), the phone sends `calls.bt_status {bonded:true, name}`
+   with its own Bluetooth name; the desktop matches that name among bonded hands-free phones and connects HFP only.
 
 Because the MAC address arrives over an authenticated channel, a nearby attacker cannot swap in their own device
 without the user seeing a mismatched name and passkey.
@@ -87,7 +91,19 @@ Files received always land in `Downloads/Relay` (desktop) or the chosen folder v
 from the peer are never trusted ([`05-protocol.md`](05-protocol.md) §6). Artwork URLs from media players are
 fetched only for `file://` and public `http(s)` addresses, no redirects, max 512 KiB (Switchboard rule).
 
-## 7. Known limits
+## 7. What a paired computer may do (phone permissions)
+
+| Capability | Default | Where to change |
+|---|---|---|
+| Request screen capture (mirroring) | **Consent per session**: Android `MediaProjection` prompt every time | Phone system prompt; stops on window close or disconnect |
+| Launch launcher apps on the phone | **Off** until the phone grants **Open apps from your computer** (`SYSTEM_ALERT_WINDOW`) | Phone Settings, **Open apps from your computer** (Android "Display over other apps") |
+
+Screen capture is view-only and requires the user to approve Android's system `MediaProjection` consent dialog on
+each session; without `SYSTEM_ALERT_WINDOW` the prompt is delivered via a notification. App launching is limited to
+the phone's launcher apps and is gated by the one-time **Open apps from your computer** (`SYSTEM_ALERT_WINDOW`)
+grant that allows the background activity start.
+
+## 8. Known limits
 
 - The TLS certificate is not pinned; it only hides metadata. Inner keys are pinned, so an interceptor still cannot
   read or forge frames.

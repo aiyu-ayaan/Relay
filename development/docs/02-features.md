@@ -54,7 +54,7 @@ Feasibility: **Yes**, **Limited** (works with a platform restriction, see the no
 | Auto unlock with the phone | n/a | Spike | Spike | Later | Unlocking a session needs a PAM module or a privileged logind call; security review first |
 | Instant hotspot | Limited | Yes | Yes | Later | Third-party apps cannot toggle tethering (`TetheringManager` is a system API). Relay can open the tethering settings and send the hotspot credentials the user typed once |
 | Continuity camera (phone as webcam) | Yes | Yes (`v4l2loopback`) | Spike | Later | CameraX stream over the encrypted link |
-| Phone screen and app mirroring | Yes (`MediaProjection`) | Yes | Yes | Later | Explicitly out of the MVP. Per-app mirroring needs a virtual display that third-party apps may only get for their own content (*verify*, S6) |
+| Phone screen and app mirroring | Yes (`MediaProjection`) | Yes | Yes | MVP (D12) | App list, open on phone (`SYSTEM_ALERT_WINDOW`), view-only H.264 mirror, opt-in control via `AccessibilityService`. No window per app: needs `ACTIVITY_EMBEDDING` (S6) |
 | Photos: latest photo on the desktop | Yes | Yes | Yes | Later | Offer new camera photos for one tap |
 | Shared clipboard history | Yes | Yes | Yes | Later | Last 20 items, local only |
 | Auto-copy one-time codes | Yes | Yes | Yes | 1.0 | A 4 to 8 digit code in a phone notification (or SMS, once SMS lands) goes to the desktop clipboard with a toast. Detection runs on the desktop over `notif.posted` text, so no new message; off for apps on the allow list's mute list. Apple: "AutoFill from Messages" |

@@ -68,6 +68,8 @@ battery exemption. Whether a Wi-Fi-only association is possible is *verify* (S3)
 | `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (12+) | Set up calls | bonding, HFP state |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | onboarding (and Settings → Background & permissions) | always-on |
 | `READ_MEDIA_IMAGES`, `READ_MEDIA_VISUAL_USER_SELECTED` (14+) | right after pairing (all at once) | recent photos on the desktop; "Select photos" (partial access) is honoured and not asked again |
+| `SYSTEM_ALERT_WINDOW` ("Display over other apps") | Settings → Open apps from your computer, pointed at by the desktop Apps page banner | opening phone apps from the desktop: the background-activity-start exemption (D12, S6). Relay draws no overlay |
+| Screen capture consent (MediaProjection) | every time the computer asks (`screen.start`); whole screen only (Android 14+ is asked for the default display, no one-app choice) | phone screen on the computer: `ShareScreenActivity` shows the system dialog, `MirrorService` (foreground type `mediaProjection`) encodes H.264. *verify* on real phones (S6): encoder limits per OEM, consent behaviour on 16/17 |
 | `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS` | 1.0, turning on SMS | SMS |
 | `REQUEST_INSTALL_PACKAGES` | About, update | GitHub Releases self-update (as Worth and Switchboard) |
 

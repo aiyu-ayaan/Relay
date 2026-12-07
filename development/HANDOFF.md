@@ -1,3 +1,72 @@
+# Handoff: session 2026-12-07 (uncommitted work on `master`)
+
+Stopped by the owner mid-session. **Nothing below is committed.** The auto-mode classifier blocked `git commit`, so
+commit with the owner. A bug-fix-only patch is at `/tmp/claude-1000/s/733439671005/scratchpad/bugs-backup/bugs.patch`
+(scratch space, may be cleared). Board: issue #18 (sub-issue of #1) is In Progress; its scope boxes are not ticked yet.
+
+## Part 1: bug fixes (owner's report)
+
+| Bug | Fix | State |
+|---|---|---|
+| Bluetooth had to be connected by hand | `calls.bt` / `calls.bt_status`; desktop Set up (guided bonding, `apps/desktop/src/bluez.rs`); setting "Connect for calls automatically" (HFP only via BlueZ `ConnectProfile`), can be turned off | builds, unit-tested; *verify* on a real phone (S1) |
+| Laptop played all phone media (A2DP) | A2DP dropped from phones, HFP only, so media stays on the phone | same |
+| Only cellular calls; call opened the main window | App calls (WhatsApp etc.) from call-style notifications (`AppCall.kt`, `calls.state.app`), Answer / Decline / Hang up fire the notification actions; call shows in its own always-on-top top-right window (`call_window.rs`, `call.slint`), main window no longer raised | emulator + X11; *verify* per app (S15); Wayland placement is the compositor's |
+| Settings used a shared-element morph | Shared axis X for hierarchical screens, container transform kept for FAB and pairing cards, predictive back on every destination | emulator-verified |
+
+## Part 2: phone apps and screen mirroring (D12, issue #18)
+
+New crates `crates/features/apps`, `crates/features/screen`; Android `:feature:apps`, `:feature:screen`; desktop
+`ui/apps.slint`, `ui/mirror.slint`, `src/mirror.rs` (OpenH264 0.9 decoder, built from source; dev profile builds it
+at `opt-level = 3`). Protocol rows in doc 05 (`apps.*`, `screen.*`, binary kind 2), D12 in doc 12, S6 in doc 13.
+
+- **Apps page**: phone's launcher apps with icons and search. Clicking a tile opens the app on the phone and shows it
+  in the phone screen window. Needs the phone's "Open apps from your computer" grant (`SYSTEM_ALERT_WINDOW`); without
+  it the page shows a banner and a snack. One desktop window per phone app is **not possible** for a normal app
+  (needs `ACTIVITY_EMBEDDING`, S6); there is one window with the whole screen.
+- **Mirroring**: `MediaProjection` + `MediaCodec` H.264, view only. Consent every session. Without the grant the
+  consent dialog comes through a notification. Closing the window stops the phone; disconnect stops it too.
+- Emulator-verified (API 37, X11): whole screen, turned-down state + Share again, no-grant notification path, tile
+  opens app while mirroring, dark theme in the window, silent "Showing your screen" notification (own low channel),
+  idle CPU 0 %, ~37 % while mirroring (dev build).
+
+### Last changes, NOT yet tested (owner reported these)
+
+1. Owner: "when I click the app it opens on the phone, screen sharing is not opening". Cause: `mirror::active` was true
+   whenever the window had a phone, even when waiting, turned down or stopped, so a tile sent only `apps.open`.
+   Fix: new `mirror::streaming` (video showing, no status) used in `main.rs` `on_app_open`; otherwise it sends
+   `screen.start {pkg}` again.
+2. Owner: Android must offer **whole screen only**. `ShareScreenActivity` now passes
+   `MediaProjectionConfig.createConfigForDefaultDisplay()` on API 34+. The one-app `screen.visible` handling added
+   earlier this session was removed again (crate, desktop, Slint, `MirrorService`, doc 05).
+3. `noHistory` removed from `ShareScreenActivity` (would block `onActivityResult`).
+
+`cargo fmt`, clippy `-D warnings` and `cargo test --workspace` pass after these. **The Android app was not rebuilt or
+installed after 1 to 3.** Next: `./gradlew :app:assembleDevDebug :feature:screen:lintDebug testDevDebugUnitTest`,
+install, then check on the emulator: the dialog has no "Share one app"; tile click with the window in a stopped state
+asks for consent and then shows the app.
+
+### Still open
+
+- Release build size and release CPU while mirroring; Windows build of `openh264` (C++ from source) not tried.
+- Licensing sign-off to add as O5 in doc 12: building OpenH264 from source has no Cisco patent coverage (only Cisco's
+  prebuilt binary has it; the crate's `libloading` feature loads that).
+- Doc 06: add that a computer can ask for screen capture (consent-gated) and launch launcher apps (grant-gated).
+- Rotation: the video keeps the size it started with. Real phones (S6): encoder limits, OEM consent dialogs.
+- Mouse and keyboard control (`AccessibilityService`, off by default, hard rule 4): not started; owner decides.
+- Suggested commits: the four bug fixes separately, then `feat(apps)`, `feat(screen)`, `docs(devdocs)`. `main.rs`,
+  `app.slint`, `features.rs`, `strings.xml`, `SettingsScreen.kt` and `relay-service` hold hunks of several.
+- Disk: `target/debug/incremental` (~25 GB) was deleted when the drive hit 100 %.
+
+### Testing notes
+
+- Kill only the dev desktop: `for p in $(pgrep -x relay); do tr '\0' ' ' </proc/$p/cmdline | grep -q "target/debug/relay --dev" && kill $p; done`
+  (`pkill -f` killed the shell). Never touch the installed `~/.local/share/relay-app/relay --hidden`.
+- Close a window with `wmctrl -i -c <id>` (`xdotool windowclose` destroys it). Capture: `xwd -silent -id W > w.xwd; ffmpeg -i w.xwd out.png`.
+- Grant toggle: `adb shell appops set com.aiyu.relay.dev SYSTEM_ALERT_WINDOW allow|deny`.
+- `cargo clippy` does not rebuild the binary: run `cargo build -p relay-desktop` before testing UI changes.
+
+---
+
 # Handoff: M1 + M2 foundation (branch `feat/m1-m2-foundation`)
 
 Written for the next agent session. Delete or rewrite once M2 is closed after real-hardware verification. Tasks live in

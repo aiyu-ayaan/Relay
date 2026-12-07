@@ -84,6 +84,8 @@ Navigation rail (Material 3) with these destinations:
 | Devices | Paired phones as cards (battery, network, connection), Pair a phone, per-device feature switches, Forget |
 | Phone | The phone's recent calls, live (`calls.recent`), and a dialer (digits and a leading `+` only) that starts the call on the phone (`calls.dial`). States: no phone, call history off, loading, empty. Later: contacts search, call setup status (Bluetooth bond, HFP, PipeWire) |
 | (toolbar) Notifications | Not a rail page: a bell in the top toolbar with the count, opening a panel of the phone's notifications with app/notification icons (decoded off-thread and cached by `iconId`), dismiss, Clear all, action buttons and inline reply. New ones also pop up as desktop notifications (body escaped for freedesktop markup, attaching `image-data` icon on Linux). States: no phone, access off, loading, all caught up |
+| Apps | The phone's launcher apps as an icon grid with search (filtered in Rust). Click: the app opens on the phone and shows in the phone screen window (`screen.start` with `pkg`, or `apps.open` while already mirroring). **Show phone screen** button. A banner explains the "Open apps from your computer" grant when the phone lacks it (D12). States: no phone, loading, empty, no match |
+| Phone screen window | `MirrorWindow` (mirror.slint), its own resizable window sized to the phone's aspect. Kind-2 chunks go to one decoder thread (OpenH264, started on the first unit, blocked on its channel when idle); only the newest picture is handed to the UI thread. States: waiting (consent on the phone), turned down, stopped, busy, offline, each with Share again. Closing it sends `screen.stop`. View only for now |
 | Photos | The phone's 30 latest photos as a thumbnail grid, live. Click: the original is saved into the received-files folder (`Downloads/Relay`, `Downloads/Relay Dev` for the dev build) and opened with the default app; a second click opens the saved file. Open folder button. States: no phone, photos off, loading, empty, "photos you chose" (partial access) |
 | Files | Transfers of this session both ways, newest first, with progress, Cancel and Open. Send files opens the system file chooser (`rfd`: xdg-desktop-portal on Linux, the common dialog on Windows); received files land in the received-files folder, with a snack and a desktop notification. Links from the phone open in the browser (http/https only), text goes to the clipboard. No drop zone: Slint 1.19's winit backend does not deliver files dropped from other apps |
 | Media | The phone's players, live: artwork, title, artist, a position bar that moves on its own between updates (a 500 ms timer that runs only while this page shows something playing), play/pause, previous, next and click-to-seek. This computer's own players go to the phone's Media remote, not to this page |
@@ -91,8 +93,13 @@ Navigation rail (Material 3) with these destinations:
 | Settings | General (autostart, theme), Calls (ring, ringtone, when a call starts), Files (folder), Commands, Advanced (ports, logs) |
 
 Plus two special windows: the **pairing dialog** (QR and typed code side by side, countdown, fingerprint on
-success) and the **call toast** (always-on-top, bottom-right; see [`07-calls-and-media.md`](07-calls-and-media.md)
-§4).
+success) and the **call window** (`CallWindow` in `ui/call.slint`, driven by `src/call_window.rs`; see
+[`07-calls-and-media.md`](07-calls-and-media.md) §4). It is a separate frameless, always-on-top window in the
+top-right corner of the current monitor, like a phone's heads-up call card, so a call never raises or covers the
+main window. It mirrors `AppWindow`'s `call-*` properties, opens without taking focus (winit `with_active(false)`
+through the `BackendSelector` attributes hook) and is an X11 `_NET_WM_WINDOW_TYPE_NOTIFICATION` (no taskbar entry).
+Its close button hides it for the current call; Open Relay shows the main window on the Phone page. Placement uses
+the unstable `slint::winit_030` accessor (pinned `~1.19`); on Wayland the compositor decides placement and focus.
 
 ## 5. Platform backends (`relay-service/src/platform/`)
 

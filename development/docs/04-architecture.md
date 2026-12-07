@@ -45,6 +45,8 @@ Relay/
 │   │   ├── notifications/      relay-feature-notifications: notif.* mirroring, icons, actions, reply
 │   │   ├── media/              relay-feature-media: bidirectional media.* player state & control
 │   │   ├── photos/             relay-feature-photos: recent photos thumbnails & original fetch
+│   │   ├── apps/               relay-feature-apps: launcher app list, icons, open on phone
+│   │   ├── screen/             relay-feature-screen: screen.* and kind-2 video chunks to the decoder
 │   │   ├── clipboard/          relay-feature-clipboard: bidirectional clip.set text sync
 │   │   ├── share/              relay-feature-share: chunked resumable file transfers & link/text handoff
 │   │   ├── find/               relay-feature-find: find.ring / find.stop both ways (the desktop owns the sound)
@@ -72,6 +74,8 @@ Relay/
 │       ├── feature/notifications/ notification mirroring, per-app filter, icons & inline reply
 │       ├── feature/media/      phone media sessions & desktop Media remote screen
 │       ├── feature/photos/     recent photos thumbnails & original fetch
+│       ├── feature/apps/       launcher app list & icons, open apps (SYSTEM_ALERT_WINDOW)
+│       ├── feature/screen/     MediaProjection consent, capture service, H.264 encoder
 │       ├── feature/clipboard/  clipboard sync & Send clipboard tile/action
 │       ├── feature/share/      ShareActivity ("Send to computer", "Open on computer") & chunked transfers
 │       └── feature/remote/     Control screen: find (both ways), cmd and lock handlers
@@ -127,7 +131,7 @@ Phone rings ─► TelephonyCallback (RINGING) ─► telephony.state{ringing, n
                                                           │
              HFP AG sends RING/+CLIP ─► PipeWire ─► org.pipewire.Telephony Call1 (state "incoming")
                                                           │
-desktop: merge both signals (3 s window, number if known) ─► pause MPRIS players ─► show call toast [Answer] [Decline]
+desktop: merge both signals (3 s window, number if known) ─► pause MPRIS players ─► corner call window [Answer] [Decline]
 [Answer] ─► Call1.Answer() over D-Bus ─► SCO audio opens ─► PipeWire HFP nodes become default for the call
 hang-up ─► Call1 removed / telephony.idle ─► resume players Relay paused
 ```

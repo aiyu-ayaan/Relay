@@ -68,15 +68,17 @@ only, never ad-hoc tweens (Worth rule). Shared elements go through `:core:design
 | Device connects | Status pill morphs (outline to filled) with `fastSpatialSpec`; icon container shape morphs once |
 | Searching | `LoadingIndicator` (expressive) inside the device icon container |
 | Onboarding to Your devices | Brand mark `sharedElement` (`SharedKeys.BRAND`); Get started morphs into the Add a computer FAB (`ADD`) |
-| FAB to Add a computer, gear to Settings | Container transform, `sharedBounds` (`ADD`, `SETTINGS`); screens remeasure, controls scale |
+| FAB to Add a computer | Container transform, `sharedBounds` (`ADD`); the screen remeasures, the FAB scales. The only container transform between destinations: the FAB *is* the thing it opens |
+| Hierarchical screens (Settings, notification apps, media and remote control) | Shared axis X in the `NavHost` (`MainActivity`): forward slides in 30 dp from the end with a fade on `defaultSpatialSpec` / `defaultEffectsSpec`, back reverses. A gear icon is a command, not a container, so it never morphs into a screen |
 | Scan QR / Enter code card to its step | Container transform inside the pairing `AnimatedContent` (`SCAN`, `CODE`) |
 | Card to device detail | Plain bottom sheet: `ModalBottomSheet` draws in its own window, shared bounds cannot reach it |
 | Transfer progress | `LinearWavyProgressIndicator` |
 | Pairing success | Fingerprint chips stagger in, 30 ms apart |
 | Incoming call (desktop toast) | Slides up 24 px and fades in over 200 ms; ring pulse on the avatar |
-| Predictive back | Worth / Clavis `PredictiveBackContainer` |
+| Predictive back | `enableOnBackInvokedCallback` on; `NavHost` seeks its pop transitions with the gesture, so every screen previews the one beneath; the leaving screen shrinks to 90% and drifts with the finger. Inner `BackHandler`s are enabled only while they have an inner step to pop (pairing), otherwise they would swallow the preview |
 | Desktop page switch | `Enter` (`components.slint`): fade over `Motion.medium` while rising 12 px and settling from 98% scale over `Motion.long`, emphasized decelerate; the flip is set by a one-frame `Timer` because a change made in `init` is not animated |
-| Desktop alerts panel, call banner | Fade in and scale from 94% out of the toolbar edge, same specs |
+| Desktop alerts panel | Fade in and scale from 94% out of the toolbar edge, same specs |
+| Desktop call window | Its card fades in and settles from 94% out of the top-right corner, same specs |
 | Desktop Ringing dialog | Same as ConfirmDialog: scrim fade, card rises 16 px |
 
 **Reduced motion**: Android `ANIMATOR_DURATION_SCALE == 0` and the desktop OS "reduce animations" setting turn
