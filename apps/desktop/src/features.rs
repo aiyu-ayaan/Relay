@@ -26,8 +26,14 @@ struct Phone {
     notifs_denied: bool,
     players: Option<Vec<PlayerRow>>,
     media_denied: bool,
-    /// `(state, number, name, dir)` of the phone's current call.
-    call: (String, SharedString, SharedString, SharedString),
+    /// `(state, number, name, dir, app)` of the phone's current call; `app` is empty for a cellular call.
+    call: (
+        String,
+        SharedString,
+        SharedString,
+        SharedString,
+        SharedString,
+    ),
     photos: Option<Vec<PhotoRow>>,
     photos_denied: bool,
     photos_partial: bool,
@@ -144,14 +150,12 @@ pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Eff
         }
         if feature == "calls" && data["op"] == "state" {
             let state = data["state"].as_str().unwrap_or("idle").to_string();
-            if state != phone.call.0 {
-                w.set_call_seconds(0);
-            }
             phone.call = (
                 state.clone(),
                 self::s(&data["number"]),
                 self::s(&data["name"]),
                 self::s(&data["dir"]),
+                self::s(&data["app"]),
             );
             return Effect::Call(state);
         }
@@ -652,6 +656,7 @@ fn refresh(w: &AppWindow) {
         w.set_call_number(call.1);
         w.set_call_name(call.2);
         w.set_call_dir(call.3);
+        w.set_call_app(call.4);
         w.set_photos_known(phone.is_some_and(|p| p.photos.is_some()));
         w.set_photos_denied(phone.is_some_and(|p| p.photos_denied));
         w.set_photos_partial(phone.is_some_and(|p| p.photos_partial));

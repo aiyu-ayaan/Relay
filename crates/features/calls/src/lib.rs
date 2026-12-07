@@ -53,6 +53,9 @@ struct State {
     name: String,
     #[serde(default)]
     dir: String,
+    /// The app carrying an app call (WhatsApp...); absent for a cellular call.
+    #[serde(default)]
+    app: String,
 }
 
 #[derive(Deserialize)]
@@ -78,7 +81,7 @@ impl Feature for Calls {
                 let dir = if s.dir == "out" { "out" } else { "in" };
                 ctx.emit(
                     self.cap(),
-                    json!({ "op": "state", "state": s.state, "number": clean(&s.number), "name": clean(&s.name), "dir": dir }),
+                    json!({ "op": "state", "state": s.state, "number": clean(&s.number), "name": clean(&s.name), "dir": dir, "app": clean(&s.app) }),
                 );
             }
             return;
@@ -185,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn bt_status() {
+    fn bt_status_and_app_calls() {
         let (out, _o) = unbounded_channel();
         let (events, mut ev) = unbounded_channel();
         let ctx = Ctx {
@@ -205,6 +208,14 @@ mod tests {
         );
         Calls.handle(&ctx, &Frame::new(BT_STATUS, json!({ "name": "x" })));
         assert!(ev.try_recv().is_err(), "bonded is required");
+        Calls.handle(
+            &ctx,
+            &Frame::new(
+                STATE,
+                json!({ "state": "ringing", "name": "Asha", "app": "WhatsApp" }),
+            ),
+        );
+        assert_eq!(ev.try_recv().unwrap().data["app"], "WhatsApp");
         assert_eq!(bt_frame("AA:BB", "pc", true).b["bond"], true);
     }
 

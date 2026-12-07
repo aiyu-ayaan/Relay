@@ -26,6 +26,9 @@ object Listener {
         fun onListenerConnected() {}
         fun onPosted(sbn: StatusBarNotification) {}
         fun onRemoved(sbn: StatusBarNotification) {}
+
+        /** Hears every app, past the notification allow-list (calls are not forwarded notifications). */
+        val unfiltered: Boolean get() = false
     }
 
     private const val MAX_SEEN_PACKAGES = 512
@@ -72,13 +75,13 @@ object Listener {
 
     internal fun dispatchPosted(sbn: StatusBarNotification) {
         recordSeen(sbn.packageName)
-        if (!isPackageAllowed(sbn.packageName)) return
-        each { it.onPosted(sbn) }
+        val allowed = isPackageAllowed(sbn.packageName)
+        each { if (allowed || it.unfiltered) it.onPosted(sbn) }
     }
 
     internal fun dispatchRemoved(sbn: StatusBarNotification) {
-        if (!isPackageAllowed(sbn.packageName)) return
-        each { it.onRemoved(sbn) }
+        val allowed = isPackageAllowed(sbn.packageName)
+        each { if (allowed || it.unfiltered) it.onRemoved(sbn) }
     }
 
     internal fun attach(s: RelayListener) {

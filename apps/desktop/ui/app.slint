@@ -13,11 +13,11 @@ import { PhonePage, CallRow } from "phone.slint";
 import { AlertsBell, AlertsPanel, NotifRow, NotifAction } from "alerts.slint";
 import { MediaPage, PlayerRow } from "media.slint";
 import { PhotosPage, PhotoRow, PhotoIcons } from "photos.slint";
-import { CallBanner } from "call.slint";
+import { CallWindow } from "call.slint";
 import { FilesPage, TransferRow } from "files.slint";
 import { CommandsPage, CommandRow, RemoteIcons, RingDialog } from "remote.slint";
 
-export { DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, TransferRow, CommandRow, Scheme }
+export { CallWindow, DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, TransferRow, CommandRow, Scheme }
 
 export enum Page { devices, phone, photos, files, media, commands, settings }
 
@@ -145,21 +145,15 @@ export component AppWindow inherits Window {
     in property <string> call-number;
     in property <string> call-name;
     in property <string> call-dir;
+    in property <string> call-app;
     // The online phone is bonded to this computer over Bluetooth (from `calls.bt_status`).
     in property <bool> calls-bt-bonded;
     in property <bool> calls-bt-auto: true;
     callback set-calls-bt-auto(bool);
     // Make this computer pairable and ask the phone to bond to it.
     callback setup-calls-bt();
-    in-out property <int> call-seconds;
-    callback call-cmd(string);
-    in property <bool> call-bt-ready;
-    callback call-continue-here();
-    Timer {
-        interval: 1s;
-        running: call-state == "offhook";
-        triggered => { call-seconds += 1; }
-    }
+    // The call itself shows in `CallWindow` (call.slint), its own window; it reads the theme from here.
+    out property <bool> is-dark: Scheme.dark;
     // Ticks only while the Media page shows something playing (idle CPU stays near zero).
     Timer {
         interval: 500ms;
@@ -202,7 +196,6 @@ export component AppWindow inherits Window {
             : kind == "file_failed" ? @tr("A transfer didn't finish. Try again.")
             : kind == "link_opened" ? @tr("Opened a link from {}", name)
             : kind == "text_received" ? @tr("Copied text shared from {}", name)
-            : kind == "call_here_failed" ? @tr("Couldn't move the call to this computer. Check the Bluetooth connection.")
             : kind == "cmd_ran" ? @tr("Your phone ran {}", name)
             : kind == "cmd_failed" ? @tr("Couldn't run {}. Check the command.", name)
             : kind == "lock_failed" ? @tr("Your phone asked to lock this computer, but locking failed.")
@@ -529,20 +522,6 @@ export component AppWindow inherits Window {
 
             if alerts-open: TouchArea {
                 clicked => { alerts-open = false; }
-            }
-            if call-state != "idle" && phone-online: CallBanner {
-                width: min(640px, parent.width - 2 * Space.md);
-                x: (parent.width - self.width) / 2;
-                y: 60px;
-                state: call-state;
-                number: call-number;
-                name: call-name;
-                dir: call-dir;
-                phone-name: phone-name;
-                seconds: call-seconds;
-                bt-ready: call-bt-ready;
-                cmd(c) => { root.call-cmd(c); }
-                continue-here => { root.call-continue-here(); }
             }
             if alerts-open: AlertsPanel {
                 width: min(400px, parent.width - 2 * Space.md);

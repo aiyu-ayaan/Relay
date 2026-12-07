@@ -9,6 +9,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bluez;
+mod call_window;
 mod clipboard;
 mod features;
 mod instance;
@@ -72,7 +73,7 @@ fn on_call_state(w: &AppWindow, state: &str) {
         let w = w.as_weak();
         std::thread::spawn(move || {
             let ready = telephony::ready();
-            let _ = w.upgrade_in_event_loop(move |w| w.set_call_bt_ready(ready));
+            let _ = w.upgrade_in_event_loop(move |_| call_window::set_bt_ready(ready));
         });
     }
     if state == "ringing" {
@@ -92,10 +93,9 @@ fn on_call_state(w: &AppWindow, state: &str) {
             w.get_phone_name().to_string(),
             true,
         );
-        if !w.window().is_visible() {
-            let _ = w.show();
-        }
     }
+    // The call shows in its own corner window; the main window stays where the user left it.
+    call_window::sync(w);
 }
 
 /// Asks phone `id` whether it is bonded to this computer over Bluetooth; `bond` makes this computer pairable and
@@ -266,6 +266,14 @@ fn main() {
     };
     let focus_rx = instance_guard.take_focus_rx();
 
+    // Winit is the only backend Relay builds; the hook keeps the call window from stealing focus.
+    if let Err(e) = slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .with_winit_window_attributes_hook(call_window::attributes)
+        .select()
+    {
+        tracing::warn!("select winit backend: {e}");
+    }
     let window = AppWindow::new().expect("create window");
     // Wayland and X11 docks match this to `relay.desktop` (scripts/install-linux.sh) for the icon.
     let _ = slint::set_xdg_app_id("relay");
@@ -300,6 +308,8 @@ fn main() {
             let _ = slint::invoke_from_event_loop(move || {
                 if let (Some(w), Some(t)) = (w.upgrade(), t.upgrade()) {
                     apply(&w, &t, ev, env_theme);
+                    // A phone going offline mid-call also closes the call window.
+                    call_window::sync(&w);
                 }
             });
         },
@@ -440,33 +450,33 @@ fn main() {
             let _ = std::fs::create_dir_all(&received);
             open_path(received.clone());
         });
-        let send = send_current.clone();
-        window.on_call_cmd(move |cmd| {
-            send(relay_feature_calls::cmd_frame(&cmd));
-        });
-        let w = window.as_weak();
-        window.on_call_continue_here(move || {
-            let w = w.clone();
-            std::thread::spawn(move || {
-                if let Err(e) = telephony::continue_here() {
-                    tracing::warn!("continue call here: {e}");
-                    let _ = w.upgrade_in_event_loop(|w| {
-                        w.invoke_snack("call_here_failed".into(), SharedString::new(), 0)
-                    });
-                }
-            });
-        });
         let c = cmd.clone();
         window.on_set_calls_bt_auto(move |on| {
             let _ = c.send(UiCommand::SetCallsBtAuto(on));
         });
         let c = cmd.clone();
-        window.on_setup_calls_bt(move || {
+        let setup = move || {
             if let Some((id, _)) = features::current_phone() {
                 ask_bt(c.clone(), id, true);
             }
-        });
+        };
+        let s = setup.clone();
+        window.on_setup_calls_bt(s);
         bluez::watch_media();
+        let send = send_current.clone();
+        call_window::init(
+            &window,
+            move |cmd| send(relay_feature_calls::cmd_frame(cmd)),
+            || {
+                std::thread::spawn(|| {
+                    if let Err(e) = telephony::continue_here() {
+                        tracing::warn!("continue call here: {e}");
+                        let _ = slint::invoke_from_event_loop(call_window::set_failed);
+                    }
+                });
+            },
+            setup,
+        );
         let (c, w) = (cmd.clone(), window.as_weak());
         window.on_ring(move |id| {
             if let Some(w) = w.upgrade() {

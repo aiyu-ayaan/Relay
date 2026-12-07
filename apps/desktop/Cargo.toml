@@ -26,7 +26,8 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 relay-core.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 serde_json.workspace = true
-slint = { version = "1.19", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "system-tray"] }
+# `~`: the winit accessor (call window placement) is unstable API and may change in a minor release.
+slint = { version = "~1.19", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "system-tray", "unstable-winit-030"] }
 qrcode = { version = "0.14", default-features = false }
 # Already built for Slint's copy and paste; one long-lived handle owns what Relay copies.
 arboard = { version = "3", default-features = false }

@@ -17,6 +17,7 @@ import com.aiyu.relay.core.link.FeatureHandler
 import com.aiyu.relay.core.link.FeatureLink
 import com.aiyu.relay.core.link.Frame
 import com.aiyu.relay.core.link.frame
+import com.aiyu.relay.core.listener.Listener
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -62,16 +63,24 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
         }
     }
     @Volatile private var observing = false
-    private val live = LiveCall(context, handler) { body -> val f = frame("calls.state", body); links.values.forEach { it.send(f) } }
+    private val sendState: (JsonObject) -> Unit = { body -> val f = frame("calls.state", body); links.values.forEach { it.send(f) } }
+    private val live = LiveCall(context, handler, sendState)
+    // A cellular call wins: some OEM in-call UIs post their call notification from a package that is not the
+    // default dialer, which would otherwise report the same call twice.
+    private val app = AppCall(context, handler) { body -> if (live.current()["state"] == JsonPrimitive("idle")) sendState(body) }
     private val bt = BtBond(context)
+
+    /** A cellular call wins over an app call; with neither, the cellular listener's `idle`. */
+    private fun state() = live.current().takeIf { it["state"] != JsonPrimitive("idle") || !app.active } ?: app.current()
 
     override fun onConnected(link: FeatureLink) {
         links[link.computerId] = link
         handler.post {
             observe()
             live.start()
+            if (Listener.add(app)) app.onListenerConnected()
             link.send(snapshot())
-            link.send(frame("calls.state", live.current()))
+            link.send(frame("calls.state", state()))
         }
     }
 
@@ -81,6 +90,7 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
             handler.post {
                 unobserve()
                 live.stop()
+                Listener.remove(app)
             }
         }
     }
@@ -103,7 +113,8 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
             }
             "calls.cmd" -> {
                 val cmd = frame.b["cmd"]?.jsonPrimitive?.contentOrNull ?: return
-                handler.post { live.command(cmd) }
+                // The computer's call window acts on whichever call it shows: an app call when no cellular call is up.
+                handler.post { if (live.current()["state"] != JsonPrimitive("idle") || !app.command(cmd)) live.command(cmd) }
             }
             "calls.bt" -> {
                 val mac = frame.b["mac"]?.jsonPrimitive?.contentOrNull ?: return
