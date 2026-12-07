@@ -38,6 +38,7 @@ export global Icons {
     out property <image> info: @image-url("icons/info.svg");
     out property <image> brand: @image-url("icons/brand.svg");
     out property <image> sync: @image-url("icons/sync_alt.svg");
+    out property <image> download: @image-url("icons/download.svg");
     out property <image> chevron-right: @image-url("icons/chevron_right.svg");
     out property <image> ring: @image-url("icons/notifications_active.svg");
 }
@@ -426,6 +427,18 @@ export component SettingsPage inherits Rectangle {
     callback setup-calls-bt();
     callback set-theme(int);
     callback retry-backend();
+    // In-app update (doc 09 §8). State: checking, available, none, failed, dev, unsupported, downloading,
+    // install_failed, not_writable, restarting. Channel: 0 stable, 1 beta, 2 alpha.
+    in property <string> update-state: "checking";
+    in property <string> update-version;
+    in property <string> update-installed;
+    in property <string> update-notes;
+    in property <int> update-progress;
+    in property <int> update-channel;
+    callback check-update();
+    callback install-update();
+    callback set-update-channel(int);
+    callback open-releases();
 
     ScrollView {
         HorizontalLayout {
@@ -536,6 +549,135 @@ export component SettingsPage inherits Rectangle {
                                 label-2: @tr("Nothing");
                                 check-icon: Icons.check;
                                 choose(mode) => { set-call-media(mode); }
+                            }
+                        }
+                    }
+                }
+                Label { text: @tr("Updates"); color: Scheme.primary; font-size: Type.label-large; font-weight: Type.semibold; }
+                VerticalLayout {
+                    spacing: Space.xxs;
+                    Rectangle {
+                        background: update-state == "available" ? Scheme.primary-container : Scheme.surface-container-low;
+                        border-top-left-radius: Shape.large;
+                        border-top-right-radius: Shape.large;
+                        border-bottom-left-radius: Shape.extra-small;
+                        border-bottom-right-radius: Shape.extra-small;
+                        VerticalLayout {
+                            padding: Space.lg;
+                            spacing: Space.md;
+                            HorizontalLayout {
+                                spacing: Space.lg;
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+                                    ShapeIcon {
+                                        size: 40px;
+                                        icon: Icons.download;
+                                        container: update-state == "available" ? Scheme.primary : Scheme.secondary-container;
+                                        tint: update-state == "available" ? Scheme.on-primary : Scheme.on-secondary-container;
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: Space.xxs;
+                                    property <color> fg: update-state == "available" ? Scheme.on-primary-container : Scheme.on-surface;
+                                    Label {
+                                        color: parent.fg;
+                                        font-size: Type.body-large;
+                                        font-weight: Type.medium;
+                                        wrap: word-wrap;
+                                        text: update-state == "available" ? @tr("Relay {} is available", update-version)
+                                            : update-state == "none" ? @tr("Relay is up to date")
+                                            : update-state == "failed" ? @tr("Couldn't check for updates")
+                                            : update-state == "dev" ? @tr("Development build")
+                                            : update-state == "unsupported" ? @tr("Updates aren't available on this system")
+                                            : update-state == "downloading" ? @tr("Downloading Relay {}…", update-version)
+                                            : update-state == "install_failed" ? @tr("The update didn't install")
+                                            : update-state == "not_writable" ? @tr("Relay can't update itself here")
+                                            : update-state == "restarting" ? @tr("Restarting on Relay {}…", update-version)
+                                            : @tr("Checking for updates…");
+                                    }
+                                    Label {
+                                        color: update-state == "available" ? Scheme.on-primary-container : Scheme.on-surface-variant;
+                                        wrap: word-wrap;
+                                        text: update-state == "failed" ? @tr("GitHub couldn't be reached. You have {}.", update-installed)
+                                            : update-state == "dev" ? @tr("{} is built from source and doesn't update from releases.", update-installed)
+                                            : update-state == "unsupported" ? @tr("Get new versions from the releases page.")
+                                            : update-state == "downloading" ? @tr("{}% downloaded", update-progress)
+                                            : update-state == "install_failed" ? @tr("The download failed or didn't match its checksum. Try again.")
+                                            : update-state == "not_writable" ? @tr("It runs from a folder it can't write to. Download {} from the releases page.", update-version)
+                                            : update-state == "restarting" ? @tr("Relay closes and opens again in a moment.")
+                                            : update-state == "available" ? @tr("You have {}. Relay restarts to finish.", update-installed)
+                                            : @tr("You have {}.", update-installed);
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+                                    if update-state == "available": Button { kind: ButtonKind.filled; text: @tr("Update and restart"); clicked => { install-update(); } }
+                                    if update-state == "install_failed": Button { kind: ButtonKind.tonal; text: @tr("Try again"); clicked => { install-update(); } }
+                                    if update-state == "none" || update-state == "failed": Button { kind: ButtonKind.outlined; text: @tr("Check again"); clicked => { check-update(); } }
+                                    if update-state == "unsupported" || update-state == "not_writable": Button { kind: ButtonKind.outlined; text: @tr("Open releases page"); clicked => { open-releases(); } }
+                                }
+                            }
+                            if update-state == "downloading": Rectangle {
+                                height: 4px;
+                                border-radius: 2px;
+                                background: Scheme.secondary-container;
+                                accessible-role: progress-indicator;
+                                accessible-value: update-progress;
+                                accessible-value-minimum: 0;
+                                accessible-value-maximum: 100;
+                                Rectangle {
+                                    x: 0;
+                                    width: parent.width * Math.clamp(update-progress / 100, 0, 1);
+                                    border-radius: 2px;
+                                    background: Scheme.primary;
+                                }
+                            }
+                        }
+                    }
+                    if update-state != "dev": ListRow {
+                        icon: Icons.sync;
+                        title: @tr("Release channel");
+                        supporting: update-channel == 2 ? @tr("Alpha: the newest builds first. Expect rough edges.")
+                            : update-channel == 1 ? @tr("Beta: new features before they reach Stable.")
+                            : @tr("Stable: tested releases only.");
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            Segmented3 {
+                                selected: update-channel;
+                                label-0: @tr("Stable");
+                                label-1: @tr("Beta");
+                                label-2: @tr("Alpha");
+                                check-icon: Icons.check;
+                                choose(c) => { set-update-channel(c); }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        background: Scheme.surface-container-low;
+                        border-top-left-radius: Shape.extra-small;
+                        border-top-right-radius: Shape.extra-small;
+                        border-bottom-left-radius: Shape.large;
+                        border-bottom-right-radius: Shape.large;
+                        VerticalLayout {
+                            padding: Space.lg;
+                            spacing: Space.sm;
+                            Label {
+                                text: update-state == "available" || update-state == "downloading" || update-state == "install_failed" || update-state == "not_writable"
+                                    ? @tr("What's new in {}", update-version) : @tr("In this version");
+                                font-size: Type.body-large;
+                                font-weight: Type.medium;
+                            }
+                            Label {
+                                text: update-notes != "" ? update-notes
+                                    : update-state == "checking" ? @tr("Loading release notes…")
+                                    : @tr("This release has no notes.");
+                                color: Scheme.on-surface-variant;
+                                wrap: word-wrap;
                             }
                         }
                     }

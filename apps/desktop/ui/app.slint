@@ -91,6 +91,17 @@ export component AppWindow inherits Window {
     callback quit();
     callback set-theme(int);
     callback retry-backend();
+    // In-app update (pages.slint SettingsPage).
+    in property <string> update-state: "checking";
+    in property <string> update-version;
+    in property <string> update-installed;
+    in property <string> update-notes;
+    in property <int> update-progress;
+    in property <int> update-channel;
+    callback check-update();
+    callback install-update();
+    callback set-update-channel(int);
+    callback open-releases();
 
     // The phone the feature pages show: the first online one (shortcut: no picker until two phones are common).
     in property <string> phone-name;
@@ -183,6 +194,7 @@ export component AppWindow inherits Window {
             : kind == "pinged" ? @tr("Ping from {}", name)
             : kind == "file_received" ? @tr("File from your phone")
             : kind == "cmd_ran" ? @tr("Ran {}", name)
+            : kind == "update" ? @tr("Relay {} is available", name)
             : @tr("Relay")
     }
     public pure function notify-body(kind: string, name: string, n: int) -> string {
@@ -190,6 +202,7 @@ export component AppWindow inherits Window {
             : kind == "pinged" ? @tr("{} pinged this computer.", name)
             : kind == "file_received" ? @tr("{} is in your Downloads folder.", name)
             : kind == "cmd_ran" ? @tr("Your phone ran this command.")
+            : kind == "update" ? @tr("Open Settings to update.")
             : ""
     }
 
@@ -546,6 +559,16 @@ export component AppWindow inherits Window {
                     setup-calls-bt => { root.setup-calls-bt(); }
                     set-theme(mode) => { root.set-theme(mode); }
                     retry-backend => { root.retry-backend(); }
+                    update-state: update-state;
+                    update-version: update-version;
+                    update-installed: update-installed;
+                    update-notes: update-notes;
+                    update-progress: update-progress;
+                    update-channel: update-channel;
+                    check-update => { root.check-update(); }
+                    install-update => { root.install-update(); }
+                    set-update-channel(c) => { root.set-update-channel(c); }
+                    open-releases => { root.open-releases(); }
                 }
             }
 

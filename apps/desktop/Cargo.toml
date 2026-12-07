@@ -38,14 +38,17 @@ dirs = "6"
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 openh264 = "0.9"
+# http(s) cover art and the GitHub release check; its rustls and ring are the ones relay-link already builds.
+# Cover art: public hosts only (rule 3).
+ureq = { version = "2", default-features = false, features = ["tls"] }
+# Checks a downloaded update against the SHA-256 GitHub reports; already built by relay-core.
+sha2 = "0.10"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Already built for Slint's accessibility; used to detect a tray host.
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 # Already built by arboard; XFixes tells us when the clipboard changes, so the watcher sleeps until then.
 x11rb = { version = "0.13", features = ["xfixes"] }
-# http(s) cover art; its rustls and ring are the ones relay-link already builds. Public hosts only (rule 3).
-ureq = { version = "2", default-features = false, features = ["tls"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_Media_Audio", "Win32_System_DataExchange", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_Threading"] }

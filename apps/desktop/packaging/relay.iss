@@ -52,6 +52,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Run]
 Filename: "{app}\relay.exe"; Description: "{cm:LaunchProgram,Relay}"; Flags: nowait postinstall skipifsilent
+; The in-app updater (apps/desktop/src/update.rs) runs this setup with /SILENT /relaunch=1: start the new Relay.
+Filename: "{app}\relay.exe"; Flags: nowait; Check: Relaunch
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM relay.exe /F"; Flags: runhidden; RunOnceId: "StopRelay"
@@ -60,3 +62,9 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/IM relay.exe /F"; Flags: runhidden
 ; Start at login (crates/relay-service/src/autostart.rs) and the toast AUMID (notify.rs) go with the app.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Relay"; Flags: dontcreatekey uninsdeletevalue
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\com.aiyu.relay"; Flags: dontcreatekey uninsdeletekey
+
+[Code]
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;

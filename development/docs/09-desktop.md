@@ -143,3 +143,21 @@ codes and data in `ServiceEvent`, never sentences, so translation happens in one
 | Host key | keychain `relay` / `host-key:<host_id>` | same service, its own `host_id` |
 
 `RELAY_PORT` and `RELAY_DATA_DIR` override. Logs: `tracing` to a rolling file in the data dir, 5 × 1 MB.
+
+## 8. Updates (`apps/desktop/src/update.rs`)
+
+Settings > Updates checks this repository's GitHub Releases 5 s after start and every 12 hours (a sleeping
+thread, no timer on the UI), and again on Check again or a new channel. A new version also raises one desktop
+notification per version per run.
+
+| | Linux | Windows |
+|---|---|---|
+| Asset | `Relay-<v>-linux-x86_64.tar.gz` | `Relay-<v>-Setup.exe` |
+| Install | `relay/relay` from the tarball replaces the running binary (staged beside it, renamed over it), then Relay quits, frees the single-instance lock and `exec`s the new binary | the installer runs `/SILENT /relaunch=1`; Relay quits; `relay.iss` starts the new one when `relaunch=1` |
+| Can't write the install folder | "Open releases page" | same |
+
+- Channels as on Android: Stable, Beta, Alpha; a channel also takes every steadier release. Unset follows the
+  installed build. Stored as `update_channel` in `meta` (doc 11).
+- The download is checked against the asset's SHA-256 `digest` from the GitHub API when it has one.
+- Dev profile and debug builds never check.
+- Release notes show as plain text with Markdown headings and list marks simplified (Slint has no Markdown text).

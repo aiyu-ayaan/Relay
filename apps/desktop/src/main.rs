@@ -20,6 +20,7 @@ mod notify;
 mod qr;
 mod ring;
 mod telephony;
+mod update;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -179,7 +180,7 @@ fn stop_computer_ring(w: &AppWindow, c: &CommandSender) {
 }
 
 /// Opens a file or folder with the system's default app, off the UI thread.
-fn open_path(path: PathBuf) {
+pub(crate) fn open_path(path: PathBuf) {
     std::thread::spawn(move || {
         #[cfg(target_os = "linux")]
         let r = std::process::Command::new("xdg-open").arg(&path).status();
@@ -403,6 +404,7 @@ fn main() {
         window.on_retry_backend(move || {
             let _ = c.send(UiCommand::Retry);
         });
+        update::wire(&window, cmd.clone(), p.dev, p.data_dir.clone());
         let c = cmd.clone();
         let send_current = move |frame: Option<relay_core::protocol::Frame>| {
             if let (Some(f), Some((id, _))) = (frame, features::current_phone()) {
@@ -701,6 +703,10 @@ fn main() {
     drop(window);
     service.shutdown();
     drop(instance_guard);
+    // After an update the new binary is in place and the lock is free: start on it.
+    if update::RESTART.load(std::sync::atomic::Ordering::SeqCst) {
+        update::restart();
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -769,7 +775,9 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             theme,
             calls_bt_auto,
             call_media,
+            update_channel,
         } => {
+            update::on_settings(w, &update_channel);
             w.set_autostart(autostart);
             w.set_calls_bt_auto(calls_bt_auto);
             w.set_call_media(match call_media.as_str() {

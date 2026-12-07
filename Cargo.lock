@@ -4526,6 +4526,7 @@ dependencies = [
  "relay-service",
  "rfd",
  "serde_json",
+ "sha2",
  "slint",
  "slint-build",
  "tracing",

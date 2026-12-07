@@ -38,6 +38,8 @@ pub enum UiCommand {
     SetCallsBtAuto(bool),
     /// `"pause"`, `"lower"` or `"none"`: what a call does to this computer's media.
     SetCallMedia(String),
+    /// `"stable"`, `"beta"` or `"alpha"`: which releases the desktop updater offers.
+    SetUpdateChannel(String),
     /// Network change: re-announce mDNS.
     Reannounce,
     /// System resumed from sleep: re-announce mDNS and probe live links.
@@ -80,6 +82,8 @@ pub enum ServiceEvent {
         theme: String,
         calls_bt_auto: bool,
         call_media: String,
+        /// `"stable"`, `"beta"` or `"alpha"`; empty until the user picks one (follow the installed build).
+        update_channel: String,
     },
     Paired {
         name: String,
@@ -407,6 +411,7 @@ async fn run(
 
     let mut calls_bt_auto = store.calls_bt_auto().unwrap_or(true);
     let mut call_media = store.call_media().unwrap_or_else(|_| "pause".into());
+    let mut update_channel = store.update_channel().ok().flatten().unwrap_or_default();
 
     let (ev_tx, mut ev_rx) = unbounded_channel::<LinkEvent>();
     let mdns = if cfg.dev {
@@ -455,6 +460,7 @@ async fn run(
         theme: theme.clone(),
         calls_bt_auto,
         call_media: call_media.clone(),
+        update_channel: update_channel.clone(),
     });
     emit(ServiceEvent::State {
         snapshot: link.snapshot(),
@@ -515,6 +521,7 @@ async fn run(
                             theme: theme.clone(),
                             calls_bt_auto,
                             call_media: call_media.clone(),
+                            update_channel: update_channel.clone(),
                         });
                         res
                     }
@@ -531,6 +538,7 @@ async fn run(
                             theme: theme.clone(),
                             calls_bt_auto,
                             call_media: call_media.clone(),
+                            update_channel: update_channel.clone(),
                         });
                         res
                     }
@@ -542,6 +550,7 @@ async fn run(
                             theme: theme.clone(),
                             calls_bt_auto,
                             call_media: call_media.clone(),
+                            update_channel: update_channel.clone(),
                         });
                         res
                     }
@@ -558,6 +567,24 @@ async fn run(
                             theme: theme.clone(),
                             calls_bt_auto,
                             call_media: call_media.clone(),
+                            update_channel: update_channel.clone(),
+                        });
+                        res
+                    }
+                    UiCommand::SetUpdateChannel(channel) => {
+                        update_channel = match channel.as_str() {
+                            "beta" => "beta",
+                            "alpha" => "alpha",
+                            _ => "stable",
+                        }
+                        .to_owned();
+                        let res = link.store.set_update_channel(&update_channel);
+                        emit(ServiceEvent::Settings {
+                            autostart: autostart_on,
+                            theme: theme.clone(),
+                            calls_bt_auto,
+                            call_media: call_media.clone(),
+                            update_channel: update_channel.clone(),
                         });
                         res
                     }

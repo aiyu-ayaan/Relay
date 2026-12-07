@@ -256,6 +256,17 @@ impl Store {
         self.set_meta("call_media", mode.as_bytes())
     }
 
+    /// Update channel the user picked: `"stable"`, `"beta"` or `"alpha"`; None follows the installed build.
+    pub fn update_channel(&self) -> Result<Option<String>> {
+        Ok(self
+            .meta("update_channel")?
+            .and_then(|b| String::from_utf8(b).ok()))
+    }
+
+    pub fn set_update_channel(&self, channel: &str) -> Result<()> {
+        self.set_meta("update_channel", channel.as_bytes())
+    }
+
     /// Saved theme preference: `"system"`, `"light"`, or `"dark"`.
     pub fn theme(&self) -> Result<Option<String>> {
         Ok(self.meta("theme")?.and_then(|b| String::from_utf8(b).ok()))
