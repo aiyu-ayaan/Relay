@@ -54,9 +54,12 @@ import com.aiyu.relay.feature.onboarding.OnboardingScreen
 import com.aiyu.relay.feature.pairing.PairingRoute
 import com.aiyu.relay.feature.media.MediaRemoteScreen
 import com.aiyu.relay.feature.remote.RemoteScreen
+import com.aiyu.relay.feature.settings.AboutScreen
+import com.aiyu.relay.feature.settings.AcknowledgementsScreen
 import com.aiyu.relay.feature.settings.NotifAllowListScreen
 import com.aiyu.relay.feature.settings.PermissionsScreen
 import com.aiyu.relay.feature.settings.SettingsScreen
+import com.aiyu.relay.feature.settings.ThemeScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -193,17 +196,30 @@ class MainActivity : ComponentActivity() {
                     }
                     screen("settings") {
                         SettingsScreen(
-                            version = BuildConfig.VERSION_NAME,
                             onBack = { nav.popBackStack() },
+                            onTheme = { nav.navigate("settings/theme") },
                             onNotifApps = { nav.navigate("settings/notifications") },
                             onPermissions = { nav.navigate("settings/permissions") },
+                            onAbout = { nav.navigate("settings/about") },
                         )
+                    }
+                    screen("settings/theme") {
+                        ThemeScreen(onBack = { nav.popBackStack() })
                     }
                     screen("settings/notifications") {
                         NotifAllowListScreen(onBack = { nav.popBackStack() })
                     }
                     screen("settings/permissions") {
                         PermissionsScreen(onBack = { nav.popBackStack() })
+                    }
+                    screen("settings/about") {
+                        AboutScreen(
+                            onBack = { nav.popBackStack() },
+                            onOpenAcknowledgements = { nav.navigate("settings/about/acknowledgements") },
+                        )
+                    }
+                    screen("settings/about/acknowledgements") {
+                        AcknowledgementsScreen(onBack = { nav.popBackStack() })
                     }
                     composable("media/{id}") { entry ->
                         MediaRemoteScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })

@@ -3,22 +3,18 @@ package com.aiyu.relay.feature.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Palette
@@ -31,11 +27,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -43,14 +35,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -98,10 +88,11 @@ class SettingsViewModel @Inject constructor(
 
 @Composable
 fun SettingsScreen(
-    version: String,
     onBack: () -> Unit,
+    onTheme: () -> Unit = {},
     onNotifApps: () -> Unit = {},
     onPermissions: () -> Unit = {},
+    onAbout: () -> Unit = {},
     vm: SettingsViewModel = hiltViewModel(),
 ) {
     val dynamic by vm.dynamicColor.collectAsStateWithLifecycle()
@@ -142,20 +133,26 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(Dimens.xxs),
         ) {
             SettingsSection(stringResource(S.string.settings_appearance))
-            ThemeModeCardRow(
-                selected = themeMode,
-                onSelect = vm::setThemeMode,
-                first = true,
-                last = false,
-            )
+            val modeLabel = when (themeMode) {
+                ThemeMode.System -> stringResource(S.string.settings_theme_system_detail)
+                ThemeMode.Light -> stringResource(S.string.settings_theme_light)
+                ThemeMode.Dark -> stringResource(S.string.settings_theme_dark)
+            }
+            val themeSummary = if (dynamic) {
+                stringResource(S.string.settings_theme_summary_dynamic, modeLabel)
+            } else {
+                modeLabel
+            }
             SettingsRow(
                 Icons.Rounded.Palette,
-                stringResource(S.string.settings_dynamic_color),
-                stringResource(S.string.settings_dynamic_color_detail),
-                first = false,
+                stringResource(S.string.settings_theme),
+                themeSummary,
+                first = true,
                 last = true,
-                modifier = Modifier.toggleable(value = dynamic, role = Role.Switch, onValueChange = vm::setDynamicColor),
-            ) { Switch(checked = dynamic, onCheckedChange = null) }
+                modifier = Modifier.clickable(onClick = onTheme),
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+            }
 
             SettingsSection(stringResource(S.string.settings_notifications))
             SettingsRow(
@@ -194,64 +191,17 @@ fun SettingsScreen(
             SettingsRow(Icons.Rounded.Key, key, stringResource(S.string.settings_phone_key), last = true, mono = true)
 
             SettingsSection(stringResource(S.string.settings_about))
-            SettingsRow(Icons.Rounded.Info, stringResource(S.string.settings_version, version), stringResource(S.string.settings_license), first = true, last = true)
-            Spacer(Modifier.height(Dimens.xl))
-        }
-    }
-}
-
-@Composable
-private fun ThemeModeCardRow(
-    selected: ThemeMode,
-    onSelect: (ThemeMode) -> Unit,
-    first: Boolean = false,
-    last: Boolean = false,
-) {
-    val detail = when (selected) {
-        ThemeMode.System -> stringResource(S.string.settings_theme_system_detail)
-        ThemeMode.Light -> stringResource(S.string.settings_theme_light)
-        ThemeMode.Dark -> stringResource(S.string.settings_theme_dark)
-    }
-    Surface(
-        shape = groupedRowShape(first = first, last = last),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Dimens.lg, vertical = Dimens.md),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Dimens.lg),
+            SettingsRow(
+                Icons.Rounded.Info,
+                stringResource(S.string.settings_about),
+                stringResource(S.string.settings_about_desc),
+                first = true,
+                last = true,
+                modifier = Modifier.clickable(onClick = onAbout),
             ) {
-                ShapeIcon(
-                    Icons.Rounded.Contrast,
-                    size = Dimens.xxxl - Dimens.sm,
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-                Column {
-                    Text(stringResource(S.string.settings_theme), style = MaterialTheme.typography.titleMedium)
-                    Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
             }
-            Spacer(Modifier.height(Dimens.md))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    val label = when (mode) {
-                        ThemeMode.System -> stringResource(S.string.settings_theme_system)
-                        ThemeMode.Light -> stringResource(S.string.settings_theme_light)
-                        ThemeMode.Dark -> stringResource(S.string.settings_theme_dark)
-                    }
-                    SegmentedButton(
-                        selected = selected == mode,
-                        onClick = { onSelect(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
-                        label = { Text(label) },
-                    )
-                }
-            }
+            Spacer(Modifier.height(Dimens.xl))
         }
     }
 }
@@ -280,7 +230,7 @@ internal fun SettingsSection(text: String) {
 /** Grouped row: large outer corners, small inner ones (doc 10 §3). */
 @Composable
 internal fun SettingsRow(
-    icon: ImageVector,
+    icon: ImageVector?,
     title: String,
     supporting: String,
     first: Boolean = false,
@@ -297,8 +247,10 @@ internal fun SettingsRow(
         ListItem(
             headlineContent = { Text(title, style = if (mono) MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace) else MaterialTheme.typography.titleMedium) },
             supportingContent = { Text(supporting) },
-            leadingContent = {
-                ShapeIcon(icon, size = Dimens.xxxl - Dimens.sm, container = MaterialTheme.colorScheme.secondaryContainer, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            leadingContent = icon?.let {
+                {
+                    ShapeIcon(it, size = Dimens.xxxl - Dimens.sm, container = MaterialTheme.colorScheme.secondaryContainer, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
             },
             trailingContent = trailing,
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),

@@ -111,6 +111,7 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_system_detail">System default</string>
+    <string name="settings_theme_summary_dynamic">%1$s · Wallpaper colours</string>
     <string name="settings_dynamic_color">Colours from wallpaper</string>
     <string name="settings_dynamic_color_detail">Use your wallpaper\'s colours instead of Relay\'s violet</string>
     <string name="settings_notifications">Notifications</string>
@@ -162,8 +163,28 @@
     <string name="settings_phone_name">Name shown on your computers</string>
     <string name="settings_phone_key">Key fingerprint</string>
     <string name="settings_about">About</string>
+    <string name="settings_about_desc">Version, developer and open-source licences</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_license">Free software under the GNU GPL v3</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_tagline">Your phone and computer, as one.</string>
+    <string name="about_app">App</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_version_unknown">?</string>
+    <string name="about_privacy">Privacy</string>
+    <string name="about_privacy_desc">No account, no cloud, no analytics. Your devices talk directly over your own network. The internet is only used to load the developer profile here.</string>
+    <string name="about_developer">Developer</string>
+    <string name="about_avatar_initial">A</string>
+    <string name="about_built">Built Relay.</string>
+    <string name="about_github">GitHub</string>
+    <string name="about_portfolio">Portfolio</string>
+    <string name="about_open_source">Source and licences</string>
+    <string name="about_source">Source code</string>
+    <string name="about_acknowledgements">Acknowledgements</string>
+    <string name="about_acknowledgements_desc">Libraries Relay is built on</string>
+    <string name="about_acknowledgements_subtitle">Open-source libraries behind Relay</string>
 
     <!-- Service, notification, tile -->
     <string name="channel_service">Connection</string>
