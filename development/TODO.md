@@ -89,7 +89,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [x] Live call state to the desktop (`calls.state`, `PhoneStateListener` with number and contact name); emulator-verified
 - [ ] Merge `calls.state` with D-Bus `Call1` objects
 - [ ] Call toast, call bar, Phone page (dialer, contacts search), default device switching and restore
-- [ ] "Continue on computer" notification action on Android (`call.handoff`)
+- [x] "Continue on computer" notification action on Android (`calls.handoff`): quiet ongoing-call notification while offhook with a computer online; the desktop runs Continue here (emulator-verified: fake call, action tap reaches the desktop, notification clears on hang-up; the audio move itself needs S1)
 - [x] Call banner on the desktop: Answer on phone, Decline, Hang up (`calls.cmd`), timer, popup; emulator-verified
 - [x] Calls over Bluetooth without system settings: `calls.bt` / `calls.bt_status`, desktop Set up (guided bonding), "Connect for calls automatically" (HFP only via BlueZ `ConnectProfile`), A2DP dropped from phones so phone media stays on the phone. Builds and unit-tested; *verify* on a real phone (S1)
 - [x] App calls (WhatsApp etc.) ring in the desktop call window from call-style notifications; Answer / Decline / Hang up fire the notification's actions (`calls.state.app`). *verify* per app (S15)

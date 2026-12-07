@@ -311,6 +311,11 @@
     <string name="remote_commands_unknown">%1$s hasn\'t sent its commands yet.</string>
     <string name="remote_run">Run %1$s</string>
     <string name="remote_ran">Ran %1$s</string>
+    <string name="channel_calls">Calls on your computer</string>
+    <string name="channel_calls_detail">Shows while you are on a call, so you can move it to your computer</string>
+    <string name="calls_ongoing_title">Call in progress</string>
+    <string name="calls_ongoing_text">Move it to %1$s over Bluetooth</string>
+    <string name="calls_continue_on_computer">Continue on computer</string>
     <string name="channel_find">Find my phone</string>
     <string name="channel_find_detail">Rings when a computer is looking for this phone</string>
     <string name="find_ringing_title">Ringing</string>

@@ -64,7 +64,11 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
     }
     @Volatile private var observing = false
     private val sendState: (JsonObject) -> Unit = { body -> val f = frame("calls.state", body); links.values.forEach { it.send(f) } }
-    private val live = LiveCall(context, handler, sendState)
+    private val ongoing = OngoingCall(context)
+    private val live = LiveCall(context, handler) { body ->
+        sendState(body)
+        updateOngoing()
+    }
     // A cellular call wins: some OEM in-call UIs post their call notification from a package that is not the
     // default dialer, which would otherwise report the same call twice.
     private val app = AppCall(context, handler) { body -> if (live.current()["state"] == JsonPrimitive("idle")) sendState(body) }
@@ -73,9 +77,22 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
     /** A cellular call wins over an app call; with neither, the cellular listener's `idle`. */
     private fun state() = live.current().takeIf { it["state"] != JsonPrimitive("idle") || !app.active } ?: app.current()
 
+    /** A cellular call on this phone while a computer is online: offer to move it there. */
+    private fun updateOngoing() {
+        val computer = links.values.firstOrNull()
+        if (computer != null && live.current()["state"] == JsonPrimitive("offhook")) ongoing.show(computer.computerName) else ongoing.hide()
+    }
+
+    /** "Continue on computer": the computers open Bluetooth audio; the phone cannot move it itself (doc 07 §4). */
+    fun handoff() = handler.post {
+        val f = frame(HANDOFF, JsonObject(mapOf("to" to JsonPrimitive("desktop"))))
+        links.values.forEach { it.send(f) }
+    }
+
     override fun onConnected(link: FeatureLink) {
         links[link.computerId] = link
         handler.post {
+            updateOngoing()
             observe()
             live.start()
             if (Listener.add(app)) app.onListenerConnected()
@@ -86,7 +103,9 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
 
     override fun onDisconnected(link: FeatureLink) {
         bt.forget(link)
-        if (links.remove(link.computerId, link) && links.isEmpty()) {
+        val removed = links.remove(link.computerId, link)
+        if (removed) handler.post { updateOngoing() }
+        if (removed && links.isEmpty()) {
             handler.post {
                 unobserve()
                 live.stop()
@@ -178,6 +197,7 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
     }
 
     internal companion object {
+        const val HANDOFF = "calls.handoff"
         const val LIMIT = 50
         const val DEBOUNCE_MS = 500L
 

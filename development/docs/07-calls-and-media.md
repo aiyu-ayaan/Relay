@@ -119,8 +119,9 @@ the line exclusively. Until the spike proves two-way audio, Windows gets call no
 ### Continue a call in progress
 
 - **Phone to computer**: on the desktop call bar or tray, **Continue on computer** calls `Activate()`. On the phone,
-  Relay's ongoing-call notification has a **Continue on computer** action that sends `call.handoff {to:"desktop"}`;
-  the desktop then calls `Activate()`. The phone cannot move the audio itself (§1), so the desktop always does it.
+  Relay's ongoing-call notification (quiet, shown only while a cellular call is offhook and a computer is online) has
+  a **Continue on computer** action that sends `calls.handoff {to:"desktop"}`; the desktop then calls `Activate()`.
+  Landed; emulator-verified up to the desktop's `Activate()` attempt (no PipeWire Telephony on the dev machine, S1). The phone cannot move the audio itself (§1), so the desktop always does it.
 - **Computer to phone**: **Move to phone** closes the SCO link. Android then routes the call back to the earpiece
   (*verify* per OEM, S1: some phones keep the Bluetooth route; the fallback is the dialer's audio button, which the
   toast explains). How to close SCO from the HF side without hanging up is *verify* (S1): candidates are setting

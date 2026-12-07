@@ -15,6 +15,9 @@ pub const CMD: &str = "calls.cmd";
 pub const BT: &str = "calls.bt";
 /// Phone to desktop: whether it is bonded to that address, and its own Bluetooth name.
 pub const BT_STATUS: &str = "calls.bt_status";
+/// Phone to desktop: the person tapped "Continue on computer" on the phone's ongoing-call notification.
+/// The phone cannot move call audio itself; the desktop opens Bluetooth SCO (doc 07 §4).
+pub const HANDOFF: &str = "calls.handoff";
 /// The phone sends at most this many; anything past it is dropped.
 pub const MAX_CALLS: usize = 100;
 const MAX_TEXT: usize = 64;
@@ -83,6 +86,13 @@ impl Feature for Calls {
                     self.cap(),
                     json!({ "op": "state", "state": s.state, "number": clean(&s.number), "name": clean(&s.name), "dir": dir, "app": clean(&s.app) }),
                 );
+            }
+            return;
+        }
+        if frame.t == HANDOFF {
+            // Only one direction exists: a computer moves audio back to the phone from its own call window.
+            if frame.b["to"] == "desktop" {
+                ctx.emit(self.cap(), json!({ "op": "handoff" }));
             }
             return;
         }
@@ -217,6 +227,10 @@ mod tests {
         );
         assert_eq!(ev.try_recv().unwrap().data["app"], "WhatsApp");
         assert_eq!(bt_frame("AA:BB", "pc", true).b["bond"], true);
+        Calls.handle(&ctx, &Frame::new(HANDOFF, json!({ "to": "phone" })));
+        assert!(ev.try_recv().is_err(), "only a handoff to the desktop");
+        Calls.handle(&ctx, &Frame::new(HANDOFF, json!({ "to": "desktop" })));
+        assert_eq!(ev.try_recv().unwrap().data["op"], "handoff");
     }
 
     #[test]

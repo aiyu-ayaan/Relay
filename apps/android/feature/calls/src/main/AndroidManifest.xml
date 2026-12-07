@@ -8,4 +8,11 @@
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <!-- Bond with the computer and read this phone's Bluetooth name, so the computer connects hands-free itself. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <application>
+        <!-- The ongoing-call notification's Continue on computer action. -->
+        <receiver
+            android:name=".HandoffReceiver"
+            android:exported="false" />
+    </application>
 </manifest>
