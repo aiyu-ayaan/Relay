@@ -416,6 +416,9 @@ export component SettingsPage inherits Rectangle {
     in property <bool> calls-bt-bonded;
     in property <bool> calls-bt-auto: true;
     in property <int> call-media: 0;
+    // No tray host (stock GNOME): closing the window hides it, so Quit lives here.
+    in property <bool> has-tray: true;
+    callback quit();
     callback set-call-media(int);
     callback set-enabled(bool);
     callback set-autostart(bool);
@@ -472,6 +475,16 @@ export component SettingsPage inherits Rectangle {
                                 check-icon: Icons.check;
                                 choose(mode) => { set-theme(mode); }
                             }
+                        }
+                    }
+                    if !has-tray: ListRow {
+                        icon: Icons.power;
+                        title: @tr("Quit Relay");
+                        supporting: @tr("There is no system tray here, so closing the window keeps Relay running. Quit stops it until you open Relay again.");
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            Button { kind: ButtonKind.outlined; text: @tr("Quit"); clicked => { quit(); } }
                         }
                     }
                     ListRow { icon: Icons.computer; title: host-name; supporting: @tr("Computer name shown on your phone"); }

@@ -681,15 +681,15 @@ fn main() {
         });
     }
 
-    // Without a StatusNotifierItem host (stock GNOME) there is no tray to come back
-    // from: closing the window quits.
+    // Without a StatusNotifierItem host (stock GNOME) closing still only hides the window, so the
+    // phone link stays up; launching Relay again reopens it, and Settings shows Quit.
     if !has_tray {
-        tracing::warn!("no system tray host; closing the window quits Relay");
-        window.window().on_close_requested(|| {
-            let _ = slint::quit_event_loop();
-            slint::CloseRequestResponse::HideWindow
-        });
+        tracing::warn!("no system tray host; Quit is in Settings");
     }
+    window.set_has_tray(has_tray);
+    window.on_quit(|| {
+        let _ = slint::quit_event_loop();
+    });
     // A hidden start (login) stays headless even without a tray: launching Relay again opens the window.
     if !hidden {
         window.show().expect("show window");

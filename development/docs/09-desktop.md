@@ -33,7 +33,7 @@ Decision record: D1 in [`12-decisions.md`](12-decisions.md).
   Explorer or autostart does not open a console window.
 - No tray host (stock GNOME without the AppIndicator extension: nobody owns `org.kde.StatusNotifierWatcher` on the
   session bus): `--hidden` (login) still starts headless; launching Relay again opens the window (single instance).
-  Closing the window quits, since there is no tray to come back from.
+  Closing the window hides it as with a tray, so the phone link stays up; Settings › General shows **Quit Relay**.
 - Single instance: a second `relay` focuses the existing window and exits, never failing open. Unix acquires an atomic
   `File::try_lock()` on `$XDG_RUNTIME_DIR/relay.lock` (or `relay-dev.lock`) before removing any stale socket and binding
   `relay.sock` (`relay-dev.sock`), retrying the socket briefly on contention; Windows acquires a per-user local-only

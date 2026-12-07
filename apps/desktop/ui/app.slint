@@ -55,6 +55,7 @@ export component AppWindow inherits Window {
     in property <string> addresses;
     in property <bool> enabled: true;
     in property <bool> autostart: false;
+    in property <bool> has-tray: true;
     in property <bool> backend-listening: false;
     in property <string> backend-error-code;
     in property <string> backend-error-detail;
@@ -87,6 +88,7 @@ export component AppWindow inherits Window {
     callback ping(string);
     callback set-enabled(bool);
     callback set-autostart(bool);
+    callback quit();
     callback set-theme(int);
     callback retry-backend();
 
@@ -538,6 +540,8 @@ export component AppWindow inherits Window {
                     call-media: call-media;
                     set-call-media(mode) => { root.set-call-media(mode); }
                     set-autostart(on) => { root.set-autostart(on); }
+                    has-tray: has-tray;
+                    quit => { root.quit(); }
                     set-calls-bt-auto(on) => { root.set-calls-bt-auto(on); }
                     setup-calls-bt => { root.setup-calls-bt(); }
                     set-theme(mode) => { root.set-theme(mode); }
