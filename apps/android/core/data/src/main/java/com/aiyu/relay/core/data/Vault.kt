@@ -30,6 +30,10 @@ import javax.inject.Singleton
 @Serializable
 enum class ThemeMode { System, Light, Dark }
 
+/** Release stream the app updates from (Settings > Updates). */
+@Serializable
+enum class UpdateChannel { Stable, Beta, Alpha }
+
 @Serializable
 data class Identity(val deviceId: String, val secretKey: String)
 
@@ -44,6 +48,10 @@ data class VaultData(
     val onboarded: Boolean = false,
     /** Package names excluded from desktop notification mirroring (doc 11 §2). Empty = allow all. */
     val blockedNotifApps: Set<String> = emptySet(),
+    /** Null: follow the installed build's own channel. */
+    val updateChannel: UpdateChannel? = null,
+    /** Version the user answered "Later" to; the start prompt stays quiet for it. */
+    val skippedUpdate: String? = null,
 )
 
 /**
