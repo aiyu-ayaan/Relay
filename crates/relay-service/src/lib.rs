@@ -34,6 +34,8 @@ pub enum UiCommand {
     SetAutostart(bool),
     /// `"system"`, `"light"`, or `"dark"`.
     SetTheme(String),
+    /// Connect the phone over Bluetooth hands-free automatically.
+    SetCallsBtAuto(bool),
     /// Network change: re-announce mDNS.
     Reannounce,
     /// System resumed from sleep: re-announce mDNS and probe live links.
@@ -74,6 +76,7 @@ pub enum ServiceEvent {
     Settings {
         autostart: bool,
         theme: String,
+        calls_bt_auto: bool,
     },
     Paired {
         name: String,
@@ -393,6 +396,8 @@ async fn run(
         .filter(|t| matches!(t.as_str(), "system" | "light" | "dark"))
         .unwrap_or_else(|| "system".into());
 
+    let mut calls_bt_auto = store.calls_bt_auto().unwrap_or(true);
+
     let (ev_tx, mut ev_rx) = unbounded_channel::<LinkEvent>();
     let mdns = if cfg.dev {
         relay_link::MDNS_SERVICE_DEV
@@ -433,6 +438,7 @@ async fn run(
     emit(ServiceEvent::Settings {
         autostart: autostart_on,
         theme: theme.clone(),
+        calls_bt_auto,
     });
     emit(ServiceEvent::State {
         snapshot: link.snapshot(),
@@ -491,6 +497,7 @@ async fn run(
                         emit(ServiceEvent::Settings {
                             autostart: autostart_on,
                             theme: theme.clone(),
+                            calls_bt_auto,
                         });
                         res
                     }
@@ -505,6 +512,17 @@ async fn run(
                         emit(ServiceEvent::Settings {
                             autostart: autostart_on,
                             theme: theme.clone(),
+                            calls_bt_auto,
+                        });
+                        res
+                    }
+                    UiCommand::SetCallsBtAuto(on) => {
+                        calls_bt_auto = on;
+                        let res = link.store.set_calls_bt_auto(on);
+                        emit(ServiceEvent::Settings {
+                            autostart: autostart_on,
+                            theme: theme.clone(),
+                            calls_bt_auto,
                         });
                         res
                     }

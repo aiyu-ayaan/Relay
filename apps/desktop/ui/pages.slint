@@ -410,8 +410,15 @@ export component SettingsPage inherits Rectangle {
     in property <int> theme-choice;
     in property <bool> backend-listening: false;
     in property <string> backend-error-code;
+    // Calls over Bluetooth hands-free (doc 07 §4): the phone online now, bonded to this computer or not.
+    in property <string> phone-name;
+    in property <bool> phone-online;
+    in property <bool> calls-bt-bonded;
+    in property <bool> calls-bt-auto: true;
     callback set-enabled(bool);
     callback set-autostart(bool);
+    callback set-calls-bt-auto(bool);
+    callback setup-calls-bt();
     callback set-theme(int);
     callback retry-backend();
 
@@ -471,6 +478,33 @@ export component SettingsPage inherits Rectangle {
                         icon: Icons.shield;
                         title: fingerprint;
                         supporting: @tr("Key fingerprint. It matches the one your phone shows after pairing.");
+                    }
+                }
+                Label { text: @tr("Calls"); color: Scheme.primary; font-size: Type.label-large; font-weight: Type.semibold; }
+                VerticalLayout {
+                    spacing: Space.xxs;
+                    ListRow {
+                        first: true;
+                        last: !phone-online || calls-bt-bonded;
+                        icon: Icons.call;
+                        title: @tr("Connect for calls automatically");
+                        supporting: @tr("Connects your phone over Bluetooth whenever it is nearby, for calls only.");
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            Switch { checked: calls-bt-auto; label: @tr("Connect for calls automatically"); check-icon: Icons.check; toggled(on) => { set-calls-bt-auto(on); } }
+                        }
+                    }
+                    if phone-online && !calls-bt-bonded: ListRow {
+                        last: true;
+                        icon: Icons.computer;
+                        title: @tr("Set up calls with {}", phone-name);
+                        supporting: @tr("Pairs this computer with your phone over Bluetooth once. Confirm the same code on both screens.");
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            Button { kind: ButtonKind.tonal; text: @tr("Set up"); clicked => { setup-calls-bt(); } }
+                        }
                     }
                 }
                 Label { text: @tr("Advanced"); color: Scheme.primary; font-size: Type.label-large; font-weight: Type.semibold; }

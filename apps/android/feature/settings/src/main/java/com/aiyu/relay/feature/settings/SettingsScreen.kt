@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Notifications
@@ -60,6 +61,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -119,6 +121,10 @@ fun SettingsScreen(
     var ignoringBattery by remember { mutableStateOf(pm?.isIgnoringBatteryOptimizations(ctx.packageName) ?: true) }
     var localNetworkGranted by remember { mutableStateOf(ctx.hasLocalNetworkPermission()) }
     var notifAccess by remember { mutableStateOf(Listener.enabled(ctx)) }
+    val btGranted = { ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED }
+    var callsBt by remember { mutableStateOf(btGranted()) }
+    // Phones paired before calls over Bluetooth landed never saw this permission on the post-pairing screen.
+    val askCallsBt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { callsBt = btGranted() }
     val showLocalNetwork = Build.VERSION.SDK_INT >= LOCAL_NETWORK_API
 
     val askLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -129,6 +135,7 @@ fun SettingsScreen(
         ignoringBattery = pm?.isIgnoringBatteryOptimizations(ctx.packageName) ?: true
         localNetworkGranted = ctx.hasLocalNetworkPermission()
         notifAccess = Listener.enabled(ctx)
+        callsBt = btGranted()
         vm.onLocalNetworkPermissionResult()
         onPauseOrDispose {}
     }
@@ -192,7 +199,6 @@ fun SettingsScreen(
                 Icons.Rounded.BatterySaver,
                 stringResource(S.string.settings_battery),
                 stringResource(if (ignoringBattery) S.string.settings_battery_on else S.string.settings_battery_off),
-                last = !showLocalNetwork,
                 modifier = if (ignoringBattery) {
                     Modifier
                 } else {
@@ -207,7 +213,6 @@ fun SettingsScreen(
                     Icons.Rounded.Wifi,
                     stringResource(S.string.settings_local_network),
                     stringResource(if (localNetworkGranted) S.string.settings_local_network_on else S.string.settings_local_network_off),
-                    last = true,
                     modifier = if (localNetworkGranted) {
                         Modifier
                     } else {
@@ -215,6 +220,13 @@ fun SettingsScreen(
                     },
                 )
             }
+            Row(
+                Icons.Rounded.Bluetooth,
+                stringResource(S.string.settings_calls_bt),
+                stringResource(if (callsBt) S.string.settings_calls_bt_on else S.string.settings_calls_bt_off),
+                last = true,
+                modifier = if (callsBt) Modifier else Modifier.clickable { askCallsBt.launch(Manifest.permission.BLUETOOTH_CONNECT) },
+            )
 
             Section(stringResource(S.string.settings_this_phone))
             Row(Icons.Rounded.Smartphone, vm.phoneName, stringResource(S.string.settings_phone_name), first = true)

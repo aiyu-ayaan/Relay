@@ -11,6 +11,10 @@ pub const RECENT: &str = "calls.recent";
 pub const DIAL: &str = "calls.dial";
 pub const STATE: &str = "calls.state";
 pub const CMD: &str = "calls.cmd";
+/// Desktop to phone: this computer's Bluetooth address and name; `bond` asks the phone to bond now (doc 06 §4).
+pub const BT: &str = "calls.bt";
+/// Phone to desktop: whether it is bonded to that address, and its own Bluetooth name.
+pub const BT_STATUS: &str = "calls.bt_status";
 /// The phone sends at most this many; anything past it is dropped.
 pub const MAX_CALLS: usize = 100;
 const MAX_TEXT: usize = 64;
@@ -51,6 +55,13 @@ struct State {
     dir: String,
 }
 
+#[derive(Deserialize)]
+struct BtStatus {
+    bonded: bool,
+    #[serde(default)]
+    name: String,
+}
+
 pub struct Calls;
 
 impl Feature for Calls {
@@ -68,6 +79,15 @@ impl Feature for Calls {
                 ctx.emit(
                     self.cap(),
                     json!({ "op": "state", "state": s.state, "number": clean(&s.number), "name": clean(&s.name), "dir": dir }),
+                );
+            }
+            return;
+        }
+        if frame.t == BT_STATUS {
+            if let Some(b) = frame.body::<BtStatus>() {
+                ctx.emit(
+                    self.cap(),
+                    json!({ "op": "bt_status", "bonded": b.bonded, "name": clean(&b.name) }),
                 );
             }
             return;
@@ -134,6 +154,11 @@ pub fn cmd_frame(cmd: &str) -> Option<Frame> {
     matches!(cmd, "answer" | "decline" | "hangup").then(|| Frame::new(CMD, json!({ "cmd": cmd })))
 }
 
+/// The `calls.bt` frame: this computer's Bluetooth `mac` and `name`; `bond` asks the phone to bond to it now.
+pub fn bt_frame(mac: &str, name: &str, bond: bool) -> Frame {
+    Frame::new(BT, json!({ "mac": mac, "name": name, "bond": bond }))
+}
+
 /// The `calls.dial` frame, or `None` when the number is not dialable.
 pub fn dial_frame(number: &str) -> Option<Frame> {
     normalise_number(number).map(|n| Frame::new(DIAL, json!({ "number": n })))
@@ -157,6 +182,30 @@ mod tests {
         assert!(normalise_number("").is_none());
         assert!(normalise_number("+").is_none());
         assert!(dial_frame("555 1234").unwrap().b["number"] == "5551234");
+    }
+
+    #[test]
+    fn bt_status() {
+        let (out, _o) = unbounded_channel();
+        let (events, mut ev) = unbounded_channel();
+        let ctx = Ctx {
+            device_id: "p".into(),
+            out,
+            bin: tokio::sync::mpsc::unbounded_channel().0,
+            events,
+        };
+        Calls.handle(
+            &ctx,
+            &Frame::new(BT_STATUS, json!({ "bonded": true, "name": "Pixel\u{7} 9" })),
+        );
+        let e = ev.try_recv().unwrap().data;
+        assert_eq!(
+            (e["op"].as_str(), e["bonded"].as_bool(), e["name"].as_str()),
+            (Some("bt_status"), Some(true), Some("Pixel 9"))
+        );
+        Calls.handle(&ctx, &Frame::new(BT_STATUS, json!({ "name": "x" })));
+        assert!(ev.try_recv().is_err(), "bonded is required");
+        assert_eq!(bt_frame("AA:BB", "pc", true).b["bond"], true);
     }
 
     #[test]

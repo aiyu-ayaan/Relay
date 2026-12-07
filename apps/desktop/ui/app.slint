@@ -145,6 +145,12 @@ export component AppWindow inherits Window {
     in property <string> call-number;
     in property <string> call-name;
     in property <string> call-dir;
+    // The online phone is bonded to this computer over Bluetooth (from `calls.bt_status`).
+    in property <bool> calls-bt-bonded;
+    in property <bool> calls-bt-auto: true;
+    callback set-calls-bt-auto(bool);
+    // Make this computer pairable and ask the phone to bond to it.
+    callback setup-calls-bt();
     in-out property <int> call-seconds;
     callback call-cmd(string);
     in property <bool> call-bt-ready;
@@ -499,7 +505,13 @@ export component AppWindow inherits Window {
                     backend-listening: backend-listening;
                     backend-error-code: backend-error-code;
                     set-enabled(on) => { root.set-enabled(on); }
+                    phone-name: phone-name;
+                    phone-online: phone-online;
+                    calls-bt-bonded: calls-bt-bonded;
+                    calls-bt-auto: calls-bt-auto;
                     set-autostart(on) => { root.set-autostart(on); }
+                    set-calls-bt-auto(on) => { root.set-calls-bt-auto(on); }
+                    setup-calls-bt => { root.setup-calls-bt(); }
                     set-theme(mode) => { root.set-theme(mode); }
                     retry-backend => { root.retry-backend(); }
                 }

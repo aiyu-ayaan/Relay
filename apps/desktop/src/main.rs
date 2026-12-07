@@ -8,6 +8,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod bluez;
 mod clipboard;
 mod features;
 mod instance;
@@ -95,6 +96,22 @@ fn on_call_state(w: &AppWindow, state: &str) {
             let _ = w.show();
         }
     }
+}
+
+/// Asks phone `id` whether it is bonded to this computer over Bluetooth; `bond` makes this computer pairable and
+/// asks the phone to bond now (doc 06 §4). BlueZ calls block, so they run off the UI thread.
+fn ask_bt(c: CommandSender, id: String, bond: bool) {
+    std::thread::spawn(move || {
+        if bond && let Err(e) = bluez::make_pairable() {
+            tracing::warn!("make Bluetooth pairable: {e}");
+        }
+        if let Some((mac, name)) = bluez::adapter() {
+            let _ = c.send(UiCommand::Send(
+                id,
+                relay_feature_calls::bt_frame(&mac, &name, bond),
+            ));
+        }
+    });
 }
 
 /// Ring a phone from this computer; the button turns into Stop until the phone stops or a minute passes.
@@ -439,6 +456,16 @@ fn main() {
                 }
             });
         });
+        let c = cmd.clone();
+        window.on_set_calls_bt_auto(move |on| {
+            let _ = c.send(UiCommand::SetCallsBtAuto(on));
+        });
+        let c = cmd.clone();
+        window.on_setup_calls_bt(move || {
+            if let Some((id, _)) = features::current_phone() {
+                ask_bt(c.clone(), id, true);
+            }
+        });
         let (c, w) = (cmd.clone(), window.as_weak());
         window.on_ring(move |id| {
             if let Some(w) = w.upgrade() {
@@ -628,8 +655,13 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             tray.set_backend_listening(true);
             tray.set_backend_error_code(SharedString::new());
         }
-        ServiceEvent::Settings { autostart, theme } => {
+        ServiceEvent::Settings {
+            autostart,
+            theme,
+            calls_bt_auto,
+        } => {
             w.set_autostart(autostart);
+            w.set_calls_bt_auto(calls_bt_auto);
             let mode = theme_to_int(&theme);
             w.set_theme_choice(mode);
             if env_theme.is_none() {
@@ -663,6 +695,17 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
                 })
                 .collect();
             let model = w.get_devices();
+            // A phone that just came online: ask whether it is bonded over Bluetooth, to connect it for calls.
+            let was_online: Vec<SharedString> =
+                model.iter().filter(|r| r.online).map(|r| r.id).collect();
+            if let Some(c) = CMD.with(|c| c.borrow().clone()) {
+                for r in rows
+                    .iter()
+                    .filter(|r| r.online && !was_online.contains(&r.id))
+                {
+                    ask_bt(c.clone(), r.id.to_string(), false);
+                }
+            }
             if let Some(vm) = model.as_any().downcast_ref::<VecModel<DeviceRow>>() {
                 vm.set_vec(rows);
             }
@@ -841,6 +884,18 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
                 w.invoke_snack("photo_failed".into(), SharedString::new(), 0)
             }
             features::Effect::Call(state) => on_call_state(w, &state),
+            features::Effect::BtStatus(bonded, name) => {
+                // No Bluetooth permission on the phone reads as `bonded:false, name:""`: still try the only bonded
+                // hands-free phone, which `connect_phone` falls back to.
+                w.set_calls_bt_bonded(bonded);
+                if (bonded || name.is_empty()) && w.get_calls_bt_auto() {
+                    std::thread::spawn(move || {
+                        if let Err(e) = bluez::connect_phone(&name) {
+                            tracing::warn!("connect phone for calls: {e}");
+                        }
+                    });
+                }
+            }
             features::Effect::FileReceived(name) => {
                 let name_s: SharedString = name.into();
                 w.invoke_snack("file_received".into(), name_s.clone(), 0);

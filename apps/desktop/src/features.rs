@@ -80,6 +80,8 @@ pub enum Effect {
     Failed,
     /// The phone's call state changed: `ringing`, `offhook` or `idle`.
     Call(String),
+    /// The phone answered `calls.bt`: bonded to this computer or not, and its Bluetooth name.
+    BtStatus(bool, String),
     /// A shared file arrived, or one finished sending: its name.
     FileReceived(String),
     FileSent(String),
@@ -152,6 +154,12 @@ pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Eff
                 self::s(&data["dir"]),
             );
             return Effect::Call(state);
+        }
+        if feature == "calls" && data["op"] == "bt_status" {
+            return Effect::BtStatus(
+                data["bonded"].as_bool().unwrap_or(false),
+                data["name"].as_str().unwrap_or_default().into(),
+            );
         }
         if feature == "calls" {
             phone.calls_denied = data["denied"].as_bool().unwrap_or(false);

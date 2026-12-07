@@ -26,6 +26,7 @@ import dagger.multibindings.IntoSet
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.ConcurrentHashMap
@@ -46,6 +47,8 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
         Manifest.permission.CALL_PHONE,
         Manifest.permission.READ_PHONE_STATE,
         Manifest.permission.ANSWER_PHONE_CALLS,
+        // Bonding with the computer and telling it this phone's Bluetooth name (calls.bt).
+        Manifest.permission.BLUETOOTH_CONNECT,
     )
 
     private val links = ConcurrentHashMap<String, FeatureLink>()
@@ -60,6 +63,7 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
     }
     @Volatile private var observing = false
     private val live = LiveCall(context, handler) { body -> val f = frame("calls.state", body); links.values.forEach { it.send(f) } }
+    private val bt = BtBond(context)
 
     override fun onConnected(link: FeatureLink) {
         links[link.computerId] = link
@@ -72,6 +76,7 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
     }
 
     override fun onDisconnected(link: FeatureLink) {
+        bt.forget(link)
         if (links.remove(link.computerId, link) && links.isEmpty()) {
             handler.post {
                 unobserve()
@@ -86,6 +91,7 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
             observe()
             live.start()
             sendAll.run()
+            bt.refresh()
         }
     }
 
@@ -98,6 +104,11 @@ class CallsHandler @Inject constructor(@ApplicationContext private val context: 
             "calls.cmd" -> {
                 val cmd = frame.b["cmd"]?.jsonPrimitive?.contentOrNull ?: return
                 handler.post { live.command(cmd) }
+            }
+            "calls.bt" -> {
+                val mac = frame.b["mac"]?.jsonPrimitive?.contentOrNull ?: return
+                val bond = frame.b["bond"]?.jsonPrimitive?.booleanOrNull == true
+                handler.post { bt.handle(link, mac, bond) }
             }
         }
     }

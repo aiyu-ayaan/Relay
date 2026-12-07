@@ -131,6 +131,9 @@
     <string name="settings_local_network">Local network access</string>
     <string name="settings_local_network_on">Allowed for finding computers on Wi-Fi</string>
     <string name="settings_local_network_off">Tap to allow finding computers on Wi-Fi</string>
+    <string name="settings_calls_bt">Calls on your computer</string>
+    <string name="settings_calls_bt_on">Your computer connects over Bluetooth for calls by itself</string>
+    <string name="settings_calls_bt_off">Tap to let your computer connect over Bluetooth for calls</string>
     <string name="settings_this_phone">This phone</string>
     <string name="settings_phone_name">Name shown on your computers</string>
     <string name="settings_phone_key">Key fingerprint</string>

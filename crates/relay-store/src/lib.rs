@@ -233,6 +233,15 @@ impl Store {
         self.set_meta("autostart", if on { b"1" } else { b"0" })
     }
 
+    /// Connect a bonded phone over Bluetooth hands-free whenever it comes online (default on, doc 07 §4).
+    pub fn calls_bt_auto(&self) -> Result<bool> {
+        Ok(self.meta("calls_bt_auto")?.is_none_or(|v| v == b"1"))
+    }
+
+    pub fn set_calls_bt_auto(&self, on: bool) -> Result<()> {
+        self.set_meta("calls_bt_auto", if on { b"1" } else { b"0" })
+    }
+
     /// Saved theme preference: `"system"`, `"light"`, or `"dark"`.
     pub fn theme(&self) -> Result<Option<String>> {
         Ok(self.meta("theme")?.and_then(|b| String::from_utf8(b).ok()))

@@ -6,4 +6,6 @@
     <!-- Live call state for the computer's call toast, and Decline / Answer on phone from it. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <!-- Bond with the computer and read this phone's Bluetooth name, so the computer connects hands-free itself. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 </manifest>
