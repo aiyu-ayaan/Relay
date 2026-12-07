@@ -70,6 +70,7 @@ battery exemption. Whether a Wi-Fi-only association is possible is *verify* (S3)
 | `READ_MEDIA_IMAGES`, `READ_MEDIA_VISUAL_USER_SELECTED` (14+) | right after pairing (all at once) | recent photos on the desktop; "Select photos" (partial access) is honoured and not asked again |
 | `SYSTEM_ALERT_WINDOW` ("Display over other apps") | Settings → Open apps from your computer, pointed at by the desktop Apps page banner | opening phone apps from the desktop: the background-activity-start exemption (D12, S6). Relay draws no overlay |
 | Screen capture consent (MediaProjection) | every time the computer asks (`screen.start`); whole screen only (Android 14+ is asked for the default display, no one-app choice) | phone screen on the computer: `ShareScreenActivity` shows the system dialog, `MirrorService` (foreground type `mediaProjection`) encodes H.264. *verify* on real phones (S6): encoder limits per OEM, consent behaviour on 16/17 |
+| Accessibility service (`BIND_ACCESSIBILITY_SERVICE`, `RelayControlService`) | off by default (hard rule 4); user opts in via Settings → Control your phone from computer (Android Accessibility settings) | mouse/touch (`dispatchGesture`), Back/Home/Recents (`performGlobalAction`), and text/Backspace/Enter (`ACTION_SET_TEXT` / `ACTION_IME_ENTER`) on the mirrored screen; accepted only while `MirrorService` is streaming to that computer |
 | `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS` | 1.0, turning on SMS | SMS |
 | `REQUEST_INSTALL_PACKAGES` | About, update | GitHub Releases self-update (as Worth and Switchboard) |
 
@@ -142,6 +143,7 @@ Screen specs follow [`10-design-system.md`](10-design-system.md).
 - `RelayListener`: posts (filtered by the per-app allow list, default allow-all with per-app opt-out; records seen packages for Settings alongside `<queries>` launcher apps; extracts bounded 64 px PNG icons off the main thread), removals, `RemoteInput` replies, `MediaSessionManager` sessions.
 - `TelephonyCallback.CallStateListener` registered by `RelayService` (state only).
 - `RelayCallScreeningService`: reads the incoming number and always allows the call unchanged.
+- `RelayControlService`: optional `AccessibilityService` (`:feature:screen`, off by default) for pointer gestures, global navigation, and focused-field text input during active screen mirroring.
 - `ClipboardHelper`: reads the clipboard only when Relay is in the foreground (tile tap opens a transparent
   activity for one frame, then reads; *verify* this still works on Android 16, S3) or from the notification action.
 - Debug-only `relay://pair` deep link (`app/src/debug/AndroidManifest.xml`): `ACTION_VIEW` on `MainActivity`

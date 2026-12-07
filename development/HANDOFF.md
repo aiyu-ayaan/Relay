@@ -1,8 +1,8 @@
-# Handoff: session 2026-12-07 (uncommitted work on `master`)
+# Handoff: session 2026-12-07 (committed locally on `master`, not pushed)
 
-Stopped by the owner mid-session. **Nothing below is committed.** The auto-mode classifier blocked `git commit`, so
-commit with the owner. A bug-fix-only patch is at `/tmp/claude-1000/s/733439671005/scratchpad/bugs-backup/bugs.patch`
-(scratch space, may be cleared). Board: issue #18 (sub-issue of #1) is In Progress; its scope boxes are not ticked yet.
+All work below — the 7 baseline commits (`a9df41f`..`d194d0a`) plus optional mouse/keyboard screen control
+(`a1224b6`) — is committed locally on `master` (not pushed) and emulator-verified (API 37 `emulator-5554` + Linux
+dev desktop). Board: issue #18 (sub-issue of #1) is In Progress; its scope boxes are not ticked yet.
 
 ## Part 1: bug fixes (owner's report)
 
@@ -23,38 +23,23 @@ at `opt-level = 3`). Protocol rows in doc 05 (`apps.*`, `screen.*`, binary kind 
   in the phone screen window. Needs the phone's "Open apps from your computer" grant (`SYSTEM_ALERT_WINDOW`); without
   it the page shows a banner and a snack. One desktop window per phone app is **not possible** for a normal app
   (needs `ACTIVITY_EMBEDDING`, S6); there is one window with the whole screen.
-- **Mirroring**: `MediaProjection` + `MediaCodec` H.264, view only. Consent every session. Without the grant the
-  consent dialog comes through a notification. Closing the window stops the phone; disconnect stops it too.
-- Emulator-verified (API 37, X11): whole screen, turned-down state + Share again, no-grant notification path, tile
-  opens app while mirroring, dark theme in the window, silent "Showing your screen" notification (own low channel),
-  idle CPU 0 %, ~37 % while mirroring (dev build).
-
-### Last changes, NOT yet tested (owner reported these)
-
-1. Owner: "when I click the app it opens on the phone, screen sharing is not opening". Cause: `mirror::active` was true
-   whenever the window had a phone, even when waiting, turned down or stopped, so a tile sent only `apps.open`.
-   Fix: new `mirror::streaming` (video showing, no status) used in `main.rs` `on_app_open`; otherwise it sends
-   `screen.start {pkg}` again.
-2. Owner: Android must offer **whole screen only**. `ShareScreenActivity` now passes
-   `MediaProjectionConfig.createConfigForDefaultDisplay()` on API 34+. The one-app `screen.visible` handling added
-   earlier this session was removed again (crate, desktop, Slint, `MirrorService`, doc 05).
-3. `noHistory` removed from `ShareScreenActivity` (would block `onActivityResult`).
-
-`cargo fmt`, clippy `-D warnings` and `cargo test --workspace` pass after these. **The Android app was not rebuilt or
-installed after 1 to 3.** Next: `./gradlew :app:assembleDevDebug :feature:screen:lintDebug testDevDebugUnitTest`,
-install, then check on the emulator: the dialog has no "Share one app"; tile click with the window in a stopped state
-asks for consent and then shows the app.
+- **Mirroring**: `MediaProjection` + `MediaCodec` H.264. View-only by default; optional mouse/touch, scroll, keyboard,
+  and Back/Home/Recents control via `RelayControlService` (`AccessibilityService`, off by default, hard rule 4).
+  Consent every session (whole screen only on API 34+). Without the grant the consent dialog comes through a
+  notification. Closing the window stops the phone; disconnect stops it too.
+- Emulator-verified (API 37, X11): whole-screen-only consent ("Share one app" disabled), tile click from a
+  turned-down mirror window re-prompts consent and streams the clicked app, no-grant notification path, live
+  `RelayControlService` toggle switching between view-only hint and Back/Home/Recents bar, pointer tap, Back/Home
+  navigation, keyboard typing + Backspace, dark theme in the window, silent "Showing your screen" notification (own
+  low channel), idle CPU 0 %, ~37 % while mirroring (dev build).
 
 ### Still open
 
 - Release build size and release CPU while mirroring; Windows build of `openh264` (C++ from source) not tried.
-- Licensing sign-off to add as O5 in doc 12: building OpenH264 from source has no Cisco patent coverage (only Cisco's
-  prebuilt binary has it; the crate's `libloading` feature loads that).
-- Doc 06: add that a computer can ask for screen capture (consent-gated) and launch launcher apps (grant-gated).
-- Rotation: the video keeps the size it started with. Real phones (S6): encoder limits, OEM consent dialogs.
-- Mouse and keyboard control (`AccessibilityService`, off by default, hard rule 4): not started; owner decides.
-- Suggested commits: the four bug fixes separately, then `feat(apps)`, `feat(screen)`, `docs(devdocs)`. `main.rs`,
-  `app.slint`, `features.rs`, `strings.xml`, `SettingsScreen.kt` and `relay-service` hold hunks of several.
+- Open sign-off `O5` in doc 12 (owner decision): building OpenH264 from source has no Cisco patent coverage (only
+  Cisco's prebuilt binary has it; the crate's `libloading` feature loads that).
+- Rotation: the video keeps the size it started with.
+- Real-phone verification: Bluetooth HFP/A2DP (S1), per-app calls (S15), encoder limits and OEM consent dialogs (S6).
 - Disk: `target/debug/incremental` (~25 GB) was deleted when the drive hit 100 %.
 
 ### Testing notes
