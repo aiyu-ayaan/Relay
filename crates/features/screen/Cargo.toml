@@ -1,0 +1,18 @@
+[package]
+name = "relay-feature-screen"
+description = "Relay feature: the phone's screen mirrored on the desktop (H.264 over binary chunks, view only)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+relay-core.workspace = true
+relay-feature.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

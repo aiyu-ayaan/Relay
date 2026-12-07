@@ -14,6 +14,7 @@ mod clipboard;
 mod features;
 mod instance;
 mod local_media;
+mod mirror;
 mod mpris;
 mod notify;
 mod qr;
@@ -302,6 +303,7 @@ fn main() {
             use_keychain: std::env::var("RELAY_NO_KEYCHAIN").is_err(),
             host_name: host,
             received_dir: p.received_dir.clone(),
+            screen_sink: Some(mirror::sink()),
         },
         move |ev| {
             let (w, t) = (weak.clone(), tray_weak.clone());
@@ -398,15 +400,47 @@ fn main() {
                 let _ = c.send(UiCommand::Send(id, f));
             }
         };
+        let (c1, c2) = (cmd.clone(), cmd.clone());
+        mirror::init(
+            move |id| {
+                let f = relay_feature_screen::start_frame(relay_feature_screen::DEFAULT_MAX, None);
+                let _ = c1.send(UiCommand::Send(id.to_string(), f));
+            },
+            move |id| {
+                let _ = c2.send(UiCommand::Send(
+                    id.to_string(),
+                    relay_feature_screen::stop_frame(),
+                ));
+            },
+        );
+        // Like the phone's own Phone Link: an app opens on the phone and shows in the screen window.
         let (c, w) = (cmd.clone(), window.as_weak());
         window.on_app_open(move |pkg, label| {
-            let (Some(w), Some((id, _))) = (w.upgrade(), features::current_phone()) else {
+            let (Some(w), Some((id, name))) = (w.upgrade(), features::current_phone()) else {
                 return;
             };
             w.invoke_snack("app_opening".into(), label, 0);
-            if let Some(f) = relay_feature_apps::open_frame(&pkg) {
+            let frame = if mirror::streaming(&id) {
+                relay_feature_apps::open_frame(&pkg)
+            } else {
+                mirror::open(&id, &name, w.get_is_dark());
+                Some(relay_feature_screen::start_frame(
+                    relay_feature_screen::DEFAULT_MAX,
+                    Some(&pkg),
+                ))
+            };
+            if let Some(f) = frame {
                 let _ = c.send(UiCommand::Send(id, f));
             }
+        });
+        let (c, w) = (cmd.clone(), window.as_weak());
+        window.on_mirror_start(move || {
+            let (Some(w), Some((id, name))) = (w.upgrade(), features::current_phone()) else {
+                return;
+            };
+            mirror::open(&id, &name, w.get_is_dark());
+            let f = relay_feature_screen::start_frame(relay_feature_screen::DEFAULT_MAX, None);
+            let _ = c.send(UiCommand::Send(id, f));
         });
         let w = window.as_weak();
         window.on_apps_search(move |q| {
@@ -770,6 +804,7 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
                 .map(|d| (d.id.clone(), d.name.clone()))
                 .collect();
             features::set_online(w, &ids);
+            mirror::offline(&ids);
             local_media::set_online(&ids.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>());
             tray.set_port(s.port as i32);
             tray.set_enabled(s.enabled);
@@ -909,6 +944,9 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             }
             features::Effect::Failed => {
                 w.invoke_snack("photo_failed".into(), SharedString::new(), 0)
+            }
+            features::Effect::Screen(op, width, height, reason) => {
+                mirror::event(&device_id, &op, width, height, &reason)
             }
             features::Effect::AppFailed(reason, label) => {
                 let kind = match reason.as_str() {

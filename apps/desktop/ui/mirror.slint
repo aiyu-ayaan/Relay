@@ -1,0 +1,72 @@
+// The phone's screen in its own window (D12): view only, H.264 decoded in Rust.
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space } from "tokens.slint";
+import { Button, ButtonKind, Label } from "components.slint";
+import "fonts/Inter-Regular.ttf";
+import "fonts/Inter-SemiBold.ttf";
+
+export component MirrorWindow inherits Window {
+    in property <image> frame;
+    in property <bool> has-frame;
+    in property <string> phone-name;
+    // "" while video plays; else waiting, denied, ended, busy, error, offline.
+    in property <string> status: "waiting";
+    in property <bool> dark;
+    callback retry();
+    changed dark => { Scheme.dark = dark; }
+    init => { Scheme.dark = dark; }
+
+    title: @tr("{} screen", phone-name);
+    background: #000000;
+    default-font-family: Type.family;
+    preferred-width: 405px;
+    preferred-height: 720px;
+    min-width: 240px;
+    min-height: 320px;
+
+    if has-frame: Image {
+        source: frame;
+        width: parent.width;
+        height: parent.height;
+        image-fit: contain;
+        accessible-role: image;
+        accessible-label: @tr("{} screen", phone-name);
+    }
+    if status != "": Rectangle {
+        background: has-frame ? #000000a0 : transparent;
+        Rectangle {
+            width: Math.min(parent.width - 2 * Space.xl, 320px);
+            height: card.preferred-height;
+            border-radius: Shape.extra-large;
+            background: Scheme.surface-container-high;
+            card := VerticalLayout {
+                padding: Space.xl;
+                spacing: Space.md;
+                Label {
+                    text: status == "waiting" ? @tr("Waiting for {}", phone-name)
+                        : status == "denied" ? @tr("Screen sharing was turned down")
+                        : status == "busy" ? @tr("Your phone is already sharing its screen")
+                        : status == "offline" ? @tr("{} disconnected", phone-name)
+                        : status == "ended" ? @tr("Screen sharing stopped")
+                        : @tr("Screen sharing didn't start");
+                    font-size: Type.title-medium;
+                    font-weight: Type.semibold;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+                Label {
+                    text: status == "waiting" ? @tr("On your phone, choose what to share and tap Start. If nothing shows up, tap Relay's notification.")
+                        : status == "offline" ? @tr("Open Relay on your phone to reconnect.")
+                        : @tr("Start it again whenever you're ready.");
+                    color: Scheme.on-surface-variant;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+                if status != "waiting" && status != "offline": HorizontalLayout {
+                    alignment: center;
+                    Button { kind: ButtonKind.tonal; text: @tr("Share again"); clicked => { root.retry(); } }
+                }
+            }
+        }
+    }
+}

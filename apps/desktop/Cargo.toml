@@ -18,6 +18,7 @@ relay-feature-notifications.workspace = true
 relay-feature-media.workspace = true
 relay-feature-photos.workspace = true
 relay-feature-apps.workspace = true
+relay-feature-screen.workspace = true
 relay-feature-clipboard.workspace = true
 relay-feature-find.workspace = true
 # The system file chooser for Send files (xdg-desktop-portal on Linux, over the zbus Relay already builds).
@@ -36,6 +37,7 @@ gethostname = "1"
 dirs = "6"
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+openh264 = "0.9"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Already built for Slint's accessibility; used to detect a tray host.

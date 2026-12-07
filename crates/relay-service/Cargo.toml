@@ -18,6 +18,7 @@ relay-feature-notifications.workspace = true
 relay-feature-media.workspace = true
 relay-feature-photos.workspace = true
 relay-feature-apps.workspace = true
+relay-feature-screen.workspace = true
 relay-feature-clipboard.workspace = true
 relay-feature-share.workspace = true
 relay-feature-find.workspace = true

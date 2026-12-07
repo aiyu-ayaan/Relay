@@ -127,6 +127,8 @@ pub struct Config {
     pub host_name: String,
     /// Where files from a phone land (photos now, shares later); nothing from a peer is written elsewhere.
     pub received_dir: PathBuf,
+    /// Where mirrored-screen video goes (the desktop's decoder); `None` drops it.
+    pub screen_sink: Option<relay_feature_screen::Sink>,
 }
 
 /// Every feature the desktop ships. A new feature adds one crate and one line here.
@@ -134,7 +136,9 @@ fn features(
     received_dir: PathBuf,
     share: Arc<relay_feature_share::Share>,
     commands: Arc<relay_feature_commands::Commands>,
+    screen_sink: Option<relay_feature_screen::Sink>,
 ) -> Vec<Arc<dyn Feature>> {
+    let sink = screen_sink.unwrap_or_else(|| Arc::new(|_: &str, _: u64, _: &[u8]| {}));
     vec![
         Arc::new(relay_feature_battery::Battery),
         Arc::new(relay_feature_calls::Calls),
@@ -142,6 +146,7 @@ fn features(
         Arc::new(relay_feature_media::Media),
         Arc::new(relay_feature_photos::Photos::new(received_dir)),
         Arc::new(relay_feature_apps::Apps),
+        Arc::new(relay_feature_screen::Screen::new(sink)),
         Arc::new(relay_feature_clipboard::Clipboard),
         Arc::new(relay_feature_find::Find),
         Arc::new(relay_feature_commands::Lock),
@@ -412,7 +417,12 @@ async fn run(
         cfg.port,
         name,
         mdns,
-        features(cfg.received_dir.clone(), share.clone(), commands.clone()),
+        features(
+            cfg.received_dir.clone(),
+            share.clone(),
+            commands.clone(),
+            cfg.screen_sink.clone(),
+        ),
         ev_tx,
     )
     .context("identity")
@@ -711,6 +721,7 @@ mod tests {
                 use_keychain: false,
                 host_name: "TestPC".into(),
                 received_dir: dir.path().join("received"),
+                screen_sink: None,
             },
             move |ev| {
                 let _ = ev_tx.send(ev);
@@ -768,6 +779,7 @@ mod tests {
                 use_keychain: false,
                 host_name: "TestPC".into(),
                 received_dir: dir.path().join("received"),
+                screen_sink: None,
             },
             move |ev| {
                 let _ = ev_tx.send(ev);

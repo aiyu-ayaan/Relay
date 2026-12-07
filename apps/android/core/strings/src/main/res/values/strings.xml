@@ -134,6 +134,12 @@
     <string name="settings_calls_bt">Calls on your computer</string>
     <string name="settings_calls_bt_on">Your computer connects over Bluetooth for calls by itself</string>
     <string name="settings_calls_bt_off">Tap to let your computer connect over Bluetooth for calls</string>
+    <string name="channel_screen">Screen sharing requests</string>
+    <string name="channel_screen_on">Screen sharing in progress</string>
+    <string name="screen_prompt_title">Show your screen on %1$s</string>
+    <string name="screen_prompt_text">Tap to choose what to share</string>
+    <string name="screen_sharing_title">Showing your screen on %1$s</string>
+    <string name="screen_stop">Stop</string>
     <string name="settings_open_apps">Open apps from your computer</string>
     <string name="settings_open_apps_on">On. Your computer can open apps on this phone</string>
     <string name="settings_open_apps_off">Tap, then allow Display over other apps</string>

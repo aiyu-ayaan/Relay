@@ -15,6 +15,7 @@ members = [
     "crates/features/find",
     "crates/features/commands",
     "crates/features/apps",
+    "crates/features/screen",
     "crates/relay-service",
     "apps/desktop",
 ]
@@ -34,6 +35,7 @@ relay-feature-share = { path = "crates/features/share" }
 relay-feature-find = { path = "crates/features/find" }
 relay-feature-commands = { path = "crates/features/commands" }
 relay-feature-apps = { path = "crates/features/apps" }
+relay-feature-screen = { path = "crates/features/screen" }
 relay-service = { path = "crates/relay-service" }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
@@ -53,3 +55,10 @@ authors = ["aiyu-ayaan"]
 lto = true
 codegen-units = 1
 strip = true
+
+# The screen mirror decodes video every frame: keep the decoder fast in dev builds too.
+[profile.dev.package.openh264-sys2]
+opt-level = 3
+
+[profile.dev.package.openh264]
+opt-level = 3

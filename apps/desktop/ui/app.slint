@@ -14,11 +14,12 @@ import { AlertsBell, AlertsPanel, NotifRow, NotifAction } from "alerts.slint";
 import { MediaPage, PlayerRow } from "media.slint";
 import { PhotosPage, PhotoRow, PhotoIcons } from "photos.slint";
 import { AppsPage, AppRow, AppIcons } from "apps.slint";
+import { MirrorWindow } from "mirror.slint";
 import { CallWindow } from "call.slint";
 import { FilesPage, TransferRow } from "files.slint";
 import { CommandsPage, CommandRow, RemoteIcons, RingDialog } from "remote.slint";
 
-export { CallWindow, DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, AppRow, TransferRow, CommandRow, Scheme }
+export { CallWindow, MirrorWindow, DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, AppRow, TransferRow, CommandRow, Scheme }
 
 export enum Page { devices, phone, apps, photos, files, media, commands, settings }
 
@@ -143,6 +144,7 @@ export component AppWindow inherits Window {
     in-out property <string> apps-query;
     callback apps-search(string);
     callback app-open(string, string);
+    callback mirror-start();
 
     in property <[TransferRow]> transfers;
     callback files-send();
@@ -481,6 +483,7 @@ export component AppWindow inherits Window {
                     query <=> apps-query;
                     search(q) => { root.apps-search(q); }
                     open(pkg, label) => { root.app-open(pkg, label); }
+                    mirror => { root.mirror-start(); }
                 }
             }
             if page == Page.photos: Enter {

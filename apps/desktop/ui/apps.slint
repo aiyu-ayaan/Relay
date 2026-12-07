@@ -78,6 +78,7 @@ export component AppsPage inherits Rectangle {
     in-out property <string> query;
     callback search(string);
     callback open(string, string);
+    callback mirror();
 
     VerticalLayout {
         padding: Space.xl;
@@ -95,6 +96,16 @@ export component AppsPage inherits Rectangle {
                     color: Scheme.on-surface-variant;
                     font-size: Type.body-large;
                     wrap: word-wrap;
+                }
+            }
+            if phone-online: VerticalLayout {
+                alignment: center;
+                Button {
+                    kind: ButtonKind.tonal;
+                    text: @tr("Show phone screen");
+                    icon: Icons.phone;
+                    has-icon: true;
+                    clicked => { root.mirror(); }
                 }
             }
         }
