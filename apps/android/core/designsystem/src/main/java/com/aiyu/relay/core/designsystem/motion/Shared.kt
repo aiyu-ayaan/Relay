@@ -36,8 +36,6 @@ object SharedKeys {
     const val CTA = "relay.cta"
     /** Add a computer FAB to the Add a computer screen (container transform). */
     const val ADD = "relay.add"
-    /** Settings action to the Settings screen (container transform). */
-    const val SETTINGS = "relay.settings"
     const val SCAN = "relay.pair.scan"
     const val CODE = "relay.pair.code"
 }

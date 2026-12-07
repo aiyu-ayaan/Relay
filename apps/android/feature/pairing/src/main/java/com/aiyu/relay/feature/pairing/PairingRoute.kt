@@ -114,7 +114,8 @@ fun PairingRoute(offer: PairOffer?, onClose: (paired: Boolean) -> Unit, vm: Pair
     val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val ctx = LocalContext.current
-    BackHandler { if (!vm.back()) onClose(vm.step is Step.Done || vm.step is Step.Permissions) }
+    // The first step leaves back to NavHost, so the system's predictive-back preview runs there.
+    BackHandler(enabled = vm.step !is Step.Add) { if (!vm.back()) onClose(vm.step is Step.Done || vm.step is Step.Permissions) }
     AnimatedContent(vm.step, transitionSpec = { fadeIn(enter) togetherWith fadeOut(exit) }, contentKey = { it::class }, label = "pairing") { s ->
         // Steps morph from the option that opened them; the nav scope still drives the FAB-to-screen morph.
         val step: AnimatedVisibilityScope = this

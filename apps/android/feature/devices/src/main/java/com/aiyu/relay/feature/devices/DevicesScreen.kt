@@ -1,6 +1,5 @@
 package com.aiyu.relay.feature.devices
 
-import androidx.compose.foundation.shape.CircleShape
 import com.aiyu.relay.core.designsystem.motion.SharedKeys
 import com.aiyu.relay.core.designsystem.motion.relaySharedBounds
 import com.aiyu.relay.core.designsystem.motion.relaySharedElement
@@ -123,7 +122,7 @@ fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, onMedia: (String) -
                 title = { Text(stringResource(S.string.devices_title)) },
                 actions = {
                     val settingsDesc = stringResource(S.string.action_settings)
-                    IconButton(onClick = onSettings, modifier = Modifier.relaySharedBounds(SharedKeys.SETTINGS, CircleShape, scaleContent = true).semantics { contentDescription = settingsDesc }) {
+                    IconButton(onClick = onSettings, modifier = Modifier.semantics { contentDescription = settingsDesc }) {
                         Icon(Icons.Rounded.Settings, contentDescription = null)
                     }
                 },

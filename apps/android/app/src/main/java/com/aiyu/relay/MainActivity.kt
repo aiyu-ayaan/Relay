@@ -1,7 +1,15 @@
 package com.aiyu.relay
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavBackStackEntry
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation.NavGraphBuilder
@@ -50,6 +58,14 @@ import javax.inject.Inject
 
 /** `drawable/splash_mark` runs 980ms from process start; onCreate is ~200ms in, so the first frame waits the rest. */
 private const val SPLASH_MS = 780L
+
+/** M3 shared-axis travel: a short shift, so the fade does most of the work. */
+private val AXIS_SHIFT = 30.dp
+
+/** How far the leaving screen shrinks during back, as in the system's predictive-back animation. */
+private const val PREDICTIVE_SCALE = 0.9f
+
+private val MORPH_ROUTES = setOf("onboarding", "pair")
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -102,15 +118,40 @@ class MainActivity : ComponentActivity() {
         val nav = rememberNavController()
         val start = if (onboarded) "devices" else "onboarding"
         LaunchedEffect(offer) { if (offer != null && onboarded) nav.navigate("pair") { launchSingleTop = true } }
-        val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-        val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        val motion = MaterialTheme.motionScheme
+        val enter = motion.defaultEffectsSpec<Float>()
+        val exit = motion.fastEffectsSpec<Float>()
+        val slide = motion.defaultSpatialSpec<IntOffset>()
+        val axis = with(LocalDensity.current) { AXIS_SHIFT.roundToPx() }
+        // Routes whose own shared element carries the motion (the FAB morph into Add a computer, the brand mark
+        // from onboarding): the screens only cross-fade so the morph reads alone.
+        fun AnimatedContentTransitionScope<NavBackStackEntry>.morph() =
+            initialState.destination.route in MORPH_ROUTES || targetState.destination.route in MORPH_ROUTES
         SharedTransitionLayout {
             CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                // Everything else is hierarchical: M3 shared axis X, forward slides in from the end, back reverses.
+                // NavHost seeks the pop pair with the predictive back gesture, so the preview follows the finger.
                 NavHost(
                     nav,
                     startDestination = start,
-                    enterTransition = { fadeIn(enter) },
-                    exitTransition = { fadeOut(exit) },
+                    enterTransition = {
+                        if (morph()) fadeIn(enter) else slideInHorizontally(slide) { axis } + fadeIn(enter)
+                    },
+                    exitTransition = {
+                        if (morph()) fadeOut(exit) else slideOutHorizontally(slide) { -axis } + fadeOut(exit)
+                    },
+                    popEnterTransition = {
+                        if (morph()) fadeIn(enter) else slideInHorizontally(slide) { -axis } + fadeIn(enter)
+                    },
+                    // The leaving screen shrinks like a card as the back gesture pulls it away (M3 predictive back).
+                    popExitTransition = {
+                        if (morph()) {
+                            fadeOut(exit)
+                        } else {
+                            scaleOut(motion.defaultSpatialSpec(), PREDICTIVE_SCALE) +
+                                slideOutHorizontally(slide) { axis } + fadeOut(motion.slowEffectsSpec())
+                        }
+                    },
                 ) {
                     screen("onboarding") {
                         OnboardingScreen(onDone = {

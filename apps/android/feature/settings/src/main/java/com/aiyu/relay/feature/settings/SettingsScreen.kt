@@ -142,7 +142,7 @@ fun SettingsScreen(
 
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = Modifier.relaySharedBounds(SharedKeys.SETTINGS).nestedScroll(behavior.nestedScrollConnection),
+        modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(S.string.settings_title)) },
