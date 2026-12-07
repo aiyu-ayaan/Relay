@@ -2,7 +2,7 @@
 //! (`find.ring`), until Stop, `find.stop` or [`MAX_RING`]. The chime is
 //! generated once into a WAV file, so no sound theme or audio crate is needed.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -50,7 +50,7 @@ pub fn stop() {
 }
 
 #[cfg(not(windows))]
-fn play(path: &PathBuf, stop: &AtomicBool) {
+fn play(path: &Path, stop: &AtomicBool) {
     let started = Instant::now();
     // PipeWire, then PulseAudio, then bare ALSA: whichever the system has.
     let players = ["pw-play", "paplay", "aplay"];

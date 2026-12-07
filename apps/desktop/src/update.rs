@@ -41,6 +41,8 @@ pub struct Check {
 #[derive(Debug)]
 pub enum Error {
     /// The folder Relay runs from can't be written (a system-wide install): update from the releases page.
+    /// The Windows installer installs per user, so only the Linux swap meets it.
+    #[cfg_attr(windows, allow(dead_code))]
     NotWritable,
     Other(String),
 }
