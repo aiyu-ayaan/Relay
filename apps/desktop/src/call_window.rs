@@ -72,7 +72,8 @@ pub fn sync(main: &AppWindow) {
     WIN.with(|c| {
         let Some(w) = c.get() else { return };
         let state = main.get_call_state();
-        if state == "idle" || !main.get_phone_online() {
+        // Offline phones already read idle; a call seen only over Bluetooth still shows.
+        if state == "idle" {
             HIDDEN.with(|h| h.set(false));
             w.set_failed(false);
             if w.window().is_visible() {

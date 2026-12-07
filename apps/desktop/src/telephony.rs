@@ -2,6 +2,8 @@
 //! The phone is the audio gateway, this computer the hands-free unit; audio goes
 //! over Bluetooth SCO only (hard rule 1).
 //!
+//! `Call1` objects are watched and merged with the phone's `calls.state` (doc 07 §4).
+//!
 //! *verify* (S1): written against `README-Telephony.md` (PipeWire 1.4) and not yet
 //! run on real hardware: this machine has PipeWire 1.0 and the emulator has no Bluetooth.
 
@@ -89,10 +91,102 @@ mod imp {
             Ok(())
         })
     }
+
+    /// Calls `on_change` with every `Call1` the Telephony service holds, at start and after
+    /// each change it signals (objects added or removed, properties, the service coming or going).
+    /// Signals only: an idle machine, or one without PipeWire Telephony, does no work.
+    pub fn watch_calls(on_change: impl Fn(Vec<relay_feature_calls::LocalCall>) + Send + 'static) {
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        let _ = std::thread::Builder::new()
+            .name("telephony-signals".into())
+            .spawn(move || {
+                if let Err(e) = signals(&tx) {
+                    tracing::warn!("call watcher stopped: {e}");
+                }
+            });
+        let _ = std::thread::Builder::new()
+            .name("telephony".into())
+            .spawn(move || {
+                let Ok(conn) = zbus::blocking::Connection::session() else {
+                    return;
+                };
+                on_change(calls(&conn));
+                while rx.recv().is_ok() {
+                    while rx
+                        .recv_timeout(std::time::Duration::from_millis(100))
+                        .is_ok()
+                    {}
+                    on_change(calls(&conn));
+                }
+            });
+    }
+
+    fn signals(tx: &std::sync::mpsc::Sender<()>) -> zbus::Result<()> {
+        use zbus::blocking::{MessageIterator, fdo::DBusProxy};
+        use zbus::{MatchRule, message::Type};
+        let conn = zbus::blocking::Connection::session()?;
+        let dbus = DBusProxy::new(&conn)?;
+        let signal = || MatchRule::builder().msg_type(Type::Signal);
+        let rules = [
+            signal()
+                .interface("org.freedesktop.DBus")?
+                .member("NameOwnerChanged")?
+                .arg(0, SERVICE)?
+                .build(),
+            signal()
+                .sender(SERVICE)?
+                .interface("org.freedesktop.DBus.ObjectManager")?
+                .build(),
+            signal()
+                .sender(SERVICE)?
+                .interface("org.freedesktop.DBus.Properties")?
+                .member("PropertiesChanged")?
+                .build(),
+        ];
+        for r in rules {
+            dbus.add_match_rule(r)?;
+        }
+        for m in MessageIterator::from(&conn) {
+            if m?.message_type() == Type::Signal && tx.send(()).is_err() {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn calls(conn: &zbus::blocking::Connection) -> Vec<relay_feature_calls::LocalCall> {
+        use zbus::zvariant::Value as V;
+        let objects = zbus::blocking::fdo::ObjectManagerProxy::builder(conn)
+            .destination(SERVICE)
+            .and_then(|b| b.path(ROOT))
+            .and_then(|b| b.build())
+            .and_then(|om| om.get_managed_objects().map_err(zbus::Error::from));
+        let Ok(objects) = objects else {
+            return Vec::new();
+        };
+        objects
+            .values()
+            .filter_map(|ifaces| ifaces.iter().find(|(i, _)| i.as_str() == CALL))
+            .map(|(_, props)| {
+                let text = |k: &str| match props.get(k).map(|v| &**v) {
+                    Some(V::Str(s)) => s.to_string(),
+                    _ => String::new(),
+                };
+                relay_feature_calls::LocalCall {
+                    state: text("State"),
+                    number: text("LineIdentification"),
+                    name: text("Name"),
+                }
+            })
+            .collect()
+    }
 }
 
 #[cfg(target_os = "linux")]
-pub use imp::{continue_here, ready};
+pub use imp::{continue_here, ready, watch_calls};
+
+#[cfg(not(target_os = "linux"))]
+pub fn watch_calls(_: impl Fn(Vec<relay_feature_calls::LocalCall>) + Send + 'static) {}
 
 // shortcut: Windows HFP waits on spike S2; until then calls stay on the phone there.
 #[cfg(not(target_os = "linux"))]

@@ -137,6 +137,94 @@ impl Feature for Calls {
     }
 }
 
+/// A call that PipeWire's Telephony service reports for a Bluetooth-connected phone
+/// (`org.pipewire.Telephony.Call1`, doc 07 §2).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LocalCall {
+    /// `Call1.State`: `incoming`, `dialing`, `alerting`, `active`, `held`, `waiting`, `disconnected`.
+    pub state: String,
+    /// `LineIdentification`: the caller id the phone gave over HFP.
+    pub number: String,
+    pub name: String,
+}
+
+/// The call the desktop shows: `state` is `ringing`, `offhook` or `idle`, as in `calls.state`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ShownCall {
+    pub state: String,
+    pub number: String,
+    pub name: String,
+    pub dir: String,
+}
+
+/// A `Call1` state as a `calls.state` state; `None` for a call that is over.
+pub fn call1_state(state: &str) -> Option<&'static str> {
+    match state {
+        "incoming" | "waiting" => Some("ringing"),
+        "dialing" | "alerting" | "active" | "held" => Some("offhook"),
+        _ => None,
+    }
+}
+
+/// One call from the phone's `calls.state` and the Bluetooth `Call1` objects (doc 07 §4).
+/// The phone's state wins while it reports a call; Bluetooth fills in a caller id the phone
+/// could not read (no call-log permission) and keeps the call shown when the Relay link is down.
+/// A phone has one ringing call at a time, so both sources name the same call.
+pub fn merge(phone: &ShownCall, local: &[LocalCall]) -> ShownCall {
+    let live: Vec<(&LocalCall, &str)> = local
+        .iter()
+        .filter_map(|c| call1_state(&c.state).map(|st| (c, st)))
+        .collect();
+    let digits = |n: &str| n.chars().filter(char::is_ascii_digit).collect::<String>();
+    let same = |a: &str, b: &str| {
+        let (a, b) = (digits(a), digits(b));
+        // Matches "+91 98..." with "098...": compare the last 9 digits.
+        !a.is_empty()
+            && !b.is_empty()
+            && a[a.len().saturating_sub(9)..] == b[b.len().saturating_sub(9)..]
+    };
+    if phone.state == "ringing" || phone.state == "offhook" {
+        let best = live
+            .iter()
+            .find(|(c, _)| same(&c.number, &phone.number))
+            .or_else(|| live.iter().find(|(_, st)| *st == phone.state))
+            .filter(|(c, _)| {
+                phone.number.is_empty() || c.number.is_empty() || same(&c.number, &phone.number)
+            });
+        let mut shown = phone.clone();
+        if let Some((c, _)) = best {
+            if shown.number.is_empty() {
+                shown.number = c.number.clone();
+            }
+            if shown.name.is_empty() {
+                shown.name = c.name.clone();
+            }
+        }
+        return shown;
+    }
+    // Ringing first: a new call needs the person more than one already going.
+    match live
+        .iter()
+        .find(|(_, st)| *st == "ringing")
+        .or(live.first())
+    {
+        Some((c, st)) => ShownCall {
+            state: st.to_string(),
+            number: c.number.clone(),
+            name: c.name.clone(),
+            dir: if matches!(c.state.as_str(), "dialing" | "alerting") {
+                "out".into()
+            } else {
+                "in".into()
+            },
+        },
+        None => ShownCall {
+            state: "idle".into(),
+            ..phone.clone()
+        },
+    }
+}
+
 fn clean(s: &str) -> String {
     s.chars()
         .filter(|c| !c.is_control())
@@ -278,5 +366,68 @@ mod tests {
         Calls.handle(&ctx, &Frame::new(STATE, json!({ "state": "exploded" })));
         assert!(ev.try_recv().is_err(), "unknown states are ignored");
         assert!(cmd_frame("answer").is_some() && cmd_frame("rm").is_none());
+    }
+
+    fn shown(state: &str, number: &str, name: &str, dir: &str) -> ShownCall {
+        ShownCall {
+            state: state.into(),
+            number: number.into(),
+            name: name.into(),
+            dir: dir.into(),
+        }
+    }
+
+    fn local(state: &str, number: &str) -> LocalCall {
+        LocalCall {
+            state: state.into(),
+            number: number.into(),
+            name: String::new(),
+        }
+    }
+
+    #[test]
+    fn merges_phone_state_with_bluetooth_calls() {
+        let idle = shown("idle", "", "", "in");
+        // Nothing anywhere.
+        assert_eq!(merge(&idle, &[]).state, "idle");
+        // The phone wins; Bluetooth fills in a number it could not read.
+        let m = merge(
+            &shown("ringing", "", "", "in"),
+            &[local("incoming", "+91 98765 43210")],
+        );
+        assert_eq!(
+            (m.state.as_str(), m.number.as_str()),
+            ("ringing", "+91 98765 43210")
+        );
+        // Same call written two ways keeps the phone's number and name.
+        let m = merge(
+            &shown("offhook", "09876543210", "Asha", "out"),
+            &[local("active", "+919876543210")],
+        );
+        assert_eq!(m, shown("offhook", "09876543210", "Asha", "out"));
+        // A ringing phone next to an active Bluetooth call is a second call: nothing filled in.
+        let m = merge(&shown("ringing", "", "", "in"), &[local("active", "555")]);
+        assert_eq!(m.number, "");
+        // A different number from Bluetooth is not merged in.
+        let m = merge(
+            &shown("ringing", "111", "", "in"),
+            &[local("incoming", "222")],
+        );
+        assert_eq!(m.number, "111");
+        // Link down: Bluetooth alone shows the call, ringing first, over calls that ended.
+        let m = merge(
+            &idle,
+            &[
+                local("disconnected", "1"),
+                local("active", "2"),
+                local("waiting", "3"),
+            ],
+        );
+        assert_eq!(
+            (m.state.as_str(), m.number.as_str(), m.dir.as_str()),
+            ("ringing", "3", "in")
+        );
+        assert_eq!(merge(&idle, &[local("alerting", "4")]).dir, "out");
+        assert_eq!(merge(&idle, &[local("disconnected", "1")]).state, "idle");
     }
 }

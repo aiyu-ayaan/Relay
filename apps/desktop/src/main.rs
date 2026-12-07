@@ -537,6 +537,15 @@ fn main() {
         let s = setup.clone();
         window.on_setup_calls_bt(s);
         bluez::watch_media();
+        // Calls PipeWire Telephony sees over Bluetooth join the phone's calls.state (doc 07 §4).
+        let w = window.as_weak();
+        telephony::watch_calls(move |calls| {
+            let _ = w.upgrade_in_event_loop(move |w| {
+                if let Some(state) = features::set_local_calls(&w, calls) {
+                    on_call_state(&w, &state);
+                }
+            });
+        });
         let send = send_current.clone();
         call_window::init(
             &window,

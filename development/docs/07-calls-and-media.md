@@ -106,6 +106,9 @@ the line exclusively. Until the spike proves two-way audio, Windows gets call no
    PipeWire raises a `Call1` with state `incoming` at about the same time, carrying the caller id in
    `LineIdentification`. The desktop treats both as one call when they arrive within 3 s of each other (a phone has
    one ringing call at a time), matching numbers when both sides have one; whichever arrives first starts the UI.
+   Landed as `relay_feature_calls::merge`: while the phone reports a call its state wins and a missing caller id
+   comes from `LineIdentification` (numbers compared on their last 9 digits); with the Relay link down, `Call1`
+   alone shows the call, ringing before active. App calls are never merged (they do not ride HFP).
 2. The desktop pauses media (§5) and shows the call window: its own small always-on-top window in the top-right
    corner, opened without taking focus (a plain notification cannot hold three buttons everywhere). The main
    window is never raised. Buttons: **Answer here** (with Bluetooth hands-free), **On phone**, **Decline**; it can

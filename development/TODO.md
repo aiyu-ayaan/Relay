@@ -87,7 +87,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Companion Device association on the bonded computer; presence wakes the service
 - [ ] PipeWire Telephony backend (`zbus`): AGs, calls, `RejectSCO` management, fix-it card when missing. Started: `telephony.rs` (`ready`, `continue_here`), banner Answer here / Continue here and a Bluetooth hint; untested, needs PipeWire 1.4+ and a real phone (S1)
 - [x] Live call state to the desktop (`calls.state`, `PhoneStateListener` with number and contact name); emulator-verified
-- [ ] Merge `calls.state` with D-Bus `Call1` objects
+- [x] Merge `calls.state` with D-Bus `Call1` objects: signal-driven watcher on `org.pipewire.Telephony` (ObjectManager, PropertiesChanged, owner changes), pure `merge` (phone wins, Bluetooth fills the caller id, Bluetooth alone keeps the call when the link is down; unit-tested). The call window and media pause follow the merged call. Checked against a fake Telephony service on the session bus (call window opens and closes); *verify* with PipeWire 1.4+ and a real phone (S1)
 - [ ] Call toast, call bar, Phone page (dialer, contacts search), default device switching and restore
 - [x] "Continue on computer" notification action on Android (`calls.handoff`): quiet ongoing-call notification while offhook with a computer online; the desktop runs Continue here (emulator-verified: fake call, action tap reaches the desktop, notification clears on hang-up; the audio move itself needs S1)
 - [x] Call banner on the desktop: Answer on phone, Decline, Hang up (`calls.cmd`), timer, popup; emulator-verified

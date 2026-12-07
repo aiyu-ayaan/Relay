@@ -61,6 +61,71 @@ struct State {
     pending_notif_icons: HashSet<String>,
     /// The Apps page search, lower-cased.
     apps_query: String,
+    /// Calls PipeWire Telephony reports over Bluetooth, merged with the phone's `calls.state`.
+    local_calls: Vec<relay_feature_calls::LocalCall>,
+}
+
+/// `(state, number, name, dir, app)` to show: the phone's call merged with the Bluetooth calls.
+/// App calls (WhatsApp...) never ride HFP, so they show as the phone sent them.
+fn shown_call(
+    phone: Option<&Phone>,
+    local: &[relay_feature_calls::LocalCall],
+) -> (
+    String,
+    SharedString,
+    SharedString,
+    SharedString,
+    SharedString,
+) {
+    let call = phone.map(|p| p.call.clone()).unwrap_or_default();
+    if !call.4.is_empty() {
+        return call;
+    }
+    let m = relay_feature_calls::merge(
+        &relay_feature_calls::ShownCall {
+            state: if call.0.is_empty() {
+                "idle".into()
+            } else {
+                call.0
+            },
+            number: call.1.into(),
+            name: call.2.into(),
+            dir: call.3.into(),
+        },
+        local,
+    );
+    (
+        m.state,
+        m.number.into(),
+        m.name.into(),
+        m.dir.into(),
+        call.4,
+    )
+}
+
+/// New Bluetooth calls from the watcher: the state to act on when the shown call changed.
+pub fn set_local_calls(
+    w: &AppWindow,
+    calls: Vec<relay_feature_calls::LocalCall>,
+) -> Option<String> {
+    let (before, after) = STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let current = s.current.as_ref().map(|(id, _)| id.clone());
+        let before = shown_call(
+            current.as_ref().and_then(|id| s.phones.get(id)),
+            &s.local_calls,
+        )
+        .0;
+        s.local_calls = calls;
+        let after = shown_call(
+            current.as_ref().and_then(|id| s.phones.get(id)),
+            &s.local_calls,
+        )
+        .0;
+        (before, after)
+    });
+    refresh(w);
+    (before != after).then_some(after)
 }
 
 thread_local! {
@@ -164,6 +229,8 @@ pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Eff
                 &mut to_decode,
             );
         }
+        // Few and small: copied so the phone entry can stay borrowed mutably below.
+        let local_calls = s.local_calls.clone();
         let phone = s.phones.entry(device_id.to_string()).or_default();
         if feature == "photos" {
             return photos(phone, data);
@@ -190,7 +257,7 @@ pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Eff
                 self::s(&data["dir"]),
                 self::s(&data["app"]),
             );
-            return Effect::Call(state);
+            return Effect::Call(shown_call(Some(&*phone), &local_calls).0);
         }
         if feature == "calls" && data["op"] == "bt_status" {
             return Effect::BtStatus(
@@ -777,7 +844,7 @@ fn refresh(w: &AppWindow) {
         let players = phone.and_then(|p| p.players.clone()).unwrap_or_default();
         w.set_media_playing(players.iter().any(|p| p.playing));
         w.set_players(ModelRc::from(Rc::new(VecModel::from(players))));
-        let call = phone.map(|p| p.call.clone()).unwrap_or_default();
+        let call = shown_call(phone, &s.local_calls);
         w.set_call_state(if call.0.is_empty() {
             "idle".into()
         } else {
