@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
+import com.aiyu.relay.core.designsystem.component.groupedRowShape
 import com.aiyu.relay.core.designsystem.theme.Dimens
 import com.aiyu.relay.core.strings.R as S
 

@@ -65,7 +65,8 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Spike S9: notification icons and allow list on real phones
 - [x] Clipboard sync, text (`clip.set`): desktop XFixes watcher sends every copy, tray "Send clipboard to phone"; phone notification action and Send clipboard tile through a one-frame activity (emulator-verified both ways with host clipboard sharing off, tile included). Images wait for share
 - [x] Share: sealed binary chunks with an 8 MiB window, resume after a drop, name cleaning, desktop Files page (system file chooser; Slint has no external drop), Android share target and direct share, Downloads/<app> on the phone (emulator-verified: 20 MB phone to desktop, 30 MB and 100 MB desktop to phone with a pause at 40 MB, all byte-identical)
-- [ ] Android Files screen (transfer history); phone-side cancel action; received-file resume across an app restart
+- [x] Android Files screen (transfer history in `transfers.json`); phone-side cancel; received-file resume across an app restart (emulator-verified: 100 MB desktop to phone, app process killed at 38 MB, resumed from 40 MB, sha256 match; phone to desktop cancel removes the desktop's partial; Clear finished; light, dark, 1.5x)
+- [ ] Verify on the emulator: cancel an active desktop-to-phone receive, and cancel a waiting receive then reconnect (the re-offer must be declined). Not run: the desktop's portal file dialog could not be driven
 - [x] Handoff: "Open on computer" share entry, link opens in the desktop browser (http/https only), other shared text to the desktop clipboard (emulator-verified)
 - [ ] Tray "Send current link" (needs the browser's current URL; the clipboard already carries copied links; the browser extension idea below fixes it)
 - [x] Photos: recent photos grid with live thumbnails, click to save into the received-files folder and open (`photos.*`, chunked and paced; emulator-verified with a 5 MB photo, byte-identical)

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -53,6 +52,7 @@ import androidx.lifecycle.viewModelScope
 import com.aiyu.relay.core.data.NotifRulesRepository
 import com.aiyu.relay.core.data.ThemeMode
 import com.aiyu.relay.core.data.Vault
+import com.aiyu.relay.core.designsystem.component.groupedRowShape
 import com.aiyu.relay.core.designsystem.component.ShapeIcon
 import com.aiyu.relay.core.designsystem.theme.Dimens
 import com.aiyu.relay.core.link.LinkManager
@@ -228,17 +228,6 @@ internal inline fun formatMissingPermissionsSummary(
     1 -> oneMissing(missingTitles[0])
     2 -> twoMissing(missingTitles[0], missingTitles[1])
     else -> manyMissing(missingTitles[0], missingTitles[1], missingTitles.size - 2)
-}
-
-internal fun groupedRowShape(first: Boolean, last: Boolean): RoundedCornerShape {
-    val big = Dimens.xl
-    val small = Dimens.xs
-    return RoundedCornerShape(
-        topStart = if (first) big else small,
-        topEnd = if (first) big else small,
-        bottomEnd = if (last) big else small,
-        bottomStart = if (last) big else small,
-    )
 }
 
 @Composable

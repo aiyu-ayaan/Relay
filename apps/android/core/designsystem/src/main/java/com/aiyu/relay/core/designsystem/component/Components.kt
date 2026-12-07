@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -118,4 +119,16 @@ fun StatusPill(text: String, tone: StatusTone, modifier: Modifier = Modifier) {
             Text(text, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
         }
     }
+}
+
+/** Grouped list row: large outer corners on the first and last row, small inner ones (doc 10 §3). */
+fun groupedRowShape(first: Boolean, last: Boolean): RoundedCornerShape {
+    val big = Dimens.xl
+    val small = Dimens.xs
+    return RoundedCornerShape(
+        topStart = if (first) big else small,
+        topEnd = if (first) big else small,
+        bottomEnd = if (last) big else small,
+        bottomStart = if (last) big else small,
+    )
 }

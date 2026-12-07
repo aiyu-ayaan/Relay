@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Laptop
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -92,7 +93,7 @@ import com.aiyu.relay.core.strings.R as S
 
 /** Your devices, the home screen (doc 08 §4). */
 @Composable
-fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, onMedia: (String) -> Unit, onControl: (String) -> Unit, vm: DevicesViewModel = hiltViewModel()) {
+fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, onFiles: () -> Unit, onMedia: (String) -> Unit, onControl: (String) -> Unit, vm: DevicesViewModel = hiltViewModel()) {
     val computers by vm.computers.collectAsStateWithLifecycle()
     val enabled by vm.enabled.collectAsStateWithLifecycle()
     val phoneKey by vm.phoneFingerprint.collectAsStateWithLifecycle()
@@ -121,6 +122,9 @@ fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, onMedia: (String) -
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(S.string.devices_title)) },
                 actions = {
+                    IconButton(onClick = onFiles) {
+                        Icon(Icons.Rounded.FolderOpen, contentDescription = stringResource(S.string.files_open))
+                    }
                     val settingsDesc = stringResource(S.string.action_settings)
                     IconButton(onClick = onSettings, modifier = Modifier.semantics { contentDescription = settingsDesc }) {
                         Icon(Icons.Rounded.Settings, contentDescription = null)

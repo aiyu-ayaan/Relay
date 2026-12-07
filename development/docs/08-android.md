@@ -126,7 +126,7 @@ setup, fingerprint, rename, **Forget this computer**.
 | Add a computer | Found on network list (with local-network fix-it card when denied on API 37+), **Scan QR code**, **Enter code** (Switchboard `AddScreen`, `ScanScreen`, `CodeScreen`) |
 | Device detail | Feature switches, calls setup, info, forget |
 | Media remote | `media/{computer}`, opened from the device card's Media button: the computer's players (`RemoteMedia`, from its `media.players`) with artwork, a live position bar, seek, previous / play-pause / next; empty state when nothing plays, an offline state (computer name, cloud-off icon) when its link drops while the screen is open. Volume later |
-| Files | Transfers in progress and history |
+| Files | `files`, opened from the folder icon in the Your devices top bar (`:feature:share` `FilesScreen`): In progress (wavy progress, Waiting with its reason, cancel) and Recent (Sent / Received / Didn't finish / Cancelled, in words, with a relative time); a received file opens in its app; Clear finished. History in `Transfers` (doc 11 §2) |
 | Control | `remote/{computer}` (`:feature:remote`), opened from the device card's Control button: Ring (toggles to Stop ringing), Lock, and the computer's commands from `cmd.list` (tap to run, snackbar feedback). Empty state points to the desktop's Control page. Find my phone rings from the same module (`FindHandler`, `StopRingReceiver`) |
 | Settings | Theme (dynamic colour), Background & permissions (notifications, allowed apps list with search/filter and M3 switches, local network on API 37+, battery exemption), received-files folder, auto-update, about |
 
@@ -139,7 +139,10 @@ Screen specs follow [`10-design-system.md`](10-design-system.md).
   (`activity-alias`, `text/plain`): an `http`/`https` link opens in the computer's browser, other text goes to its
   clipboard. With several computers online it asks which one. The file is opened while the share grant is alive and
   kept open until sent, so a resume after a drop reads the same descriptor (a non-seekable stream cannot resume).
-  Received files resume only while the app process lives (the pending entry is remembered in memory).
+  Received files resume across a dropped link and an app restart: `Transfers` keeps the pending entry's uri, and a
+  new offer of the same file (computer, name, size) accepts from the entry's current size. A transfer cancelled on the
+  phone sends `share.cancel`; a waiting receive cancelled while the computer is away is declined when the computer
+  re-offers it. Sends cannot resume after a restart (the share grant is gone) and show as Didn't finish.
 - `RelayListener`: posts (filtered by the per-app allow list, default allow-all with per-app opt-out; records seen packages for Settings alongside `<queries>` launcher apps; extracts bounded 64 px PNG icons off the main thread), removals, `RemoteInput` replies, `MediaSessionManager` sessions.
 - `TelephonyCallback.CallStateListener` registered by `RelayService` (state only).
 - `RelayCallScreeningService`: reads the incoming number and always allows the call unchanged.

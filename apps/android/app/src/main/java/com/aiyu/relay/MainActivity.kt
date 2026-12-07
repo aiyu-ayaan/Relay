@@ -53,6 +53,7 @@ import com.aiyu.relay.feature.devices.DevicesScreen
 import com.aiyu.relay.feature.onboarding.OnboardingScreen
 import com.aiyu.relay.feature.pairing.PairingRoute
 import com.aiyu.relay.feature.media.MediaRemoteScreen
+import com.aiyu.relay.feature.share.FilesScreen
 import com.aiyu.relay.feature.remote.RemoteScreen
 import com.aiyu.relay.feature.settings.AboutScreen
 import com.aiyu.relay.feature.settings.AcknowledgementsScreen
@@ -183,6 +184,7 @@ class MainActivity : ComponentActivity() {
                         DevicesScreen(
                             onAdd = { nav.navigate("pair") },
                             onSettings = { nav.navigate("settings") },
+                            onFiles = { nav.navigate("files") },
                             onMedia = { id -> nav.navigate("media/${Uri.encode(id)}") },
                             onControl = { id -> nav.navigate("remote/${Uri.encode(id)}") },
                         )
@@ -202,6 +204,9 @@ class MainActivity : ComponentActivity() {
                             onPermissions = { nav.navigate("settings/permissions") },
                             onAbout = { nav.navigate("settings/about") },
                         )
+                    }
+                    screen("files") {
+                        FilesScreen(onBack = { nav.popBackStack() })
                     }
                     screen("settings/theme") {
                         ThemeScreen(onBack = { nav.popBackStack() })

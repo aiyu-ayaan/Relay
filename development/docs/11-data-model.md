@@ -69,8 +69,16 @@ player ids, saved volume during a call, partial-transfer buffers.
 | Entity | Fields |
 |---|---|
 | `HostEntity` | `hostId` (PK), `name`, `publicKey`, `os`, `btMac?`, `features` (JSON), `pairedAt`, `lastSeen?`, `lastAddrs` (JSON), `port` |
-| `TransferEntity` | `xfer` (PK), `hostId`, `direction`, `name`, `size`, `bytes`, `state`, `uri?`, `startedAt`, `finishedAt?` |
+| `TransferEntity` | planned; until Room lands (contacts, SMS) transfers live in `filesDir/transfers.json`, see below |
 | `NotifRuleEntity` | `packageName` (PK), `mirror` (bool) |
+
+**`transfers.json`** (`:feature:share` `Transfers`): a JSON array, newest first, at most 100 entries (finished ones
+are dropped oldest first; unfinished ones are kept). Fields: `id` (current `xfer`), `computerId`, `computerName`,
+`outgoing`, `name`, `size`, `bytes`, `state` (`Active`, `Waiting`, `Done`, `Failed`, `Cancelled`), `uri?` (a receive's
+Downloads entry, pending until `Done`), `at` (epoch ms: started, then finished). Written on state changes only, on
+one IO thread, through a temp file and rename; progress stays in memory. After a restart unfinished sends become
+`Failed` and unfinished receives `Waiting`. Chosen over Room for about 100 rows: no new dependency or annotation
+processor in an always-on app.
 
 **DataStore `settings`**: `serviceEnabled` (tile state), `dynamicColor`, `receiveFolderUri?`, `autoUpdate`,
 `onboardingDone`, `contactsRev`.

@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.relay.core.data.ThemeMode
+import com.aiyu.relay.core.designsystem.component.groupedRowShape
 import com.aiyu.relay.core.designsystem.component.ShapeIcon
 import com.aiyu.relay.core.designsystem.theme.Dimens
 import com.aiyu.relay.core.strings.R as S

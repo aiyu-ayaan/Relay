@@ -257,6 +257,25 @@
     <string name="share_received_detail">Saved in Downloads. Tap to open.</string>
     <string name="share_failed">%1$s didn\'t finish</string>
     <string name="share_failed_detail">The connection to %1$s dropped or the transfer was cancelled.</string>
+    <string name="files_title">Files</string>
+    <string name="files_open">Files sent and received</string>
+    <string name="files_clear">Clear finished</string>
+    <string name="files_empty">No files yet</string>
+    <string name="files_empty_hint">Share a file to Relay to send it to your computer. Files you send or receive show here.</string>
+    <string name="files_active">In progress</string>
+    <string name="files_recent">Recent</string>
+    <string name="files_to">To %1$s</string>
+    <string name="files_from">From %1$s</string>
+    <string name="files_progress">%1$s of %2$s</string>
+    <string name="files_waiting_send">Waiting for %1$s to reconnect</string>
+    <string name="files_waiting_receive">Paused at %1$s. Resumes when %2$s sends it again.</string>
+    <string name="files_sent">Sent</string>
+    <string name="files_received">Received</string>
+    <string name="files_failed">Didn\'t finish</string>
+    <string name="files_cancelled">Cancelled</string>
+    <string name="files_just_now">Just now</string>
+    <string name="files_cancel">Cancel %1$s</string>
+    <string name="files_open_file">Open %1$s</string>
     <!-- Media remote: the computer's players, controlled from the phone -->
     <string name="device_media">Media</string>
     <string name="media_remote_title">Media</string>
