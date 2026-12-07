@@ -243,12 +243,24 @@ pub fn download(
     Ok(file)
 }
 
+/// The running binary's path, read at start: once it is renamed over, `/proc/self/exe` names the old,
+/// deleted file (`relay (deleted)`), so neither the swap nor the restart may ask again.
+static EXE: OnceLock<PathBuf> = OnceLock::new();
+
+fn exe() -> Result<PathBuf, Error> {
+    let path = EXE.get_or_init(|| std::env::current_exe().unwrap_or_default());
+    if path.as_os_str().is_empty() {
+        return Err(Error::Other("no path for the running binary".into()));
+    }
+    Ok(path.clone())
+}
+
 /// Puts the new `relay` from the release tarball in place of the running binary.
 /// The caller restarts afterwards ([`restart`]).
 #[cfg(target_os = "linux")]
 pub fn apply(download: &Path) -> Result<(), Error> {
     use std::os::unix::fs::PermissionsExt;
-    let exe = std::env::current_exe()?;
+    let exe = exe()?;
     let dir = exe.parent().ok_or(Error::NotWritable)?;
     // Staged beside the binary so the final rename stays on one filesystem and is atomic.
     let stage = dir.join(".relay-update");
@@ -295,7 +307,7 @@ pub fn apply(_download: &Path) -> Result<(), Error> {
 #[cfg(target_os = "linux")]
 pub fn restart() {
     use std::os::unix::process::CommandExt;
-    if let Ok(exe) = std::env::current_exe() {
+    if let Ok(exe) = exe() {
         let e = std::process::Command::new(exe).exec();
         tracing::warn!("restart after update: {e}");
     }
@@ -365,6 +377,7 @@ pub fn on_settings(w: &AppWindow, stored: &str) {
 /// Settings > Updates callbacks, and a check shortly after start and every 12 hours (a sleeping thread).
 /// A dev build never checks.
 pub fn wire(window: &AppWindow, cmd: CommandSender, dev: bool, data_dir: std::path::PathBuf) {
+    let _ = exe();
     window.set_update_installed(INSTALLED.into());
     window.set_update_channel(channel_index(&channel()));
     if dev || cfg!(debug_assertions) {
