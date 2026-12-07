@@ -19,6 +19,8 @@ pub struct DecodedIcon {
 }
 
 /// Optional icon payload passed off the UI thread to desktop notification popups.
+// Windows toasts don't show the phone app's icon yet, so only Linux reads the payload.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub enum PopupIcon {
     Cached(Arc<DecodedIcon>),
     EncodedPng(String),

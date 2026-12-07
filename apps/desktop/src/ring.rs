@@ -89,7 +89,7 @@ fn which(cmd: &str) -> bool {
 }
 
 #[cfg(windows)]
-fn play(path: &PathBuf, stop: &AtomicBool) {
+fn play(path: &Path, stop: &AtomicBool) {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_LOOP};
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
