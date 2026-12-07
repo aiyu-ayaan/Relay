@@ -1,3 +1,8 @@
+## v0.1.0-alpha.3 (2026-12-07)
+
+- !alpha: restart the desktop app after an in-place update
+- fix(desktop): restart on the new binary after an update
+
 ## v0.1.0-alpha.2 (2026-12-07)
 
 - !alpha: in-app updates on Android and desktop
