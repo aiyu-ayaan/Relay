@@ -1,3 +1,41 @@
+## v0.1.0-alpha.2 (2026-12-07)
+
+- !alpha: in-app updates on Android and desktop
+- feat(android): render release notes as Markdown
+- feat(desktop): update from GitHub Releases in Settings
+- feat(android): add Settings > Updates and an update prompt at start
+- feat(android): find newer releases on GitHub for in-app update
+- feat(desktop): keep running when the window closes without a tray
+- feat(calls): merge the phone's call state with Bluetooth Call1 objects
+- feat(calls): add Continue on computer to the phone's ongoing call
+- fix(desktop): start headless at login even without a tray host
+- fix(desktop): stay in the tray when started before the tray host
+- feat(desktop): send http(s) cover art from public hosts
+- fix(desktop): show a phone's cancel or decline on the Files page
+- docs(devdocs): name the media during calls setting as the UI does
+- fix(desktop): keep Linux-only media hold code out of Windows builds
+- docs(devdocs): record the phone-side cancel checks
+- feat(android): show missing permissions where they matter
+- style(desktop): rustfmt the media pause code
+- feat(android): add Files screen with cancel and resume after restart
+- feat(desktop): choose what a call does to media
+- fix(android): show the computer offline in the media remote
+- fix(android): name missing permissions in Settings and list all app permissions
+- feat(android): add Theme and About Developer settings pages
+- feat(android): add theme mode selector and Permissions settings page
+- docs(devdocs): document screen control and update handoff
+- feat(screen): add optional mouse and keyboard control
+- docs(devdocs): document call fixes, phone apps, and screen mirroring
+- feat(screen): mirror the phone screen in a desktop window
+- feat(apps): list and open phone launcher apps from the desktop
+- fix(android): use shared-axis transitions and predictive back
+- fix(calls): support app calls and show calls in a dedicated corner window
+- fix(calls): drop phone A2DP so phone media stays on the phone
+- fix(calls): auto-connect Bluetooth hands-free and guide bonding
+- !patch(desktop): scope Linux release rust-cache key to ubuntu-24.04
+- !patch(desktop): pin Linux release runner to ubuntu-24.04
+- docs: update README and architecture/release docs for v0.1.0-alpha.1
+
 ## v0.1.0-alpha.1 (2026-12-06)
 
 - !alpha: release pipeline, desktop installers, and animated Android splash

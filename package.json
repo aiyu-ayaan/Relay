@@ -1,8 +1,8 @@
 {
   "name": "relay",
   "private": true,
-  "version": "0.1.0-alpha.1",
-  "build": 1,
+  "version": "0.1.0-alpha.2",
+  "build": 2,
   "description": "Relay: phone and computer, one continuity layer. Root scripts for every app.",
   "license": "GPL-3.0-or-later",
   "packageManager": "pnpm@12.4.2",
