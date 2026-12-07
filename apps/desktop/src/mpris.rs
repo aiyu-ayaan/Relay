@@ -7,7 +7,11 @@
 pub enum Held {
     Paused(String),
     /// Volume lowered from `was` to `set`; restored only if it still reads `set`.
-    Lowered { name: String, was: f64, set: f64 },
+    Lowered {
+        name: String,
+        was: f64,
+        set: f64,
+    },
 }
 
 /// Volume a lowered player keeps during a call, as a share of its own volume.
@@ -38,7 +42,11 @@ pub fn hold_playing(lower: bool) -> Vec<Held> {
                     let set = was * LOWER_TO;
                     if p.set_property("Volume", set).await.is_ok() {
                         if took(&p, set).await {
-                            held.push(Held::Lowered { name: name.to_string(), was, set });
+                            held.push(Held::Lowered {
+                                name: name.to_string(),
+                                was,
+                                set,
+                            });
                             continue;
                         }
                         let _ = p.set_property("Volume", was).await;

@@ -1022,7 +1022,9 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
                 if cmd == "play" {
                     PAUSED.with(|p| {
                         if let Some(held) = p.borrow().as_ref() {
-                            held.lock().unwrap().retain(|h| *h != mpris::Held::Paused(player.clone()));
+                            held.lock()
+                                .unwrap()
+                                .retain(|h| *h != mpris::Held::Paused(player.clone()));
                         }
                     });
                 }
