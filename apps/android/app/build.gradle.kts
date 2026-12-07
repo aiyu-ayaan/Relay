@@ -100,6 +100,7 @@ dependencies {
     implementation(project(":feature:notifications"))
     implementation(project(":feature:media"))
     implementation(project(":feature:photos"))
+    implementation(project(":feature:apps"))
     implementation(project(":feature:clipboard"))
     implementation(project(":feature:share"))
     implementation(project(":feature:remote"))

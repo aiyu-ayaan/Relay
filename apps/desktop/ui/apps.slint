@@ -1,0 +1,183 @@
+// Apps page: the phone's launcher apps (D12). Click one to open it on the phone;
+// that needs the phone's "Display over other apps" grant (doc 13 S6).
+import { Scheme } from "theme.slint";
+import { Type, Shape, Space } from "tokens.slint";
+import { Button, ButtonKind, Icon, Label, ShapeIcon, StateLayer } from "components.slint";
+import { Icons } from "pages.slint";
+
+export struct AppRow {
+    pkg: string,
+    label: string,
+    has-icon: bool,
+    icon: image,
+}
+
+export global AppIcons {
+    out property <image> apps: @image-url("icons/apps.svg");
+    out property <image> search: @image-url("icons/search.svg");
+}
+
+component Tile inherits Rectangle {
+    in property <AppRow> app;
+    callback open();
+    border-radius: Shape.large;
+    accessible-role: button;
+    accessible-label: app.label;
+    accessible-description: @tr("Open in a window");
+    accessible-action-default => { open(); }
+    VerticalLayout {
+        padding: Space.sm;
+        spacing: Space.sm;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 56px;
+                height: 56px;
+                border-radius: Shape.large;
+                background: app.has-icon ? transparent : Scheme.secondary-container;
+                clip: true;
+                if app.has-icon: Image { source: app.icon; width: parent.width; height: parent.height; image-fit: contain; }
+                if !app.has-icon: Icon { source: AppIcons.apps; tint: Scheme.on-secondary-container; }
+            }
+        }
+        Label {
+            text: app.label;
+            horizontal-alignment: center;
+            vertical-alignment: top;
+            font-size: Type.label-medium;
+            wrap: word-wrap;
+            overflow: elide;
+            height: 32px;
+        }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { open(); } }
+    StateLayer { border-radius: parent.border-radius; on: Scheme.on-surface; hovered: ta.has-hover; pressed: ta.pressed; }
+}
+
+component Empty inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> body;
+    alignment: center;
+    spacing: Space.md;
+    padding: Space.xl;
+    HorizontalLayout { alignment: center; ShapeIcon { size: 88px; icon: icon; container: Scheme.secondary-container; tint: Scheme.on-secondary-container; } }
+    Label { text: title; horizontal-alignment: center; font-size: Type.title-large; font-weight: Type.bold; wrap: word-wrap; }
+    Label { text: body; horizontal-alignment: center; color: Scheme.on-surface-variant; wrap: word-wrap; }
+}
+
+export component AppsPage inherits Rectangle {
+    in property <string> phone-name;
+    in property <bool> phone-online;
+    in property <bool> known;
+    in property <bool> can-open;
+    // Apps matching the search; Rust filters.
+    in property <[AppRow]> apps;
+    in property <int> total;
+    in-out property <string> query;
+    callback search(string);
+    callback open(string, string);
+
+    VerticalLayout {
+        padding: Space.xl;
+        padding-top: Space.lg;
+        spacing: Space.lg;
+        HorizontalLayout {
+            spacing: Space.md;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Space.xs;
+                Label { text: @tr("Apps"); font-size: Type.headline-medium; font-weight: Type.bold; }
+                Label {
+                    text: !phone-online ? @tr("Connect your phone to see its apps here.")
+                        : @tr("Apps on {}. Click one to open it in a window.", phone-name);
+                    color: Scheme.on-surface-variant;
+                    font-size: Type.body-large;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if phone-online && known && !can-open: Rectangle {
+            border-radius: Shape.large;
+            background: Scheme.secondary-container;
+            HorizontalLayout {
+                padding: Space.lg;
+                spacing: Space.md;
+                Icon { source: Icons.info; tint: Scheme.on-secondary-container; y: (parent.height - self.height) / 2; }
+                Label {
+                    horizontal-stretch: 1;
+                    text: @tr("To open apps from here, turn on \"Open apps from your computer\" in Relay's settings on {}.", phone-name);
+                    color: Scheme.on-secondary-container;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if phone-online && known && total > 0: Rectangle {
+            height: 56px;
+            border-radius: Shape.full;
+            background: Scheme.surface-container-high;
+            border-width: field.has-focus ? 2px : 0;
+            border-color: Scheme.primary;
+            HorizontalLayout {
+                padding-left: Space.lg;
+                padding-right: Space.lg;
+                spacing: Space.md;
+                Icon { source: AppIcons.search; tint: Scheme.on-surface-variant; y: (parent.height - self.height) / 2; }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    field := TextInput {
+                        text <=> root.query;
+                        single-line: true;
+                        color: Scheme.on-surface;
+                        font-size: Type.body-large;
+                        vertical-alignment: center;
+                        accessible-label: @tr("Search apps");
+                        edited => { root.search(self.text); }
+                    }
+                    if root.query == "": Label {
+                        width: parent.width;
+                        height: parent.height;
+                        horizontal-alignment: left;
+                        text: @tr("Search {} apps", total);
+                        color: Scheme.on-surface-variant;
+                        font-size: Type.body-large;
+                    }
+                }
+            }
+        }
+        if !phone-online: Empty {
+            vertical-stretch: 1;
+            icon: Icons.phone;
+            title: @tr("No phone connected");
+            body: @tr("Open Relay on your phone, or pair one from Devices.");
+        }
+        if phone-online && !known: Empty {
+            vertical-stretch: 1;
+            icon: Icons.sync;
+            title: @tr("Getting your apps");
+            body: @tr("{} is sending its app list.", phone-name);
+        }
+        if phone-online && known && apps.length == 0: Empty {
+            vertical-stretch: 1;
+            icon: AppIcons.search;
+            title: total == 0 ? @tr("No apps") : @tr("No matching apps");
+            body: total == 0 ? @tr("{} didn't list any apps.", phone-name) : @tr("Try another name.");
+        }
+        if phone-online && known && apps.length > 0: Flickable {
+            vertical-stretch: 1;
+            property <int> cols: Math.max(3, Math.floor((self.width + Space.xs) / (112px + Space.xs)));
+            property <length> cell: (self.width - (cols - 1) * Space.xs) / cols;
+            property <length> row-h: 112px;
+            content-height: Math.ceil(apps.length / cols) * (row-h + Space.xs);
+            for a[i] in apps: Tile {
+                x: Math.mod(i, cols) * (cell + Space.xs);
+                y: Math.floor(i / cols) * (row-h + Space.xs);
+                width: cell;
+                height: row-h;
+                app: a;
+                open => { root.open(a.pkg, a.label); }
+            }
+        }
+    }
+}

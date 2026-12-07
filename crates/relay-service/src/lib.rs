@@ -141,6 +141,7 @@ fn features(
         Arc::new(relay_feature_notifications::Notifications),
         Arc::new(relay_feature_media::Media),
         Arc::new(relay_feature_photos::Photos::new(received_dir)),
+        Arc::new(relay_feature_apps::Apps),
         Arc::new(relay_feature_clipboard::Clipboard),
         Arc::new(relay_feature_find::Find),
         Arc::new(relay_feature_commands::Lock),

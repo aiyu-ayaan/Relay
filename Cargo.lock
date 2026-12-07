@@ -4484,6 +4484,7 @@ dependencies = [
  "image",
  "qrcode",
  "relay-core",
+ "relay-feature-apps",
  "relay-feature-calls",
  "relay-feature-clipboard",
  "relay-feature-find",
@@ -4511,6 +4512,18 @@ dependencies = [
  "relay-core",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "relay-feature-apps"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "relay-core",
+ "relay-feature",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4649,6 +4662,7 @@ dependencies = [
  "futures-util",
  "relay-core",
  "relay-feature",
+ "relay-feature-apps",
  "relay-feature-battery",
  "relay-feature-calls",
  "relay-feature-clipboard",

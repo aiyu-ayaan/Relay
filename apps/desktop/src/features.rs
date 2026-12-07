@@ -13,7 +13,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::path::PathBuf;
 
 use crate::notify::{DecodedIcon, PopupIcon};
-use crate::{AppWindow, CallRow, NotifAction, NotifRow, PhotoRow, PlayerRow, TransferRow};
+use crate::{AppRow, AppWindow, CallRow, NotifAction, NotifRow, PhotoRow, PlayerRow, TransferRow};
 
 const MAX_NOTIF_ICONS: usize = 128;
 
@@ -40,6 +40,10 @@ struct Phone {
     thumbs: HashMap<String, slint::Image>,
     /// Photos already saved on this computer: a second click opens the file.
     saved: HashMap<String, PathBuf>,
+    /// Launcher apps as `(package, label)`, sorted by the phone.
+    apps: Option<Vec<(String, String)>>,
+    apps_can_open: bool,
+    app_icons: HashMap<String, slint::Image>,
 }
 
 #[derive(Default)]
@@ -55,6 +59,8 @@ struct State {
     notif_icons: HashMap<String, (slint::Image, Arc<DecodedIcon>)>,
     /// Icon ids currently being decoded off the UI thread.
     pending_notif_icons: HashSet<String>,
+    /// The Apps page search, lower-cased.
+    apps_query: String,
 }
 
 thread_local! {
@@ -96,6 +102,8 @@ pub enum Effect {
     OpenUrl(String),
     /// Text shared from the phone.
     Text(String),
+    /// The phone could not open an app: `(reason, label)`, reason `overlay`, `gone` or `blocked`.
+    AppFailed(String, String),
     /// The phone controlling one of this computer's players: `(player, cmd, value)`.
     MediaCmd(String, String, Option<i64>),
 }
@@ -114,6 +122,19 @@ pub fn apply(w: &AppWindow, device_id: &str, feature: &str, data: &Value) -> Eff
             let mut s = s.borrow_mut();
             let effect = share(&mut s.transfers, data);
             set_transfers(w, &s.transfers);
+            effect
+        });
+    }
+    // Icons arrive one per frame: touch only the Apps model.
+    if feature == "apps" {
+        return STATE.with(|s| {
+            let mut s = s.borrow_mut();
+            let s = &mut *s;
+            let phone = s.phones.entry(device_id.to_string()).or_default();
+            let effect = apps(phone, data);
+            if s.current.as_ref().is_some_and(|(id, _)| id == device_id) {
+                set_apps(w, Some(&*phone), &s.apps_query);
+            }
             effect
         });
     }
@@ -389,6 +410,84 @@ fn photos(phone: &mut Phone, data: &Value) -> Effect {
     }
 }
 
+fn apps(phone: &mut Phone, data: &Value) -> Effect {
+    let pkg = data["pkg"].as_str().unwrap_or_default();
+    match data["op"].as_str() {
+        Some("list") => {
+            phone.apps_can_open = data["canOpen"].as_bool().unwrap_or(false);
+            phone.apps = Some(
+                data["apps"]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .map(|x| (owned(&x["pkg"]), owned(&x["label"])))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+            );
+            Effect::None
+        }
+        Some("icon") => {
+            if let Some(img) = data["data"].as_str().and_then(decode_png) {
+                phone.app_icons.insert(pkg.to_string(), img);
+            }
+            Effect::None
+        }
+        Some("failed") => Effect::AppFailed(
+            owned(&data["reason"]),
+            app_label(phone, pkg).unwrap_or_else(|| pkg.to_string()),
+        ),
+        _ => Effect::None,
+    }
+}
+
+fn owned(v: &Value) -> String {
+    v.as_str().unwrap_or_default().to_string()
+}
+
+fn app_label(phone: &Phone, pkg: &str) -> Option<String> {
+    phone
+        .apps
+        .iter()
+        .flatten()
+        .find(|(p, _)| p == pkg)
+        .map(|(_, l)| l.clone())
+}
+
+fn set_apps(w: &AppWindow, phone: Option<&Phone>, query: &str) {
+    w.set_apps_known(phone.is_some_and(|p| p.apps.is_some()));
+    w.set_apps_can_open(phone.is_some_and(|p| p.apps_can_open));
+    let all = phone.and_then(|p| p.apps.as_ref());
+    w.set_apps_total(all.map_or(0, |a| a.len()) as i32);
+    let rows: Vec<AppRow> = all
+        .into_iter()
+        .flatten()
+        .filter(|(pkg, label)| {
+            query.is_empty() || label.to_lowercase().contains(query) || pkg.contains(query)
+        })
+        .map(|(pkg, label)| {
+            let icon = phone.and_then(|p| p.app_icons.get(pkg)).cloned();
+            AppRow {
+                pkg: pkg.into(),
+                label: label.into(),
+                has_icon: icon.is_some(),
+                icon: icon.unwrap_or_default(),
+            }
+        })
+        .collect();
+    w.set_apps(ModelRc::from(Rc::new(VecModel::from(rows))));
+}
+
+/// The Apps page search changed.
+pub fn apps_search(w: &AppWindow, query: &str) {
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        s.apps_query = query.trim().to_lowercase();
+        let phone = s.current.as_ref().and_then(|(id, _)| s.phones.get(id));
+        set_apps(w, phone, &s.apps_query);
+    });
+}
+
 /// The saved file for photo `id` of the shown phone, if it is still there.
 pub fn saved_photo(id: &str) -> Option<PathBuf> {
     STATE.with(|s| {
@@ -562,6 +661,25 @@ fn player_row(p: &Value, art: &mut HashMap<String, slint::Image>) -> PlayerRow {
     }
 }
 
+/// An app icon: a small PNG from the phone, decoded with hard size limits.
+fn decode_png(b64: &str) -> Option<slint::Image> {
+    use image::{ImageFormat, ImageReader, Limits};
+    let bytes = relay_core::unb64(b64)?;
+    let mut r = ImageReader::with_format(std::io::Cursor::new(bytes), ImageFormat::Png);
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(256);
+    limits.max_image_height = Some(256);
+    limits.max_alloc = Some(4 << 20);
+    r.limits(limits);
+    let rgba = r.decode().ok()?.to_rgba8();
+    let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+        rgba.as_raw(),
+        rgba.width(),
+        rgba.height(),
+    );
+    Some(slint::Image::from_rgba8(buf))
+}
+
 /// Artwork or a thumbnail: a small JPEG. Peer bytes, so the decoder gets hard size limits.
 fn decode_jpeg(b64: &str) -> Option<slint::Image> {
     use image::{ImageFormat, ImageReader, Limits};
@@ -663,6 +781,7 @@ fn refresh(w: &AppWindow) {
         let photos = phone.and_then(|p| p.photos.clone()).unwrap_or_default();
         w.set_photos(ModelRc::from(Rc::new(VecModel::from(photos))));
         set_transfers(w, &s.transfers);
+        set_apps(w, phone, &s.apps_query);
     });
 }
 

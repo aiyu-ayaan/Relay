@@ -134,6 +134,9 @@
     <string name="settings_calls_bt">Calls on your computer</string>
     <string name="settings_calls_bt_on">Your computer connects over Bluetooth for calls by itself</string>
     <string name="settings_calls_bt_off">Tap to let your computer connect over Bluetooth for calls</string>
+    <string name="settings_open_apps">Open apps from your computer</string>
+    <string name="settings_open_apps_on">On. Your computer can open apps on this phone</string>
+    <string name="settings_open_apps_off">Tap, then allow Display over other apps</string>
     <string name="settings_this_phone">This phone</string>
     <string name="settings_phone_name">Name shown on your computers</string>
     <string name="settings_phone_key">Key fingerprint</string>

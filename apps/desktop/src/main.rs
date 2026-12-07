@@ -398,6 +398,22 @@ fn main() {
                 let _ = c.send(UiCommand::Send(id, f));
             }
         };
+        let (c, w) = (cmd.clone(), window.as_weak());
+        window.on_app_open(move |pkg, label| {
+            let (Some(w), Some((id, _))) = (w.upgrade(), features::current_phone()) else {
+                return;
+            };
+            w.invoke_snack("app_opening".into(), label, 0);
+            if let Some(f) = relay_feature_apps::open_frame(&pkg) {
+                let _ = c.send(UiCommand::Send(id, f));
+            }
+        });
+        let w = window.as_weak();
+        window.on_apps_search(move |q| {
+            if let Some(w) = w.upgrade() {
+                features::apps_search(&w, &q);
+            }
+        });
         let send = send_current.clone();
         window.on_notif_dismiss(move |key| send(relay_feature_notifications::dismiss_frame(&key)));
         let send = send_current.clone();
@@ -893,6 +909,14 @@ fn apply(w: &AppWindow, tray: &RelayTray, ev: ServiceEvent, env_theme: Option<i3
             }
             features::Effect::Failed => {
                 w.invoke_snack("photo_failed".into(), SharedString::new(), 0)
+            }
+            features::Effect::AppFailed(reason, label) => {
+                let kind = match reason.as_str() {
+                    "overlay" => "app_overlay",
+                    "gone" => "app_gone",
+                    _ => "app_failed",
+                };
+                w.invoke_snack(kind.into(), label.into(), 0)
             }
             features::Effect::Call(state) => on_call_state(w, &state),
             features::Effect::BtStatus(bonded, name) => {

@@ -1,9 +1,9 @@
 package com.aiyu.relay.feature.settings
 
-import com.aiyu.relay.core.designsystem.motion.SharedKeys
-import com.aiyu.relay.core.designsystem.motion.relaySharedBounds
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -123,6 +123,8 @@ fun SettingsScreen(
     var notifAccess by remember { mutableStateOf(Listener.enabled(ctx)) }
     val btGranted = { ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED }
     var callsBt by remember { mutableStateOf(btGranted()) }
+    // Opening apps from the computer is a background activity start: "Display over other apps" allows it (D12).
+    var openApps by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
     // Phones paired before calls over Bluetooth landed never saw this permission on the post-pairing screen.
     val askCallsBt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { callsBt = btGranted() }
     val showLocalNetwork = Build.VERSION.SDK_INT >= LOCAL_NETWORK_API
@@ -136,6 +138,7 @@ fun SettingsScreen(
         localNetworkGranted = ctx.hasLocalNetworkPermission()
         notifAccess = Listener.enabled(ctx)
         callsBt = btGranted()
+        openApps = Settings.canDrawOverlays(ctx)
         vm.onLocalNetworkPermissionResult()
         onPauseOrDispose {}
     }
@@ -224,8 +227,17 @@ fun SettingsScreen(
                 Icons.Rounded.Bluetooth,
                 stringResource(S.string.settings_calls_bt),
                 stringResource(if (callsBt) S.string.settings_calls_bt_on else S.string.settings_calls_bt_off),
-                last = true,
                 modifier = if (callsBt) Modifier else Modifier.clickable { askCallsBt.launch(Manifest.permission.BLUETOOTH_CONNECT) },
+            )
+            Row(
+                Icons.Rounded.Apps,
+                stringResource(S.string.settings_open_apps),
+                stringResource(if (openApps) S.string.settings_open_apps_on else S.string.settings_open_apps_off),
+                last = true,
+                modifier = Modifier.clickable {
+                    val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+                    runCatching { ctx.startActivity(intent) }
+                },
             )
 
             Section(stringResource(S.string.settings_this_phone))

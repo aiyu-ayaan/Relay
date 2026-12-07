@@ -13,13 +13,14 @@ import { PhonePage, CallRow } from "phone.slint";
 import { AlertsBell, AlertsPanel, NotifRow, NotifAction } from "alerts.slint";
 import { MediaPage, PlayerRow } from "media.slint";
 import { PhotosPage, PhotoRow, PhotoIcons } from "photos.slint";
+import { AppsPage, AppRow, AppIcons } from "apps.slint";
 import { CallWindow } from "call.slint";
 import { FilesPage, TransferRow } from "files.slint";
 import { CommandsPage, CommandRow, RemoteIcons, RingDialog } from "remote.slint";
 
-export { CallWindow, DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, TransferRow, CommandRow, Scheme }
+export { CallWindow, DeviceRow, CallRow, NotifRow, NotifAction, PlayerRow, PhotoRow, AppRow, TransferRow, CommandRow, Scheme }
 
-export enum Page { devices, phone, photos, files, media, commands, settings }
+export enum Page { devices, phone, apps, photos, files, media, commands, settings }
 
 export component AppWindow inherits Window {
     in property <bool> dev: false;
@@ -135,6 +136,14 @@ export component AppWindow inherits Window {
     callback photo-open(string);
     callback photos-open-folder();
 
+    in property <bool> apps-known;
+    in property <bool> apps-can-open;
+    in property <[AppRow]> apps;
+    in property <int> apps-total;
+    in-out property <string> apps-query;
+    callback apps-search(string);
+    callback app-open(string, string);
+
     in property <[TransferRow]> transfers;
     callback files-send();
     callback files-cancel(string);
@@ -200,6 +209,10 @@ export component AppWindow inherits Window {
             : kind == "cmd_failed" ? @tr("Couldn't run {}. Check the command.", name)
             : kind == "lock_failed" ? @tr("Your phone asked to lock this computer, but locking failed.")
             : kind == "ring_offline" ? @tr("{} is offline.", name)
+            : kind == "app_opening" ? @tr("Opening {} on your phone", name)
+            : kind == "app_overlay" ? @tr("Turn on \"Open apps from your computer\" in Relay's settings on your phone.")
+            : kind == "app_gone" ? @tr("{} isn't on your phone any more.", name)
+            : kind == "app_failed" ? @tr("Your phone didn't open {}.", name)
             : kind == "photo_failed" ? @tr("Couldn't get that photo from your phone. Try again.")
             : kind == "port_in_use" ? @tr("Port {} is in use. Is Relay already running?", n)
             : kind == "keychain" ? @tr("Relay can't read its key from the system keychain. Unlock it and restart Relay.")
@@ -330,6 +343,7 @@ export component AppWindow inherits Window {
                 Rectangle { height: Space.xs; }
                 HorizontalLayout { alignment: center; NavItem { icon: Icons.devices; text: @tr("Devices"); show-label: !compact-rail; expanded: rail-open; badge: online-count > 0 ? @tr("{}", online-count) : ""; selected: page == Page.devices; clicked => { page = Page.devices; } } }
                 HorizontalLayout { alignment: center; NavItem { icon: Icons.call; text: @tr("Phone"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.phone; clicked => { page = Page.phone; } } }
+                HorizontalLayout { alignment: center; NavItem { icon: AppIcons.apps; text: @tr("Apps"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.apps; clicked => { page = Page.apps; } } }
                 HorizontalLayout { alignment: center; NavItem { icon: PhotoIcons.library; text: @tr("Photos"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.photos; clicked => { page = Page.photos; } } }
                 HorizontalLayout { alignment: center; NavItem { icon: Icons.files; text: @tr("Files"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.files; clicked => { page = Page.files; } } }
                 HorizontalLayout { alignment: center; NavItem { icon: Icons.media; text: @tr("Media"); show-label: !compact-rail; expanded: rail-open; selected: page == Page.media; clicked => { page = Page.media; } } }
@@ -454,6 +468,19 @@ export component AppWindow inherits Window {
                     cancel(x) => { root.files-cancel(x); }
                     open(p) => { root.files-open(p); }
                     open-folder => { root.photos-open-folder(); }
+                }
+            }
+            if page == Page.apps: Enter {
+                AppsPage {
+                    phone-name: phone-name;
+                    phone-online: phone-online;
+                    known: apps-known;
+                    can-open: apps-can-open;
+                    apps: apps;
+                    total: apps-total;
+                    query <=> apps-query;
+                    search(q) => { root.apps-search(q); }
+                    open(pkg, label) => { root.app-open(pkg, label); }
                 }
             }
             if page == Page.photos: Enter {
