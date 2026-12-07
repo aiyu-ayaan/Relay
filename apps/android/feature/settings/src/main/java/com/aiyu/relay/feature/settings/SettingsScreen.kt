@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.aiyu.relay.core.data.NotifRulesRepository
 import com.aiyu.relay.core.data.ThemeMode
+import com.aiyu.relay.core.data.UpdateChannel
 import com.aiyu.relay.core.data.Vault
 import com.aiyu.relay.core.designsystem.component.groupedRowShape
 import com.aiyu.relay.core.designsystem.component.ShapeIcon
@@ -74,6 +76,8 @@ class SettingsViewModel @Inject constructor(
     val dynamicColor = vault.data.map { it?.dynamicColor ?: false }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val themeMode = vault.data.map { it?.themeMode ?: ThemeMode.System }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.System)
     val blockedNotifCount = notifRules.rules.map { it.blocked.size }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), notifRules.current().blocked.size)
+    /** Null: follow the installed build's own channel. */
+    val updateChannel = vault.data.map { it?.updateChannel }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val phoneName = links.deviceName
     val phoneKey = MutableStateFlow("")
 
@@ -84,6 +88,8 @@ class SettingsViewModel @Inject constructor(
     fun setDynamicColor(on: Boolean) = vault.update { it.copy(dynamicColor = on) }
 
     fun setThemeMode(mode: ThemeMode) = vault.update { it.copy(themeMode = mode) }
+
+    fun setUpdateChannel(channel: UpdateChannel) = vault.update { it.copy(updateChannel = channel) }
 }
 
 @Composable
@@ -92,6 +98,7 @@ fun SettingsScreen(
     onTheme: () -> Unit = {},
     onNotifApps: () -> Unit = {},
     onPermissions: () -> Unit = {},
+    onUpdates: () -> Unit = {},
     onAbout: () -> Unit = {},
     vm: SettingsViewModel = hiltViewModel(),
 ) {
@@ -203,10 +210,18 @@ fun SettingsScreen(
 
             SettingsSection(stringResource(S.string.settings_about))
             SettingsRow(
+                Icons.Rounded.SystemUpdate,
+                stringResource(S.string.update_title),
+                stringResource(S.string.settings_updates_desc, remember { installedVersion(ctx) }),
+                first = true,
+                modifier = Modifier.clickable(onClick = onUpdates),
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+            }
+            SettingsRow(
                 Icons.Rounded.Info,
                 stringResource(S.string.settings_about),
                 stringResource(S.string.settings_about_desc),
-                first = true,
                 last = true,
                 modifier = Modifier.clickable(onClick = onAbout),
             ) {

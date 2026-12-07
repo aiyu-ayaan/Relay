@@ -321,4 +321,32 @@
     <string name="find_ringing_title">Ringing</string>
     <string name="find_ringing_text">%1$s is looking for this phone</string>
     <string name="find_stop">Stop</string>
+
+    <!-- Settings > Updates and the update prompt -->
+    <string name="update_title">Updates</string>
+    <string name="settings_updates_desc">Version %1$s</string>
+    <string name="update_available_title">Relay %1$s is available</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_check_failed">Couldn’t check for updates</string>
+    <string name="update_check_failed_body">GitHub couldn’t be reached. You have %1$s.</string>
+    <string name="update_dev_build">Development build</string>
+    <string name="update_dev_build_body">%1$s is built from source and doesn’t update from releases.</string>
+    <string name="update_up_to_date">Relay is up to date</string>
+    <string name="update_you_have">You have %1$s.</string>
+    <string name="update_prompt_body">You have %1$s. Download and install it now?</string>
+    <string name="update_download_failed">The download failed. Check your connection and try again.</string>
+    <string name="update_download_install">Download and install</string>
+    <string name="update_downloading_percent">Downloading %1$d%%</string>
+    <string name="update_action">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_check_again">Check again</string>
+    <string name="update_channel">Release channel</string>
+    <string name="update_channel_stable">Stable</string>
+    <string name="update_channel_beta">Beta</string>
+    <string name="update_channel_alpha">Alpha</string>
+    <string name="update_channel_hint">Beta and Alpha get new features earlier and may be less stable. Every channel also gets the steadier releases.</string>
+    <string name="update_whats_new_in">What’s new in %1$s</string>
+    <string name="update_in_this_version">In this version</string>
+    <string name="update_loading_notes">Loading release notes…</string>
+    <string name="update_no_notes">This release has no notes.</string>
 </resources>

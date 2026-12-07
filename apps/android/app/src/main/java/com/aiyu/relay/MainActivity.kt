@@ -58,6 +58,8 @@ import com.aiyu.relay.feature.settings.FeaturePermissionChips
 import com.aiyu.relay.feature.settings.PermissionsFixCard
 import com.aiyu.relay.feature.remote.RemoteScreen
 import com.aiyu.relay.feature.settings.AboutScreen
+import com.aiyu.relay.feature.settings.UpdatePrompt
+import com.aiyu.relay.feature.settings.UpdatesScreen
 import com.aiyu.relay.feature.settings.AcknowledgementsScreen
 import com.aiyu.relay.feature.settings.NotifAllowListScreen
 import com.aiyu.relay.feature.settings.PermissionsScreen
@@ -116,7 +118,12 @@ class MainActivity : ComponentActivity() {
             }
             RelayTheme(dynamicColor = data?.dynamicColor ?: false, dark = isDark) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-                    data?.let { App(onboarded = it.onboarded) }
+                    data?.let {
+                        App(onboarded = it.onboarded)
+                        if (it.onboarded) {
+                            UpdatePrompt(it.updateChannel, it.skippedUpdate) { version -> vault.update { d -> d.copy(skippedUpdate = version) } }
+                        }
+                    }
                 }
             }
         }
@@ -206,6 +213,7 @@ class MainActivity : ComponentActivity() {
                             onTheme = { nav.navigate("settings/theme") },
                             onNotifApps = { nav.navigate("settings/notifications") },
                             onPermissions = { nav.navigate("settings/permissions") },
+                            onUpdates = { nav.navigate("settings/updates") },
                             onAbout = { nav.navigate("settings/about") },
                         )
                     }
@@ -220,6 +228,9 @@ class MainActivity : ComponentActivity() {
                     }
                     screen("settings/permissions") {
                         PermissionsScreen(onBack = { nav.popBackStack() })
+                    }
+                    screen("settings/updates") {
+                        UpdatesScreen(onBack = { nav.popBackStack() })
                     }
                     screen("settings/about") {
                         AboutScreen(

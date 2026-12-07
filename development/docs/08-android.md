@@ -79,7 +79,7 @@ links to the full Permissions page. Both are read off the main thread on every r
 | Screen capture consent (MediaProjection) | every time the computer asks (`screen.start`); whole screen only (Android 14+ is asked for the default display, no one-app choice) | phone screen on the computer: `ShareScreenActivity` shows the system dialog, `MirrorService` (foreground type `mediaProjection`) encodes H.264. *verify* on real phones (S6): encoder limits per OEM, consent behaviour on 16/17 |
 | Accessibility service (`BIND_ACCESSIBILITY_SERVICE`, `RelayControlService`) | off by default (hard rule 4); user opts in via Settings → Control your phone from computer (Android Accessibility settings) | mouse/touch (`dispatchGesture`), Back/Home/Recents (`performGlobalAction`), and text/Backspace/Enter (`ACTION_SET_TEXT` / `ACTION_IME_ENTER`) on the mirrored screen; accepted only while `MirrorService` is streaming to that computer |
 | `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS` | 1.0, turning on SMS | SMS |
-| `REQUEST_INSTALL_PACKAGES` | About, update | GitHub Releases self-update (as Worth and Switchboard) |
+| `REQUEST_INSTALL_PACKAGES` | Settings > Updates, start prompt | GitHub Releases self-update (as Domus, Worth and Switchboard); Android asks to allow it on first install |
 
 Each feature card shows a **Needs permission** chip until granted. Denied permissions never block other features.
 
@@ -135,7 +135,7 @@ setup, fingerprint, rename, **Forget this computer**.
 | Media remote | `media/{computer}`, opened from the device card's Media button: the computer's players (`RemoteMedia`, from its `media.players`) with artwork, a live position bar, seek, previous / play-pause / next; empty state when nothing plays, an offline state (computer name, cloud-off icon) when its link drops while the screen is open. Volume later |
 | Files | `files`, opened from the folder icon in the Your devices top bar (`:feature:share` `FilesScreen`): In progress (wavy progress, Waiting with its reason, cancel) and Recent (Sent / Received / Didn't finish / Cancelled, in words, with a relative time); a received file opens in its app; Clear finished. History in `Transfers` (doc 11 §2) |
 | Control | `remote/{computer}` (`:feature:remote`), opened from the device card's Control button: Ring (toggles to Stop ringing), Lock, and the computer's commands from `cmd.list` (tap to run, snackbar feedback). Empty state points to the desktop's Control page. Find my phone rings from the same module (`FindHandler`, `StopRingReceiver`) |
-| Settings | Theme (dynamic colour), Background & permissions (notifications, allowed apps list with search/filter and M3 switches, local network on API 37+, battery exemption), received-files folder, auto-update, about |
+| Settings | Theme (dynamic colour), Background & permissions (notifications, allowed apps list with search/filter and M3 switches, local network on API 37+, battery exemption), received-files folder, Updates (status card, download and install, release channel Stable/Beta/Alpha, release notes; a prompt at start offers a newer release, "Later" remembered per version; dev builds never update), about |
 
 Screen specs follow [`10-design-system.md`](10-design-system.md).
 

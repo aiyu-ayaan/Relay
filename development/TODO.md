@@ -114,7 +114,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 
 ## M8: Release
 - [ ] GitHub Actions: Rust checks, Android build, release markers, signed APK, AppImage, `.deb`, MSI (Windows + Linux verification CI landed in `.github/workflows/ci.yml`; release packaging still open)
-- [ ] In-app update (Android) from GitHub Releases
+- [x] In-app update (Android) from GitHub Releases: Settings > Updates and a start prompt, channels, FileProvider handoff to the installer (emulator-verified with a faked older version: prompt, download, installer; #28)
 - [ ] Battery and memory measurements recorded (targets in `01-vision.md`)
 - [ ] `0.1.0-alpha.1`
 
