@@ -98,7 +98,7 @@ the line exclusively. Until the spike proves two-way audio, Windows gets call no
    comes online on the Relay link, the computer sends `calls.bt`, the phone answers `calls.bt_status {bonded, name}`
    and the computer runs BlueZ `ConnectProfile(HFP AG 0x111F)` on that phone, never `Connect()`, which would bring
    A2DP up too. Like a phone with its car kit: no trip to Bluetooth settings (*verify* S1).
-4. Desktop Settings, Calls: **Ring on this computer** (on), **Ringtone**, **When a call starts** (§5).
+4. Desktop Settings, Calls: **Ring on this computer** (on), **Ringtone**, **Media during calls** (pause, lower or nothing, §5).
 
 ### Incoming call
 
