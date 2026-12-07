@@ -466,6 +466,7 @@ fn main() {
                 ask_bt(c.clone(), id, true);
             }
         });
+        bluez::watch_media();
         let (c, w) = (cmd.clone(), window.as_weak());
         window.on_ring(move |id| {
             if let Some(w) = w.upgrade() {
