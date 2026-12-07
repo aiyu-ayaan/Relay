@@ -262,6 +262,8 @@
     <string name="media_remote_title">Media</string>
     <string name="media_remote_empty">Nothing is playing</string>
     <string name="media_remote_empty_hint">Play music or a video on the computer and control it from here.</string>
+    <string name="media_remote_offline">%1$s isn\'t connected</string>
+    <string name="media_remote_offline_hint">Its players show here again when it reconnects.</string>
     <string name="media_unknown_title">Unknown title</string>
     <string name="media_state_playing">Playing in %1$s</string>
     <string name="media_state_paused">Paused in %1$s</string>

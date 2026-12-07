@@ -125,7 +125,7 @@ setup, fingerprint, rename, **Forget this computer**.
 | Your devices | Home, see §4 |
 | Add a computer | Found on network list (with local-network fix-it card when denied on API 37+), **Scan QR code**, **Enter code** (Switchboard `AddScreen`, `ScanScreen`, `CodeScreen`) |
 | Device detail | Feature switches, calls setup, info, forget |
-| Media remote | `media/{computer}`, opened from the device card's Media button: the computer's players (`RemoteMedia`, from its `media.players`) with artwork, a live position bar, seek, previous / play-pause / next; empty state when nothing plays. Volume later |
+| Media remote | `media/{computer}`, opened from the device card's Media button: the computer's players (`RemoteMedia`, from its `media.players`) with artwork, a live position bar, seek, previous / play-pause / next; empty state when nothing plays, an offline state (computer name, cloud-off icon) when its link drops while the screen is open. Volume later |
 | Files | Transfers in progress and history |
 | Control | `remote/{computer}` (`:feature:remote`), opened from the device card's Control button: Ring (toggles to Stop ringing), Lock, and the computer's commands from `cmd.list` (tap to run, snackbar feedback). Empty state points to the desktop's Control page. Find my phone rings from the same module (`FindHandler`, `StopRingReceiver`) |
 | Settings | Theme (dynamic colour), Background & permissions (notifications, allowed apps list with search/filter and M3 switches, local network on API 37+, battery exemption), received-files folder, auto-update, about |

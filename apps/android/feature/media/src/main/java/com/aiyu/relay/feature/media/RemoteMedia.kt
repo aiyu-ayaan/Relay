@@ -59,8 +59,6 @@ class RemoteMedia @Inject constructor() {
     private val _players = MutableStateFlow<Map<String, List<RemotePlayer>>>(emptyMap())
     val players: StateFlow<Map<String, List<RemotePlayer>>> = _players.asStateFlow()
 
-    fun name(computerId: String): String = links[computerId]?.computerName.orEmpty()
-
     internal fun connected(link: FeatureLink) {
         links[link.computerId] = link
     }

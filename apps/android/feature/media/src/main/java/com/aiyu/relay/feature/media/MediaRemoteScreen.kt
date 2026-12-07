@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -55,15 +56,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.relay.core.designsystem.component.ShapeIcon
 import com.aiyu.relay.core.designsystem.theme.Dimens
+import com.aiyu.relay.core.link.LinkManager
+import com.aiyu.relay.core.model.LinkState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import javax.inject.Inject
 import com.aiyu.relay.core.strings.R as S
 
 @HiltViewModel
-class MediaRemoteViewModel @Inject constructor(private val remote: RemoteMedia) : ViewModel() {
+class MediaRemoteViewModel @Inject constructor(private val remote: RemoteMedia, links: LinkManager) : ViewModel() {
     val players = remote.players
-    fun name(computerId: String) = remote.name(computerId)
+    val computers = links.computers
     fun command(computerId: String, player: String, cmd: String, value: Long? = null) = remote.command(computerId, player, cmd, value)
 }
 
@@ -71,8 +74,12 @@ class MediaRemoteViewModel @Inject constructor(private val remote: RemoteMedia) 
 @Composable
 fun MediaRemoteScreen(computerId: String, onBack: () -> Unit, vm: MediaRemoteViewModel = hiltViewModel()) {
     val all by vm.players.collectAsStateWithLifecycle()
+    val computers by vm.computers.collectAsStateWithLifecycle()
+    val view = computers?.firstOrNull { it.computer.id == computerId }
+    val computer = view?.computer?.name.orEmpty()
+    // Players vanish when the link drops; say so instead of "Nothing is playing".
+    val online = view == null || view.state is LinkState.Online
     val players = all[computerId].orEmpty()
-    val computer = vm.name(computerId)
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     // The bar moves on its own between updates; tick only while something plays.
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
@@ -104,10 +111,18 @@ fun MediaRemoteScreen(computerId: String, onBack: () -> Unit, vm: MediaRemoteVie
                 verticalArrangement = Arrangement.spacedBy(Dimens.md, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ShapeIcon(Icons.Rounded.MusicNote, container = MaterialTheme.colorScheme.surfaceContainerHighest, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(stringResource(S.string.media_remote_empty), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                ShapeIcon(
+                    if (online) Icons.Rounded.MusicNote else Icons.Rounded.CloudOff,
+                    container = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
-                    stringResource(S.string.media_remote_empty_hint),
+                    if (online) stringResource(S.string.media_remote_empty) else stringResource(S.string.media_remote_offline, computer),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    stringResource(if (online) S.string.media_remote_empty_hint else S.string.media_remote_offline_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

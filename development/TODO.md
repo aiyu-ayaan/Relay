@@ -75,7 +75,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 - [ ] Windows GSMTC players; http(s) cover art (needs a private/loopback-refusing fetch, rule 3)
 - [x] Android media sessions through the listener (`:feature:media`), desktop Media page with live position, artwork and controls (emulator-verified with YouTube: live, pause, play, seek)
 - [x] Android Media remote screen for desktop players (device card Media button)
-- [ ] Media remote: show the computer as offline when its link drops while the screen is open (today it says Nothing is playing)
+- [x] Media remote: show the computer as offline when its link drops while the screen is open (emulator-verified: desktop stopped and restarted with the screen open, light and dark)
 - [ ] Contacts sync (vCard bundle, revision, normalized numbers)
 
 ## M5: Calls (Linux)
