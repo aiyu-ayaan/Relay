@@ -280,6 +280,13 @@ fn main() {
     let window = AppWindow::new().expect("create window");
     // Wayland and X11 docks match this to `relay.desktop` (scripts/install-linux.sh) for the icon.
     let _ = slint::set_xdg_app_id("relay");
+    // At login Relay can start before the shell's tray host: wait for it, or the tray
+    // icon fails and the hidden start turns into an open window.
+    let has_tray = if hidden {
+        wait_for_tray_host(std::time::Duration::from_secs(20))
+    } else {
+        tray_host_available()
+    };
     let tray = RelayTray::new().expect("create tray");
     let env_theme = match std::env::var("RELAY_THEME").as_deref() {
         Ok("light") => Some(1),
@@ -667,7 +674,6 @@ fn main() {
 
     // Without a StatusNotifierItem host (stock GNOME) there is no tray to come back
     // from, so the window is the app: closing it quits, and --hidden is ignored.
-    let has_tray = tray_host_available();
     if !has_tray {
         tracing::warn!("no system tray host; closing the window quits Relay");
         window.window().on_close_requested(|| {
@@ -699,6 +705,21 @@ fn tray_host_available() -> bool {
             .map_err(zbus::Error::from)
     })
     .unwrap_or(false)
+}
+
+/// True once a tray host is up, false if none appears within `timeout`.
+// shortcut: polls every 250 ms, only at a hidden start; a NameOwnerChanged wait would avoid it if login ever gets slow.
+fn wait_for_tray_host(timeout: std::time::Duration) -> bool {
+    let until = std::time::Instant::now() + timeout;
+    loop {
+        if tray_host_available() {
+            return true;
+        }
+        if std::time::Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
 }
 
 #[cfg(not(target_os = "linux"))]
