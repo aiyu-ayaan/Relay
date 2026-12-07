@@ -91,9 +91,22 @@ import com.aiyu.relay.core.model.LinkState
 import com.aiyu.relay.core.model.RefuseReason
 import com.aiyu.relay.core.strings.R as S
 
-/** Your devices, the home screen (doc 08 §4). */
+/**
+ * Your devices, the home screen (doc 08 §4). [banner] shows above the computers (the app passes the permissions fix-it card) and [chips] inside an online
+ * computer's card (missing feature grants); both come from :feature:settings through :app, as features never
+ * depend on each other.
+ */
 @Composable
-fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, onFiles: () -> Unit, onMedia: (String) -> Unit, onControl: (String) -> Unit, vm: DevicesViewModel = hiltViewModel()) {
+fun DevicesScreen(
+    onAdd: () -> Unit,
+    onSettings: () -> Unit,
+    onFiles: () -> Unit,
+    onMedia: (String) -> Unit,
+    onControl: (String) -> Unit,
+    banner: @Composable () -> Unit = {},
+    chips: @Composable () -> Unit = {},
+    vm: DevicesViewModel = hiltViewModel(),
+) {
     val computers by vm.computers.collectAsStateWithLifecycle()
     val enabled by vm.enabled.collectAsStateWithLifecycle()
     val phoneKey by vm.phoneFingerprint.collectAsStateWithLifecycle()
@@ -155,6 +168,7 @@ fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, onFiles: () -> Unit
             verticalArrangement = Arrangement.spacedBy(Dimens.md),
         ) {
             item { ServiceRow(enabled, vm::setEnabled) }
+            item(key = "banner") { Box(Modifier.animateItem()) { banner() } }
             items(list, key = { it.computer.id }) { c ->
                 ComputerCard(
                     c = c,
@@ -165,6 +179,7 @@ fun DevicesScreen(onAdd: () -> Unit, onSettings: () -> Unit, onFiles: () -> Unit
                     onMedia = { onMedia(c.computer.id) },
                     onControl = { onControl(c.computer.id) },
                     onClick = { open = c.computer.id },
+                    chips = chips,
                 )
             }
         }
@@ -229,6 +244,7 @@ private fun ComputerCard(
     onMedia: () -> Unit,
     onControl: () -> Unit,
     onClick: () -> Unit,
+    chips: @Composable () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val online = serviceOn && c.state is LinkState.Online
@@ -289,6 +305,7 @@ private fun ComputerCard(
                     }
                 }
             }
+            if (online) chips()
         }
     }
 }

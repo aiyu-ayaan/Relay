@@ -86,6 +86,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.relay.core.data.CODE_LENGTH
 import com.aiyu.relay.core.data.PairOffer
 import com.aiyu.relay.core.data.normaliseCode
+import com.aiyu.relay.core.designsystem.component.FixItCard
 import com.aiyu.relay.core.designsystem.component.ShapeIcon
 import com.aiyu.relay.core.designsystem.theme.Dimens
 import com.aiyu.relay.core.designsystem.theme.LocalStatusColors
@@ -241,31 +242,9 @@ private fun AddScreen(
 
 @Composable
 private fun LocalNetworkFixItRow(onAllow: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = cs.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            Modifier.padding(Dimens.lg),
-            verticalArrangement = Arrangement.spacedBy(Dimens.md),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.lg)) {
-                ShapeIcon(
-                    Icons.Rounded.WifiOff,
-                    size = Dimens.iconContainer - Dimens.sm,
-                    container = cs.tertiaryContainer,
-                    tint = cs.onTertiaryContainer,
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.xxs)) {
-                    Text(stringResource(S.string.pair_local_network_title), style = MaterialTheme.typography.titleMediumEmphasized)
-                    Text(stringResource(S.string.pair_local_network_body), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-                }
-            }
-            FilledTonalButton(onClick = onAllow, modifier = Modifier.align(Alignment.End)) {
-                Text(stringResource(S.string.pair_local_network_allow))
-            }
+    FixItCard(Icons.Rounded.WifiOff, stringResource(S.string.pair_local_network_title), stringResource(S.string.pair_local_network_body)) {
+        FilledTonalButton(onClick = onAllow, modifier = Modifier.align(Alignment.End)) {
+            Text(stringResource(S.string.pair_local_network_allow))
         }
     }
 }

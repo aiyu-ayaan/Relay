@@ -106,7 +106,7 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 ## M7: MVP polish and checks
 - [x] Android shared-element transitions: onboarding to Your devices, FAB container transform, pairing option cards (emulator-recorded at 1x and 3x)
 - [x] Android shared axis X for hierarchical screens (gear no longer morphs into Settings) and predictive back on every destination (emulator-verified gesture preview)
-- [ ] Permission chips and fix-it cards everywhere
+- [x] Permission chips and fix-it cards: `FixItCard` / `PermissionChip` in `:core:designsystem`; Your devices card for always-on grants, chips on the computer card for feature grants, Add a computer card on the shared component (emulator-verified: revoke and grant each of contacts, photos, battery, notification access, local network; light, dark, 1.5x at 320 dp)
 - [ ] Reduced motion, accessibility, narrow screen and large font passes
 - [ ] Manual MVP checklist (`14-build-test-release.md` §3) on a real phone and a Linux laptop
 

@@ -297,6 +297,50 @@ class PermissionsViewModel @Inject constructor(
     fun onLocalNetworkPermissionResult() = links.onLocalNetworkPermissionChanged()
 }
 
+/**
+ * Asks for one item's grant: runtime permissions through the system dialog, special ones on their Settings page.
+ * When Android answers a runtime ask at once (denied for good) it opens App info instead, so a tap never does nothing.
+ */
+@Composable
+internal fun rememberPermissionRequester(vm: PermissionsViewModel, onResult: () -> Unit): (PermissionItem) -> Unit {
+    val ctx = LocalContext.current
+    var pendingItem by remember { mutableStateOf<PermissionItem?>(null) }
+    var pendingLaunchAt by remember { mutableLongStateOf(0L) }
+    val askRuntime = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        val item = pendingItem
+        pendingItem = null
+        onResult()
+        if (item?.id == PermissionId.LocalNetwork) {
+            vm.onLocalNetworkPermissionResult()
+        }
+        val elapsed = SystemClock.elapsedRealtime() - pendingLaunchAt
+        val stillMissing = item != null && item.runtimePermissions.any { !ctx.hasPermission(it) } &&
+            !(item.id == PermissionId.Photos && item.runtimePermissions.any(ctx::hasPermission))
+        val activity = ctx.findActivity()
+        val canAskAgain = activity != null && result.keys.any { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
+        // If Android suppressed the prompt immediately (permanently denied), send the user to App Info permissions.
+        if (stillMissing && elapsed < 250L && !canAskAgain) {
+            openAppInfoSettings(ctx)
+        }
+    }
+    return { item ->
+        if (item.runtimePermissions.isNotEmpty()) {
+            val toRequest = if (item.id == PermissionId.Photos) {
+                item.runtimePermissions
+            } else {
+                item.runtimePermissions.filterNot(ctx::hasPermission)
+            }
+            if (toRequest.isNotEmpty()) {
+                pendingItem = item
+                pendingLaunchAt = SystemClock.elapsedRealtime()
+                askRuntime.launch(toRequest.toTypedArray())
+            }
+        } else {
+            openSpecialPermission(ctx, item.id)
+        }
+    }
+}
+
 @SuppressLint("BatteryLife")
 @Composable
 fun PermissionsScreen(
@@ -305,25 +349,7 @@ fun PermissionsScreen(
 ) {
     val ctx = LocalContext.current
     var perms by remember { mutableStateOf(readPermissionSnapshot(ctx)) }
-    var pendingItem by remember { mutableStateOf<PermissionItem?>(null) }
-    var pendingLaunchAt by remember { mutableLongStateOf(0L) }
-
-    val askRuntime = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        val item = pendingItem
-        pendingItem = null
-        perms = readPermissionSnapshot(ctx)
-        if (item?.id == PermissionId.LocalNetwork) {
-            vm.onLocalNetworkPermissionResult()
-        }
-        val elapsed = SystemClock.elapsedRealtime() - pendingLaunchAt
-        val stillMissing = item != null && perms.firstOrNull { it.id == item.id }?.granted == false
-        val activity = ctx.findActivity()
-        val canAskAgain = activity != null && result.keys.any { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
-        // If Android suppressed the prompt immediately (permanently denied), send the user to App Info permissions.
-        if (stillMissing && elapsed < 250L && !canAskAgain) {
-            openAppInfoSettings(ctx)
-        }
-    }
+    val request = rememberPermissionRequester(vm) { perms = readPermissionSnapshot(ctx) }
 
     LifecycleResumeEffect(ctx) {
         perms = readPermissionSnapshot(ctx)
@@ -359,22 +385,7 @@ fun PermissionsScreen(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(Dimens.xxs),
         ) {
-            val onItemClick = { item: PermissionItem ->
-                if (item.runtimePermissions.isNotEmpty()) {
-                    val toRequest = if (item.id == PermissionId.Photos) {
-                        item.runtimePermissions
-                    } else {
-                        item.runtimePermissions.filterNot(ctx::hasPermission)
-                    }
-                    if (toRequest.isNotEmpty()) {
-                        pendingItem = item
-                        pendingLaunchAt = SystemClock.elapsedRealtime()
-                        askRuntime.launch(toRequest.toTypedArray())
-                    }
-                } else {
-                    openSpecialPermission(ctx, item.id)
-                }
-            }
+            val onItemClick = request
 
             if (missing.isNotEmpty()) {
                 SettingsSection(stringResource(S.string.settings_permissions_needs_attention))

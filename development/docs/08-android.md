@@ -57,6 +57,13 @@ battery exemption. Whether a Wi-Fi-only association is possible is *verify* (S3)
 
 ## 3. Permissions, asked in context
 
+Missing grants surface where they matter, not only in Settings › Permissions: Your devices shows a fix-it card for
+the always-on prerequisites (unrestricted battery, notifications, notification access, local network) and, on an
+online computer's card, chips for feature grants (phone and call log, contacts, photos). Each chip asks for its grant
+directly (the shared requester in `:feature:settings`, which opens App info when Android refuses at once); the card
+links to the full Permissions page. Both are read off the main thread on every resume and come from
+`:feature:settings` through `:app` slots, so `:feature:devices` depends on no other feature.
+
 | Permission | Asked when | Feature |
 |---|---|---|
 | `POST_NOTIFICATIONS` | onboarding (API 33+; and Settings → Background & permissions) | service notification, incoming pings and files |

@@ -96,7 +96,11 @@ rail collapses labels under 900 px.
 - Home uses a large top app bar plus an extended FAB (**Add a computer**). No bottom navigation: Relay has one main
   screen, unlike Worth's five tabs.
 - Feature rows: `ListItem` with leading `MaterialShapes` icon, trailing `Switch` or chevron.
-- Permission chips: `AssistChip` with a warning icon, tapping opens the system grant.
+- Permission chips: `PermissionChip` (`:core:designsystem`), an `AssistChip` with a warning icon and the grant's
+  name; TalkBack reads "Not allowed" as its state. Tapping asks for the grant (system dialog or its Settings page).
+- Fix-it cards: `FixItCard`, tertiary shape icon, title, what breaks, then chips or a button (Add a computer's
+  local-network card, Your devices' permissions card). Only for grants a feature cannot work without; opt-in grants
+  (camera, Bluetooth, open apps, screen control) never get a card or chip outside Settings.
 
 ## 7. Brand mark
 

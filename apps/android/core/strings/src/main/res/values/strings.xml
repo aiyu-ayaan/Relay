@@ -124,6 +124,9 @@
     <string name="settings_permissions_needs_attention">Needs attention</string>
     <string name="settings_permissions_allowed_section">Allowed</string>
     <string name="perm_missing">Missing</string>
+    <string name="fixit_title">Relay needs a few things</string>
+    <string name="fixit_body">Relay may stop in the background or miss alerts. Tap one to allow it.</string>
+    <string name="fixit_see_all">See all permissions</string>
     <string name="settings_post_notifications">Notifications</string>
     <string name="settings_post_notifications_on">Allowed. Relay can show connection and screen-sharing status</string>
     <string name="settings_post_notifications_off">Off. Tap to allow Relay notifications</string>

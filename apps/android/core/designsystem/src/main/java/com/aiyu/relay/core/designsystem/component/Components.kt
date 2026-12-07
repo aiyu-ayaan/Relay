@@ -1,6 +1,14 @@
 package com.aiyu.relay.core.designsystem.component
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -130,5 +138,39 @@ fun groupedRowShape(first: Boolean, last: Boolean): RoundedCornerShape {
         topEnd = if (first) big else small,
         bottomEnd = if (last) big else small,
         bottomStart = if (last) big else small,
+    )
+}
+
+/**
+ * A problem and its fix in one card (doc 10 §6): tertiary shape icon, title, what it breaks, then [content]
+ * (chips or a button). Used where a missing grant stops a feature, never as a nag for opt-in grants.
+ */
+@Composable
+fun FixItCard(icon: ImageVector, title: String, body: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = cs.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Dimens.lg), verticalArrangement = Arrangement.spacedBy(Dimens.md)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.lg)) {
+                ShapeIcon(icon, size = Dimens.iconContainer - Dimens.sm, container = cs.tertiaryContainer, tint = cs.onTertiaryContainer)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.xxs)) {
+                    Text(title, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.semantics { heading() })
+                    Text(body, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                }
+            }
+            content()
+        }
+    }
+}
+
+/** A missing grant (doc 10 §6): warning icon and the grant's name; [state] is read out, so it is never icon alone. */
+@Composable
+fun PermissionChip(label: String, state: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon = {
+            Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(AssistChipDefaults.IconSize))
+        },
+        modifier = modifier.semantics { stateDescription = state },
     )
 }

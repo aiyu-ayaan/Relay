@@ -54,6 +54,8 @@ import com.aiyu.relay.feature.onboarding.OnboardingScreen
 import com.aiyu.relay.feature.pairing.PairingRoute
 import com.aiyu.relay.feature.media.MediaRemoteScreen
 import com.aiyu.relay.feature.share.FilesScreen
+import com.aiyu.relay.feature.settings.FeaturePermissionChips
+import com.aiyu.relay.feature.settings.PermissionsFixCard
 import com.aiyu.relay.feature.remote.RemoteScreen
 import com.aiyu.relay.feature.settings.AboutScreen
 import com.aiyu.relay.feature.settings.AcknowledgementsScreen
@@ -187,6 +189,8 @@ class MainActivity : ComponentActivity() {
                             onFiles = { nav.navigate("files") },
                             onMedia = { id -> nav.navigate("media/${Uri.encode(id)}") },
                             onControl = { id -> nav.navigate("remote/${Uri.encode(id)}") },
+                            banner = { PermissionsFixCard(onSeeAll = { nav.navigate("settings/permissions") }) },
+                            chips = { FeaturePermissionChips() },
                         )
                     }
                     screen("pair") {
