@@ -74,7 +74,8 @@ Board: GitHub project "Aiyu Dev Board" (#4), once the `aiyu-ayaan/Relay` reposit
 
 ## M4: Media and contacts
 - [x] Desktop MPRIS backend: players sent to every online phone on signals only (`NameOwnerChanged`, `PropertiesChanged`, `Seeked`, debounced 200 ms), `file://` artwork downscaled to 256 px JPEG, `media.cmd` limited to players Relay sent, a phone "play" drops the player from the call-paused set (emulator-verified with VLC: live title, artwork and position, pause, seek while paused, play, quit)
-- [ ] Windows GSMTC players; http(s) cover art (needs a private/loopback-refusing fetch, rule 3)
+- [x] http(s) cover art: public addresses only (resolver drops private, loopback, link-local, CGNAT and mapped forms; no redirects; 5 s; 8 MiB), fetched on its own thread (unit-tested; live fetch of a public PNG and refusal of localhost and 169.254.169.254 checked; not yet seen on the phone with a real browser player)
+- [ ] Windows GSMTC players
 - [x] Android media sessions through the listener (`:feature:media`), desktop Media page with live position, artwork and controls (emulator-verified with YouTube: live, pause, play, seek)
 - [x] Android Media remote screen for desktop players (device card Media button)
 - [x] Media remote: show the computer as offline when its link drops while the screen is open (emulator-verified: desktop stopped and restarted with the screen open, light and dark)

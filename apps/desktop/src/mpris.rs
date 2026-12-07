@@ -307,46 +307,81 @@ mod local {
         })))
     }
 
-    /// `(artId, base64 JPEG ≤ 256 px)` for a local `file://` cover.
-    // shortcut: http(s) cover URLs are skipped; fetching them safely means refusing private and loopback hosts (rule 3).
+    /// `(artId, base64 JPEG ≤ 256 px)` for a local `file://` or public `http(s)` cover.
+    /// A web cover is fetched on its own thread: until it lands the player goes without art,
+    /// and the watcher sends the list again once it has it.
     fn artwork(url: &str) -> (String, String) {
-        let Some(path) = url.strip_prefix("file://").map(unescape) else {
+        let web = url.starts_with("https://") || url.starts_with("http://");
+        let path = url.strip_prefix("file://").map(unescape);
+        if path.is_none() && !web {
             return (String::new(), String::new());
-        };
-        let id = {
-            use std::hash::{Hash, Hasher};
-            let mut h = std::collections::hash_map::DefaultHasher::new();
-            url.hash(&mut h);
-            format!("{:016x}", h.finish())
-        };
+        }
         let mut cache = ART.lock().unwrap();
         let cache = cache.get_or_insert_with(HashMap::new);
         if let Some(b) = cache.get(url) {
-            return (id, b.clone());
+            return if b.is_empty() {
+                (String::new(), String::new())
+            } else {
+                (art_id(url), b.clone())
+            };
         }
+        if cache.len() >= 16 {
+            cache.clear();
+        }
+        let Some(path) = path else {
+            // Marked as known-empty now, so one cover is fetched once while it loads.
+            cache.insert(url.to_string(), String::new());
+            let url = url.to_string();
+            let _ = std::thread::Builder::new()
+                .name("cover-art".into())
+                .spawn(move || {
+                    let encoded = super::web_art::fetch(&url)
+                        .and_then(|bytes| image::load_from_memory(&bytes).ok())
+                        .and_then(encode)
+                        .unwrap_or_default();
+                    if encoded.is_empty() {
+                        return;
+                    }
+                    ART.lock()
+                        .unwrap()
+                        .get_or_insert_with(HashMap::new)
+                        .insert(url, encoded);
+                    if let Some(w) = WAKE.get() {
+                        let _ = w.send(());
+                    }
+                });
+            return (String::new(), String::new());
+        };
         let encoded = std::fs::metadata(&path)
             .ok()
             .filter(|m| m.is_file() && m.len() <= 16 << 20)
             .and_then(|_| image::open(&path).ok())
-            .and_then(|img| {
-                let mut out = Vec::new();
-                img.thumbnail(256, 256)
-                    .to_rgb8()
-                    .write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(
-                        &mut out, 80,
-                    ))
-                    .ok()?;
-                (out.len() <= MAX_ART).then(|| relay_core::b64(&out))
-            })
+            .and_then(encode)
             .unwrap_or_default();
-        if cache.len() >= 16 {
-            cache.clear();
-        }
         cache.insert(url.to_string(), encoded.clone());
         if encoded.is_empty() {
             return (String::new(), String::new());
         }
-        (id, encoded)
+        (art_id(url), encoded)
+    }
+
+    fn art_id(url: &str) -> String {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        url.hash(&mut h);
+        format!("{:016x}", h.finish())
+    }
+
+    /// A 256 px base64 JPEG that fits the protocol, or None.
+    fn encode(img: image::DynamicImage) -> Option<String> {
+        let mut out = Vec::new();
+        img.thumbnail(256, 256)
+            .to_rgb8()
+            .write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(
+                &mut out, 80,
+            ))
+            .ok()?;
+        (out.len() <= MAX_ART).then(|| relay_core::b64(&out))
     }
 
     /// Percent-decoding for `file://` paths (spaces arrive as `%20`).
@@ -426,6 +461,137 @@ mod local {
 
 #[cfg(target_os = "linux")]
 pub use local::{command, watch};
+
+/// Cover art from the web, public hosts only (hard rule 3): a player's art URL is
+/// untrusted, so a page could otherwise point Relay at the router or a local service.
+#[cfg(target_os = "linux")]
+mod web_art {
+    use std::io::Read;
+    use std::net::{IpAddr, Ipv4Addr, SocketAddr, ToSocketAddrs};
+    use std::time::Duration;
+
+    const MAX_BYTES: u64 = 8 << 20;
+
+    /// The image bytes at a public http(s) URL; no redirects, 5 s, at most 8 MiB.
+    pub fn fetch(url: &str) -> Option<Vec<u8>> {
+        // The resolver hands ureq only public addresses and ureq connects to exactly those,
+        // so a second DNS answer (rebinding) never reaches a private one.
+        let agent = ureq::AgentBuilder::new()
+            .resolver(|netloc: &str| -> std::io::Result<Vec<SocketAddr>> {
+                let public: Vec<SocketAddr> = netloc
+                    .to_socket_addrs()?
+                    .filter(|a| is_public(a.ip()))
+                    .collect();
+                if public.is_empty() {
+                    return Err(std::io::Error::other("not a public host"));
+                }
+                Ok(public)
+            })
+            .redirects(0)
+            .timeout(Duration::from_secs(5))
+            .build();
+        let r = agent
+            .get(url)
+            .call()
+            .map_err(|e| tracing::debug!("cover art: {e}"))
+            .ok()?;
+        if r.status() != 200 {
+            return None;
+        }
+        let mut bytes = Vec::new();
+        r.into_reader()
+            .take(MAX_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .ok()?;
+        (bytes.len() as u64 <= MAX_BYTES).then_some(bytes)
+    }
+
+    /// True only for globally routable unicast addresses.
+    pub fn is_public(ip: IpAddr) -> bool {
+        match ip {
+            IpAddr::V4(v4) => public_v4(v4),
+            IpAddr::V6(v6) => {
+                // Mapped (::ffff:a.b.c.d) and NAT64 (64:ff9b::a.b.c.d) addresses reach IPv4.
+                if let Some(v4) = v6.to_ipv4_mapped() {
+                    return public_v4(v4);
+                }
+                let s = v6.segments();
+                if s[0] == 0x64 && s[1] == 0xff9b && s[2..6] == [0; 4] {
+                    let o = v6.octets();
+                    return public_v4(Ipv4Addr::new(o[12], o[13], o[14], o[15]));
+                }
+                !(v6.is_loopback()
+                    || v6.is_unspecified()
+                    || v6.is_multicast()
+                    || (s[0] & 0xfe00) == 0xfc00 // unique local fc00::/7
+                    || (s[0] & 0xffc0) == 0xfe80 // link local fe80::/10
+                    || (s[0] & 0xffc0) == 0xfec0 // old site local fec0::/10
+                    || (s[0] == 0x2001 && s[1] == 0x0db8) // documentation
+                    || s[..6] == [0; 6]) // ::/96 IPv4-compatible and other reserved
+            }
+        }
+    }
+
+    fn public_v4(ip: Ipv4Addr) -> bool {
+        let o = ip.octets();
+        !(ip.is_private()
+            || ip.is_loopback()
+            || ip.is_link_local()
+            || ip.is_unspecified()
+            || ip.is_broadcast()
+            || ip.is_multicast()
+            || ip.is_documentation()
+            || o[0] == 0 // this network
+            || (o[0] == 100 && (o[1] & 0xc0) == 64) // shared 100.64/10 (CGNAT)
+            || (o[0] == 192 && o[1] == 0 && o[2] == 0) // IETF 192.0.0/24
+            || (o[0] == 198 && (o[1] & 0xfe) == 18) // benchmarking 198.18/15
+            || o[0] >= 240) // reserved
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::is_public;
+
+        #[test]
+        fn refuses_private_and_special_addresses() {
+            for bad in [
+                "127.0.0.1",
+                "10.1.2.3",
+                "172.16.0.1",
+                "192.168.1.1",
+                "169.254.169.254",
+                "100.64.0.1",
+                "0.0.0.0",
+                "255.255.255.255",
+                "224.0.0.1",
+                "198.18.0.1",
+                "192.0.0.8",
+                "240.0.0.1",
+                "::1",
+                "::",
+                "fc00::1",
+                "fd12::1",
+                "fe80::1",
+                "ff02::1",
+                "::ffff:127.0.0.1",
+                "::ffff:192.168.0.1",
+                "64:ff9b::a00:1",
+                "2001:db8::1",
+                "::7f00:1",
+            ] {
+                assert!(!is_public(bad.parse().unwrap()), "{bad}");
+            }
+            for good in [
+                "93.184.216.34",
+                "8.8.8.8",
+                "2606:4700::1111",
+                "::ffff:8.8.8.8",
+            ] {
+                assert!(is_public(good.parse().unwrap()), "{good}");
+            }
+        }
+    }
+}
 
 // shortcut: Windows (GSMTC) players are not sent to the phone yet; add with the Windows media backend.
 #[cfg(not(target_os = "linux"))]
