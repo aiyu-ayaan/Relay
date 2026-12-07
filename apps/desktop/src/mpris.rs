@@ -4,6 +4,7 @@
 
 /// A player a call changed, so only Relay's own change is undone afterwards (hard rule 5).
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub enum Held {
     Paused(String),
     /// Volume lowered from `was` to `set`; restored only if it still reads `set`.
@@ -15,6 +16,7 @@ pub enum Held {
 }
 
 /// Volume a lowered player keeps during a call, as a share of its own volume.
+#[cfg(target_os = "linux")]
 const LOWER_TO: f64 = 0.2;
 
 /// Pauses every MPRIS player that is playing, or with `lower` turns its volume down instead.
@@ -111,6 +113,7 @@ async fn took(p: &zbus::Proxy<'_>, set: f64) -> bool {
 }
 
 /// True when a volume still reads what Relay set (players round what they are given).
+#[cfg(target_os = "linux")]
 fn still_ours(now: f64, set: f64) -> bool {
     (now - set).abs() < 0.02
 }
@@ -440,7 +443,7 @@ pub fn hold_playing(_: bool) -> Vec<Held> {
 #[cfg(not(target_os = "linux"))]
 pub fn resume(_: Vec<Held>) {}
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod hold_tests {
     use super::*;
 
