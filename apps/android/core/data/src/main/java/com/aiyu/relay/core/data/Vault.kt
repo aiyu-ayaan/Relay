@@ -28,6 +28,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Serializable
+enum class ThemeMode { System, Light, Dark }
+
+@Serializable
 data class Identity(val deviceId: String, val secretKey: String)
 
 @Serializable
@@ -37,6 +40,7 @@ data class VaultData(
     /** Relay on or off, the Quick Settings tile's state. */
     val enabled: Boolean = true,
     val dynamicColor: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.System,
     val onboarded: Boolean = false,
     /** Package names excluded from desktop notification mirroring (doc 11 §2). Empty = allow all. */
     val blockedNotifApps: Set<String> = emptySet(),

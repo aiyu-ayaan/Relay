@@ -1,6 +1,8 @@
 package com.aiyu.relay
 
+import android.graphics.Color
 import android.net.Uri
+import androidx.activity.SystemBarStyle
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.scaleOut
@@ -24,6 +26,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +43,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.aiyu.relay.core.data.PairOffer
+import com.aiyu.relay.core.data.ThemeMode
 import com.aiyu.relay.core.data.Vault
 import com.aiyu.relay.core.data.parsePairUri
 import com.aiyu.relay.core.designsystem.theme.RelayTheme
@@ -51,6 +55,7 @@ import com.aiyu.relay.feature.pairing.PairingRoute
 import com.aiyu.relay.feature.media.MediaRemoteScreen
 import com.aiyu.relay.feature.remote.RemoteScreen
 import com.aiyu.relay.feature.settings.NotifAllowListScreen
+import com.aiyu.relay.feature.settings.PermissionsScreen
 import com.aiyu.relay.feature.settings.SettingsScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -91,7 +96,19 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val data by vault.data.collectAsStateWithLifecycle()
-            RelayTheme(dynamicColor = data?.dynamicColor ?: false) {
+            val themeMode = data?.themeMode ?: ThemeMode.System
+            val isDark = when (themeMode) {
+                ThemeMode.System -> isSystemInDarkTheme()
+                ThemeMode.Light -> false
+                ThemeMode.Dark -> true
+            }
+            LaunchedEffect(isDark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark },
+                    navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark },
+                )
+            }
+            RelayTheme(dynamicColor = data?.dynamicColor ?: false, dark = isDark) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                     data?.let { App(onboarded = it.onboarded) }
                 }
@@ -179,10 +196,14 @@ class MainActivity : ComponentActivity() {
                             version = BuildConfig.VERSION_NAME,
                             onBack = { nav.popBackStack() },
                             onNotifApps = { nav.navigate("settings/notifications") },
+                            onPermissions = { nav.navigate("settings/permissions") },
                         )
                     }
                     screen("settings/notifications") {
                         NotifAllowListScreen(onBack = { nav.popBackStack() })
+                    }
+                    screen("settings/permissions") {
+                        PermissionsScreen(onBack = { nav.popBackStack() })
                     }
                     composable("media/{id}") { entry ->
                         MediaRemoteScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
